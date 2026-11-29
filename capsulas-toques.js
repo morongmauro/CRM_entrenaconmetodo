@@ -47,6 +47,16 @@ async function capCargar(clientes) {
     else { _capt.sinTabla = false; _capt.pedidos = (data || []).filter(x => !x.retirado_en); }
   } catch (e) { _capt.pedidos = []; }
   try { _capt.lecturas = typeof cargarLecturasCentro === 'function' ? await cargarLecturasCentro() : null; } catch (e) { _capt.lecturas = null; }
+  // Hasta dónde va en cada cápsula (el centro guarda «abrió», 25, 50 y 75 %
+  // con source 'avance'). Si la vista del centro no los trae, se piden aparte.
+  _capt.avance = (_capt.lecturas || []).filter(f => f.source === 'avance');
+  if (!_capt.avance.length && typeof CENTRO_SUPA_URL !== 'undefined') {
+    try {
+      const h = { apikey: CENTRO_SUPA_KEY, Authorization: `Bearer ${CENTRO_SUPA_KEY}` };
+      const r = await fetch(`${CENTRO_SUPA_URL}/rest/v1/reading_events?select=client_name,section_key,created_at&source=eq.avance&order=created_at.desc&limit=5000`, { headers: h });
+      _capt.avance = r.ok ? await r.json() : [];
+    } catch (e) { _capt.avance = []; }
+  }
   _capt.nombres = new Map((clientes || []).map(c => [String(c.id), [c.nombre, ...(c.nombres_alternos || [])].map(capNorm).filter(Boolean)]));
 }
 // Las cápsulas que abrió (id → fecha 'YYYY-MM-DD' o '' si el centro no da fecha).
@@ -62,6 +72,18 @@ function capLeidas(clienteId) {
   });
   return out;
 }
+// Hasta dónde llegó en una cápsula: -1 = no la abrió; 0 = la abrió; 25/50/75 = %.
+function capAvance(clienteId, capId) {
+  const nombres = _capt.nombres.get(String(clienteId)) || [];
+  let max = -1;
+  (_capt.avance || []).forEach(f => {
+    if (!nombres.includes(capNorm(f.client_name))) return;
+    const m = String(f.section_key || '').match(/^cap:(.+)#(\d+)$/);
+    if (m && m[1] === capId) max = Math.max(max, Number(m[2]));
+  });
+  return max;
+}
+const capTextoAvance = (n) => (n < 0 ? 'sin abrir' : n === 0 ? 'la abrió' : `leyó ${n} %`);
 // En qué va con las cápsulas: la última que le enviaste, o la que sugiero.
 function capDe(clienteId) {
   const hoy = fmt.hoy(), leidas = capLeidas(clienteId);
@@ -96,9 +118,9 @@ function capCelda(f) {
   else {
     const p = x.p, titulo = escapeHtml(p.capsula_titulo || capTitulo(p.capsula_id));
     if (x.estado === 'respondio') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`Respondió${p.respondio_app ? ' en su app' : ''} · ${capCuando(p.respondio_en)}`)}</div>${p.por_su_cuenta ? '<div class="pp-d">La leyó por su cuenta</div>' : ''}${p.respuesta ? `<div class="pp-d">«${escapeHtml(p.respuesta)}»</div>` : ''}${x.sugerida ? `<div class="pp-bs">${enviar('Enviar otra')}</div>` : ''}`;
-    else if (x.estado === 'leida') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(x.leidaEn ? `Leída ${capCuando(x.leidaEn)}` : 'Leída')}</div><div class="pp-d">Esperando su respuesta</div><div class="pp-bs">${resp}</div>`;
-    else if (x.estado === 'recordar') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · sin abrir`)}</div><div class="pp-bs">${b('Recordar', true, 'data-cp-recordar', `capRecordar('${id}')`)}${resp}</div>`;
-    else h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · sin abrir`)}</div><div class="pp-bs">${resp}</div>`;
+    else if (x.estado === 'leida') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(x.leidaEn ? `Leída completa · ${capCuando(x.leidaEn)}` : 'Leída completa')}</div><div class="pp-d">Esperando su respuesta</div><div class="pp-bs">${resp}</div>`;
+    else if (x.estado === 'recordar') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea</div><div class="pp-bs">${b('Recordar', true, 'data-cp-recordar', `capRecordar('${id}')`)}${resp}</div>`;
+    else h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea</div><div class="pp-bs">${resp}</div>`;
   }
   const lec = _capt.lecturas ? `<div class="tq-sub" data-cp-total>Leídas: ${x.nLeidas} de ${x.total}</div>` : '<div class="tq-sub">No pude leer el centro</div>';
   return `<div class="cp-cel" data-cp="${id}" data-cp-estado="${x.estado}">${h}${lec}</div>`;

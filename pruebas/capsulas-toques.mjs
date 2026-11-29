@@ -89,6 +89,10 @@ function tablas() {
 const LECTURAS = [
   { client_name: 'Ana Pérez', source: 'capsula', section_key: 'cap:ent-01-capacidades', last_at: `${mas(HOY, -3)}T10:00:00Z` },
   { client_name: 'lucia gomez', source: 'capsula', section_key: 'cap:bie-10-dormir-mejor', last_at: `${mas(HOY, -1)}T10:00:00Z` },
+  // Carlos abrió la que le enviaste y llegó a la mitad (el centro guarda los hitos).
+  { client_name: 'Carlos Ruiz', source: 'avance', section_key: 'cap:ent-04-subir-peso#0', last_at: `${mas(HOY, -2)}T10:00:00Z` },
+  { client_name: 'Carlos Ruiz', source: 'avance', section_key: 'cap:ent-04-subir-peso#25', last_at: `${mas(HOY, -2)}T10:01:00Z` },
+  { client_name: 'Carlos Ruiz', source: 'avance', section_key: 'cap:ent-04-subir-peso#50', last_at: `${mas(HOY, -2)}T10:02:00Z` },
 ];
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 let mal = 0;
@@ -128,9 +132,9 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   let t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
   ok(`Ana: sugerida la siguiente que no ha leído (${t})`, await est(p, 'c0') === 'sugerida' && /Cómo crece el músculo/.test(t) && /Leídas: 1 de 11/.test(t) && /Enviar con pregunta/.test(t), t);
   t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
-  ok(`Carlos: enviada hace 4 días sin abrir → Recordar (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · sin abrir/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
+  ok(`Carlos: enviada hace 4 días, la abrió y leyó la mitad → Recordar, pendiente en su app (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · leyó 50 %/.test(t) && /Pendiente en su app/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
   t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
-  ok(`Lucía: la leyó ayer (detectado solo, aunque escribió su nombre en minúsculas y sin tilde) → esperando respuesta (${t})`, await est(p, 'c2') === 'leida' && /Leída ayer/.test(t) && /Esperando su respuesta/.test(t), t);
+  ok(`Lucía: la leyó ayer (detectado solo, aunque escribió su nombre en minúsculas y sin tilde) → esperando respuesta (${t})`, await est(p, 'c2') === 'leida' && /Leída completa · ayer/.test(t) && /Esperando su respuesta/.test(t), t);
   await foco(p, 'toques-capsulas.png');
 
   // Enviar con pregunta (Ana): mensaje con el enlace directo y la pregunta; queda «Enviada».
@@ -157,7 +161,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.waitForTimeout(1500);
   const ab2 = await p.evaluate(() => window.ABIERTOS);
   ok('Recordar: abre su WhatsApp con el recordatorio y el enlace', ab2.some(u => /wa\.me\/573000000002/.test(u) && /alcanzaste a ver la cápsula «Cuándo subir el peso»/.test(decodeURIComponent(u)) && /mt_id=ent-04-subir-peso/.test(decodeURIComponent(u))));
-  ok('…y queda «Recordada hoy · sin abrir»', await est(p, 'c1') === 'enviada' && /Recordada hoy · sin abrir/.test(await cel(p, 'c1').innerText()));
+  ok('…y queda «Recordada hoy · leyó 50 %»', await est(p, 'c1') === 'enviada' && /Recordada hoy · leyó 50 %/.test(await cel(p, 'c1').innerText()));
 
   // Me respondió (Lucía).
   await cel(p, 'c2').locator('[data-cp-respondio]').click();
