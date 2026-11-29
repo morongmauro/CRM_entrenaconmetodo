@@ -93,6 +93,8 @@ const LECTURAS = [
   { client_name: 'Carlos Ruiz', source: 'avance', section_key: 'cap:ent-04-subir-peso#0', last_at: `${mas(HOY, -2)}T10:00:00Z` },
   { client_name: 'Carlos Ruiz', source: 'avance', section_key: 'cap:ent-04-subir-peso#25', last_at: `${mas(HOY, -2)}T10:01:00Z` },
   { client_name: 'Carlos Ruiz', source: 'avance', section_key: 'cap:ent-04-subir-peso#50', last_at: `${mas(HOY, -2)}T10:02:00Z` },
+  // Lucía falló la pregunta de la mitad de «Dormir mejor».
+  { client_name: 'lucia gomez', source: 'quiz', section_key: 'cap:bie-10-dormir-mejor#q2', section_label: 'falló · Cancela el entreno por una mala noche', last_at: `${mas(HOY, -1)}T10:05:00Z` },
 ];
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 let mal = 0;
@@ -130,17 +132,21 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.waitForTimeout(800);
   ok('la tabla trae la columna «Cápsulas»', /Cápsulas/.test(await p.locator('[data-tq-tabla] thead').innerText()));
   let t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
-  ok(`Ana: sugerida la siguiente que no ha leído (${t})`, await est(p, 'c0') === 'sugerida' && /Cómo crece el músculo/.test(t) && /Leídas: 1 de 11/.test(t) && /Enviar con pregunta/.test(t), t);
+  ok(`Ana: sugerida la siguiente que no ha leído (${t})`, await est(p, 'c0') === 'sugerida' && /Cómo crece el músculo/.test(t) && /Leídas: 1 de 11/.test(t) && /Enviar cápsula/.test(t), t);
   t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
   ok(`Carlos: enviada hace 4 días, la abrió y leyó la mitad → Recordar, pendiente en su app (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · leyó 50 %/.test(t) && /Pendiente en su app/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
   t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
-  ok(`Lucía: la leyó ayer (detectado solo, aunque escribió su nombre en minúsculas y sin tilde) → esperando respuesta (${t})`, await est(p, 'c2') === 'leida' && /Leída completa · ayer/.test(t) && /Esperando su respuesta/.test(t), t);
+  ok(`Lucía: la leyó ayer (detectado solo, aunque escribió su nombre en minúsculas y sin tilde) → esperando respuesta (${t})`, await est(p, 'c2') === 'leida' && /Leída completa · ayer/.test(t) && /Esperando su respuesta/.test(t) && /Para hablar: Cancela el entreno por una mala noche/.test(t), t);
   await foco(p, 'toques-capsulas.png');
 
   // Enviar con pregunta (Ana): mensaje con el enlace directo y la pregunta; queda «Enviada».
   await cel(p, 'c0').locator('[data-cp-enviar]').click();
   await p.locator('[data-cp-modal]').waitFor();
+  const msj0 = await p.locator('#cp-msj').inputValue();
+  ok('por defecto va sin pregunta abierta: avisa las dos preguntas rápidas y el enlace no la pide', /dos preguntas rápidas/.test(msj0) && !/mt_preg/.test(msj0) && !/Cuando la leas, cuéntame/.test(msj0), msj0);
+  await p.locator('[data-cp-con-preg]').check(); await p.waitForTimeout(300);
   const msj = await p.locator('#cp-msj').inputValue();
+  ok('con la pregunta abierta: va la pregunta y el enlace la pide (mt_preg=1)', /mt_preg=1/.test(msj), msj);
   ok('el mensaje trae el enlace directo a esa cápsula (con su nombre) y la pregunta', /centrorecursosentrenametodo\.vercel\.app\/\?mt_name=Ana%20P%C3%A9rez&mt_go=capsulas&mt_id=ent-02-crece-musculo/.test(msj) && /Cuando la leas, cuéntame: ¿qué te sorprendió/.test(msj), msj);
   await p.selectOption('#cp-cap', 'nut-07-cada-macro');
   await p.waitForTimeout(300);
