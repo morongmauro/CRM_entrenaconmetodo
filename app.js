@@ -528,6 +528,22 @@ const CENTRO_CAPSULAS = [
   { id: 'nut-09-comer-sin-pesar', cat: 'Nutrición',       title: 'Comer bien sin pesar' },
   { id: 'bie-10-dormir-mejor',  cat: 'Bienestar general', title: 'Dormir mejor con lo que tienes' },
   { id: 'bie-11-muevete-fuera', cat: 'Bienestar general', title: 'Muévete fuera del gimnasio' },
+  { id: 'ent-12-fases-repeticion', cat: 'Entrenamiento', title: 'Las tres fases de cada repetición' },
+  { id: 'ent-13-dolor-bueno-malo', cat: 'Entrenamiento', title: 'Dolor bueno y dolor malo' },
+  { id: 'ent-14-respirar-al-levantar', cat: 'Entrenamiento', title: 'Respira y aprieta al levantar' },
+  { id: 'ent-15-graba-tu-video', cat: 'Entrenamiento', title: 'Graba tu video para que te corrija' },
+  { id: 'nut-16-peso-sube-baja', cat: 'Nutrición', title: 'Por qué tu peso sube y baja' },
+  { id: 'ent-17-calentamiento', cat: 'Entrenamiento', title: 'El calentamiento que sí sirve' },
+  { id: 'ent-18-descanso-series', cat: 'Entrenamiento', title: 'Cuánto descansar entre series' },
+  { id: 'ent-19-semana-descarga', cat: 'Entrenamiento', title: 'La semana de descarga' },
+  { id: 'ent-20-cardio-y-pesas', cat: 'Entrenamiento', title: 'Cardio y pesas juntos' },
+  { id: 'ent-21-poco-tiempo', cat: 'Entrenamiento', title: 'Poco tiempo o un día perdido' },
+  { id: 'nut-22-comer-fuera', cat: 'Nutrición', title: 'Comer fuera y fines de semana' },
+  { id: 'nut-23-hambre-saciedad', cat: 'Nutrición', title: 'Hambre y saciedad' },
+  { id: 'nut-24-agua-y-sal', cat: 'Nutrición', title: 'Agua y sal cuando entrenas' },
+  { id: 'bie-25-estres-progreso', cat: 'Bienestar general', title: 'Estrés y progreso' },
+  { id: 'bie-26-ciclo-menstrual', cat: 'Bienestar general', title: 'Entrenar con tu ciclo menstrual' },
+  { id: 'bie-27-semana-mala', cat: 'Bienestar general', title: 'La semana mala' },
 ];
 
 // Capítulos de la guía de alimentación. La llave es el `data-section` del

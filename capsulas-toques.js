@@ -31,6 +31,22 @@ const CAP_PREGUNTA = {
   'nut-09-comer-sin-pesar': '¿qué idea de la cápsula vas a usar esta semana?',
   'bie-10-dormir-mejor': '¿qué hábito de sueño vas a probar esta semana?',
   'bie-11-muevete-fuera': '¿cómo vas a sumar movimiento fuera del gimnasio esta semana?',
+  'ent-12-fases-repeticion': '¿en qué ejercicio vas a contar la bajada esta semana?',
+  'ent-13-dolor-bueno-malo': '¿hay alguna molestia que hayas venido aguantando?',
+  'ent-14-respirar-al-levantar': '¿en qué ejercicio sientes que se te afloja el tronco?',
+  'ent-15-graba-tu-video': '¿qué ejercicio te gustaría que te revisara primero?',
+  'nut-16-peso-sube-baja': '¿cada cuánto te pesas y cómo te sientes cuando el número sube?',
+  'ent-17-calentamiento': '¿cuánto tiempo calientas hoy y qué haces?',
+  'ent-18-descanso-series': '¿cuánto descansas hoy entre series, de verdad?',
+  'ent-19-semana-descarga': '¿cómo te has sentido de energía en tus últimas sesiones?',
+  'ent-20-cardio-y-pesas': '¿qué tipo de cardio disfrutas más?',
+  'ent-21-poco-tiempo': '¿cuánto tiempo real tienes para entrenar en una semana normal?',
+  'nut-22-comer-fuera': '¿qué es lo que más se te complica del fin de semana?',
+  'nut-23-hambre-saciedad': '¿en qué momento del día te da más hambre?',
+  'nut-24-agua-y-sal': '¿cuánta agua tomas en un día normal?',
+  'bie-25-estres-progreso': '¿qué es lo que más te está estresando en esta época?',
+  'bie-26-ciclo-menstrual': '¿notas cambios de energía durante tu ciclo?',
+  'bie-27-semana-mala': '¿qué suele sacarte de tu rutina?',
 };
 const _capt = { pedidos: [], lecturas: null, sinTabla: false, nombres: new Map() };
 const capDia = (v) => String(v || '').slice(0, 10);
