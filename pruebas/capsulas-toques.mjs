@@ -143,14 +143,14 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await cel(p, 'c0').locator('[data-cp-enviar]').click();
   await p.locator('[data-cp-modal]').waitFor();
   const msj0 = await p.locator('#cp-msj').inputValue();
-  ok('por defecto va sin pregunta abierta: avisa las dos preguntas rápidas y el enlace no la pide', /dos preguntas rápidas/.test(msj0) && !/mt_preg/.test(msj0) && !/Cuando la leas, cuéntame/.test(msj0), msj0);
+  ok('por defecto va sin pregunta abierta: avisa las dos preguntas rápidas y el enlace no la pide', /dos preguntas rápidas/.test(msj0) && !/preg=1/.test(msj0) && !/Cuando la leas, cuéntame/.test(msj0), msj0);
   await p.locator('[data-cp-con-preg]').check(); await p.waitForTimeout(300);
   const msj = await p.locator('#cp-msj').inputValue();
-  ok('con la pregunta abierta: va la pregunta y el enlace la pide (mt_preg=1)', /mt_preg=1/.test(msj), msj);
-  ok('el mensaje trae el enlace directo a esa cápsula (con su nombre) y la pregunta', /centrorecursosentrenametodo\.vercel\.app\/\?mt_name=Ana%20P%C3%A9rez&mt_go=capsulas&mt_id=ent-02-crece-musculo/.test(msj) && /Cuando la leas, cuéntame: ¿qué te sorprendió/.test(msj), msj);
+  ok('con la pregunta abierta: va la pregunta y el enlace la pide (mt_preg=1)', /preg=1/.test(msj), msj);
+  ok('el mensaje trae el enlace directo a esa cápsula (con su nombre) y la pregunta', /entrenaconmetodoapp\.vercel\.app\/\?ir=cap:ent-02-crece-musculo&n=Ana%20P%C3%A9rez/.test(msj) && /Cuando la leas, cuéntame: ¿qué te sorprendió/.test(msj), msj);
   await p.selectOption('#cp-cap', 'nut-07-cada-macro');
   await p.waitForTimeout(300);
-  ok('al cambiar de cápsula cambian la pregunta y el enlace', /proteína/.test(await p.locator('#cp-preg').inputValue()) && /mt_id=nut-07-cada-macro/.test(await p.locator('#cp-msj').inputValue()));
+  ok('al cambiar de cápsula cambian la pregunta y el enlace', /proteína/.test(await p.locator('#cp-preg').inputValue()) && /ir=cap:nut-07-cada-macro/.test(await p.locator('#cp-msj').inputValue()));
   if (process.env.FOTO) await p.locator('#modal-box, [id*=modal] > div').first().screenshot({ path: path.join(CAPTURAS, 'toques-capsulas-enviar.png') }).catch(() => {});
   await p.locator('[data-cp-confirmar]').click();
   await p.waitForTimeout(1500);
@@ -166,7 +166,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await cel(p, 'c1').locator('[data-cp-recordar]').click();
   await p.waitForTimeout(1500);
   const ab2 = await p.evaluate(() => window.ABIERTOS);
-  ok('Recordar: abre su WhatsApp con el recordatorio y el enlace', ab2.some(u => /wa\.me\/573000000002/.test(u) && /alcanzaste a ver la cápsula «Cuándo subir el peso»/.test(decodeURIComponent(u)) && /mt_id=ent-04-subir-peso/.test(decodeURIComponent(u))));
+  ok('Recordar: abre su WhatsApp con el recordatorio y el enlace', ab2.some(u => /wa\.me\/573000000002/.test(u) && /alcanzaste a ver la cápsula «Cuándo subir el peso»/.test(decodeURIComponent(u)) && /ir=cap:ent-04-subir-peso/.test(decodeURIComponent(u))));
   ok('…y queda «Recordada hoy · leyó 50 %»', await est(p, 'c1') === 'enviada' && /Recordada hoy · leyó 50 %/.test(await cel(p, 'c1').innerText()));
 
   // Me respondió (Lucía).

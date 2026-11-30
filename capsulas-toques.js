@@ -156,7 +156,10 @@ const capCliente = async (id) => (_tq.datos && (_tq.datos.filas.find(x => String
 const capNombre = (c) => String((c && c.nombre) || '').trim().split(/\s+/)[0] || '';
 // El enlace abre ESA cápsula, ya desplegada, y entra con su nombre (así la
 // lectura queda registrada a su nombre).
-const capEnlace = (c, capId, preg) => `${CAP_URL}/?mt_name=${encodeURIComponent((c && c.nombre) || '')}&mt_go=capsulas&mt_id=${encodeURIComponent(capId)}${preg ? '&mt_preg=1' : ''}`;
+// El enlace abre la APP (en Android, la instalada; en iPhone, una pantalla
+// que dice que la cápsula ya está en Hoy, con opción de leerla ahí mismo).
+const CAP_APP = 'https://entrenaconmetodoapp.vercel.app';
+const capEnlace = (c, capId, preg) => `${CAP_APP}/?ir=cap:${encodeURIComponent(capId)}&n=${encodeURIComponent((c && c.nombre) || '')}${preg ? '&preg=1' : ''}`;
 function capAbrirWa(c, texto) {
   const tel = String((c && c.telefono) || '').replace(/\D/g, '');
   if (tel) { window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return true; }
@@ -167,8 +170,8 @@ function capAbrirWa(c, texto) {
 // opción y tú ves en esta columna si quedó alguna confusión, sin leer nada.
 function capMensaje(c, capId, pregunta) {
   return pregunta
-    ? `Hola ${capNombre(c)}, ¿cómo vas? Te dejo una cápsula corta que te va a servir: «${capTitulo(capId)}».\n${capEnlace(c, capId, true)}\n\nCuando la leas, cuéntame: ${pregunta}`
-    : `Hola ${capNombre(c)}, ¿cómo vas? Te dejo una cápsula corta que te va a servir: «${capTitulo(capId)}».\n${capEnlace(c, capId)}\n\nSon un par de minutos y al final tiene dos preguntas rápidas para ver si te quedó claro.`;
+    ? `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId, true)}\n\nCuando la leas, cuéntame: ${pregunta}`
+    : `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId)}\n\nSon un par de minutos y al final tiene dos preguntas rápidas para ver si te quedó claro.`;
 }
 const capConPregunta = () => { const k = document.getElementById('cp-con-preg'); return !!(k && k.checked); };
 function capRepintar() { _tq.datos = null; _tq.leido = 0; if (_currentView === 'toques') rerenderView(); }
