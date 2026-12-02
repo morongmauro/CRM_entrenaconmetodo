@@ -51,7 +51,23 @@ const CAP_PREGUNTA = {
 const _capt = { pedidos: [], lecturas: null, sinTabla: false, nombres: new Map() };
 const capDia = (v) => String(v || '').slice(0, 10);
 const capCatalogo = () => (typeof CENTRO_CAPSULAS !== 'undefined' ? CENTRO_CAPSULAS : []);
-const capTitulo = (id) => (capCatalogo().find(x => x.id === id) || {}).title || id;
+// La guía de alimentación (para profundizar): sus capítulos también se pueden
+// enviar. Van como «guia:<id del capítulo>» en capsulas_pedidas, abren ese
+// capítulo en la app y cuentan como leídos cuando el centro lo marca.
+const CAP_GUIA = [
+  ['capitulo-1-antes-de-cambiar-tu-alimentacion-entiende-tu-cuer', 'Cap. 1 · Antes de cambiar tu alimentación, entiende tu cuerpo'],
+  ['capitulo-2-nutrientes-y-alimentos-como-tomar-buenas-decision', 'Cap. 2 · Nutrientes y alimentos: cómo tomar buenas decisiones'],
+  ['capitulo-3-como-gestionar-tu-alimentacion-en-la-vida-real', 'Cap. 3 · Cómo gestionar tu alimentación en la vida real'],
+  ['capitulo-4-adherencia-lo-que-sostiene-los-resultados', 'Cap. 4 · Adherencia: lo que sostiene los resultados'],
+  ['capitulo-5-dormir-y-recuperar-el-motor-de-tu-progreso', 'Cap. 5 · Dormir y recuperar: el motor de tu progreso'],
+  ['capitulo-6-salud-digestiva-funcional', 'Cap. 6 · Salud digestiva funcional'],
+  ['capitulo-7-suplementos-menos-ruido-mas-criterio', 'Cap. 7 · Suplementos: menos ruido, más criterio'],
+  ['bonus-1-alcohol-la-variable-subestimada', 'Bonus 1 · Alcohol: la variable subestimada'],
+  ['bonus-2-ayuno-cuando-tiene-sentido', 'Bonus 2 · Ayuno: cuándo tiene sentido'],
+  ['bonus-3-como-leer-etiquetas-y-no-caer-en-marketing', 'Bonus 3 · Cómo leer etiquetas y no caer en marketing'],
+].map(([id, title]) => ({ id: `guia:${id}`, title }));
+const capEsGuia = (id) => String(id || '').indexOf('guia:') === 0;
+const capTitulo = (id) => (capEsGuia(id) ? (CAP_GUIA.find(x => x.id === id) || {}).title : (capCatalogo().find(x => x.id === id) || {}).title) || id;
 const capNorm = (s) => (typeof normalizeName === 'function' ? normalizeName(s) : String(s || '').toLowerCase().trim());
 
 // Lo que se lee (junto con lo de Toques, cada vez que se arma la vista).
@@ -81,8 +97,8 @@ function capLeidas(clienteId) {
   if (!_capt.lecturas) return out;
   const nombres = _capt.nombres.get(String(clienteId)) || [];
   _capt.lecturas.forEach(f => {
-    if (f.source !== 'capsula' || !nombres.includes(capNorm(f.client_name))) return;
-    const id = String(f.section_key || '').replace(/^cap:/, '');
+    if ((f.source !== 'capsula' && f.source !== 'guia') || !nombres.includes(capNorm(f.client_name))) return;
+    const id = f.source === 'guia' ? `guia:${f.section_key || ''}` : String(f.section_key || '').replace(/^cap:/, '');
     const fecha = (typeof centroFechaFila === 'function' && centroFechaFila(f)) || '';
     if (!out.has(id) || fecha > out.get(id)) out.set(id, fecha);
   });
@@ -175,7 +191,7 @@ const capNombre = (c) => String((c && c.nombre) || '').trim().split(/\s+/)[0] ||
 // El enlace abre la APP (en Android, la instalada; en iPhone, una pantalla
 // que dice que la cápsula ya está en Hoy, con opción de leerla ahí mismo).
 const CAP_APP = 'https://entrenaconmetodoapp.vercel.app';
-const capEnlace = (c, capId, preg) => `${CAP_APP}/?ir=cap:${encodeURIComponent(capId)}&n=${encodeURIComponent((c && c.nombre) || '')}${preg ? '&preg=1' : ''}`;
+const capEnlace = (c, capId, preg) => `${CAP_APP}/?ir=${capEsGuia(capId) ? `guia:${encodeURIComponent(capId.slice(5))}` : `cap:${encodeURIComponent(capId)}`}&n=${encodeURIComponent((c && c.nombre) || '')}${preg ? '&preg=1' : ''}`;
 function capAbrirWa(c, texto) {
   const tel = String((c && c.telefono) || '').replace(/\D/g, '');
   if (tel) { window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return true; }
@@ -185,6 +201,10 @@ function capAbrirWa(c, texto) {
 // Sin pregunta abierta (lo normal): la cápsula trae sus dos preguntas de
 // opción y tú ves en esta columna si quedó alguna confusión, sin leer nada.
 function capMensaje(c, capId, pregunta) {
+  if (capEsGuia(capId)) {
+    return `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app un capítulo de la guía de alimentación para profundizar: «${capTitulo(capId)}» (lo tienes en Hoy).\n${capEnlace(c, capId)}`
+      + (pregunta ? `\n\nCuando lo leas, cuéntame: ${pregunta}` : '');
+  }
   return pregunta
     ? `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId, true)}\n\nCuando la leas, cuéntame: ${pregunta}`
     : `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId)}\n\nSon un par de minutos y al final tiene dos preguntas rápidas para ver si te quedó claro.`;
@@ -195,10 +215,11 @@ function capRepintar() { _tq.datos = null; _tq.leido = 0; if (_currentView === '
 window.capEnviar = async (id) => {
   const c = await capCliente(id);
   const x = capDe(id);
-  const opciones = capCatalogo().map(k => `<option value="${k.id}"${x.sugerida && x.sugerida.id === k.id ? ' selected' : ''}>${escapeHtml(k.title)}${x.leidas.has(k.id) ? ' · ya la leyó' : ''}</option>`).join('');
+  const opciones = `<optgroup label="Cápsulas">` + capCatalogo().map(k => `<option value="${k.id}"${x.sugerida && x.sugerida.id === k.id ? ' selected' : ''}>${escapeHtml(k.title)}${x.leidas.has(k.id) ? ' · ya la leyó' : ''}</option>`).join('') + `</optgroup>`
+    + `<optgroup label="Guía de alimentación · para profundizar">` + CAP_GUIA.map(k => `<option value="${k.id}">${escapeHtml(k.title)}${x.leidas.has(k.id) ? ' · ya lo leyó' : ''}</option>`).join('') + `</optgroup>`;
   const ini = (x.sugerida || capCatalogo()[0] || {}).id;
-  openModal(modalShell(`Enviar cápsula · ${escapeHtml(c.nombre)}`, `<div data-cp-modal="${id}">
-    <label class="block text-sm font-semibold text-slate-700 mb-1">Cápsula</label>
+  openModal(modalShell(`Enviar lectura · ${escapeHtml(c.nombre)}`, `<div data-cp-modal="${id}">
+    <label class="block text-sm font-semibold text-slate-700 mb-1">Cápsula o capítulo de la guía</label>
     <select id="cp-cap" class="input w-full" onchange="capCambiar('${id}')">${opciones}</select>
     <label class="flex items-center gap-2 mt-4 text-sm font-semibold text-slate-700"><input type="checkbox" id="cp-con-preg" data-cp-con-preg onchange="capArmar('${id}')"> Incluir una pregunta abierta</label>
     <p class="text-xs text-slate-500 mt-1">Sin ella, la cápsula termina con dos preguntas de opción y aquí ves si quedó alguna confusión. Con ella, te escribe su respuesta y tienes que leerla.</p>
@@ -210,7 +231,7 @@ window.capEnviar = async (id) => {
 };
 window.capCambiar = async (id) => {
   const cap = document.getElementById('cp-cap').value;
-  document.getElementById('cp-preg').value = CAP_PREGUNTA[cap] || '¿qué te llevas de la cápsula?';
+  document.getElementById('cp-preg').value = CAP_PREGUNTA[cap] || (capEsGuia(cap) ? '¿qué te llevas del capítulo?' : '¿qué te llevas de la cápsula?');
   await capArmar(id);
 };
 window.capArmar = async (id) => {
@@ -237,7 +258,7 @@ window.capRecordar = async (id) => {
   const x = capDe(id), p = x.p;
   if (!p) return;
   const c = await capCliente(id);
-  const texto = `Hola ${capNombre(c)}, ¿alcanzaste a ver la cápsula «${p.capsula_titulo || capTitulo(p.capsula_id)}»? Son un par de minutos:\n${capEnlace(c, p.capsula_id, !!p.pregunta)}` + (p.pregunta ? `\n\nCuando la leas, cuéntame: ${p.pregunta}` : '');
+  const texto = `Hola ${capNombre(c)}, ¿alcanzaste a ver ${capEsGuia(p.capsula_id) ? 'el capítulo' : 'la cápsula'} «${p.capsula_titulo || capTitulo(p.capsula_id)}»? ${capEsGuia(p.capsula_id) ? 'Es para profundizar, a tu ritmo' : 'Son un par de minutos'}:\n${capEnlace(c, p.capsula_id, !!p.pregunta)}` + (p.pregunta ? `\n\nCuando la leas, cuéntame: ${p.pregunta}` : '');
   try {
     const { error } = await sb.from('capsulas_pedidas').update({ recordada_en: new Date().toISOString() }).eq('id', p.id);
     if (error) { toast('No pude guardarlo'); return; }
