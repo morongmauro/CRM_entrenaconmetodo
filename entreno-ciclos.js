@@ -206,7 +206,8 @@ window.entDuplicarCiclo = async (faseId) => {
   }
 
   _dc.fase = f;
-  _dc.rutinas = rutinas.map(r => ({ id: r.id, nombre: r.nombre, dia_orden: r.dia_orden, dias: entDiasDe(r), bloque: typeof entEsBloque === 'function' && entEsBloque(r) }));
+  _dc.rutinas = rutinas.map(r => ({ id: r.id, nombre: r.nombre, dia_orden: r.dia_orden, dias: entDiasDe(r), bloque: typeof entEsBloque === 'function' && entEsBloque(r),
+    respaldo: typeof entEsRespaldo === 'function' && entEsRespaldo(r) }));
   _dc.dias = Object.fromEntries(_dc.rutinas.map(r => [r.id, [...r.dias]]));
   _dc.sugerencias = cicloAnalizar({ rutinas: _dc.rutinas, movimientos, sesiones, actividades, semanas });
   _dc.aplicadas = {};
@@ -314,7 +315,8 @@ window.entDcGuardar = async () => {
   const nombre = ($('#dc-nombre')?.value || '').trim();
   if (!nombre) return toast('El ciclo necesita un nombre');
   const semanas = Number($('#dc-semanas')?.value) || f.semanas || 4;
-  const sinDias = _dc.rutinas.filter(r => !(_dc.dias[r.id] || []).length);
+  // Las de respaldo no llevan día: no es un olvido.
+  const sinDias = _dc.rutinas.filter(r => !r.respaldo && !(_dc.dias[r.id] || []).length);
   if (sinDias.length && !confirm(`${sinDias.map(r => `«${r.nombre}»`).join(', ')} ${sinDias.length === 1 ? 'queda' : 'quedan'} sin día. ¿Duplicar igual?`)) return;
 
   const nueva = await entDb.copiarFase(f.id, f.cliente_id, $('#dc-inicio')?.value || null, nombre);
@@ -326,7 +328,8 @@ window.entDcGuardar = async () => {
   const deOrigen = Object.fromEntries(copiadas.map(r => [r.origen_rutina_id, r.id]));
   for (const r of _dc.rutinas) {
     const id = deOrigen[r.id];
-    if (id) await entDb.actualizarRutina(id, { dias_semana: _dc.dias[r.id] || [] });
+    // La marca de respaldo viaja con ella (la copia puede no traerla).
+    if (id) await entDb.actualizarRutina(id, { dias_semana: r.respaldo ? [] : (_dc.dias[r.id] || []), ...(r.respaldo ? { respaldo: true } : {}) });
   }
   await entDb.actualizarFase(nueva, {
     // Los días de entreno de la fase son los de la FUERZA: un bloque

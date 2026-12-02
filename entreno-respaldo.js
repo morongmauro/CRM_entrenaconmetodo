@@ -1,0 +1,126 @@
+// =====================================================
+// RUTINAS DE RESPALDO · Plan B (en casa, de viaje)
+// =====================================================
+// Una rutina del ciclo del cliente marcada «De respaldo» no va en ningún día:
+// el cliente la añade cuando no puede hacer la de siempre («+ Añadir cardio,
+// deporte u otra rutina» → «Otra rutina»). Hecha, cuenta como el entreno de
+// ese día EN LUGAR de la que tocaba, que no se pierde (la puede mover).
+//
+// Aquí: la marca en «Datos de la rutina», el reemplazo en el calendario y,
+// debajo del calendario, cuántas veces la usó y qué días. Si la usa mucho,
+// se avisa: es algo para hablar con él.
+//
+// La marca es `rutinas.respaldo` (migraciones/rutina-respaldo.sql). Sin la
+// columna, ninguna rutina lo es y todo sigue como antes.
+// Espejo en la app: esRespaldo (api/_entreno.js).
+
+const RP_SQL = 'migraciones/rutina-respaldo.sql';
+
+function entEsRespaldo(r) { return r?.respaldo === true; }
+const rpInstalado = (r) => !!r && Object.prototype.hasOwnProperty.call(r, 'respaldo');
+
+// ── En «Datos de la rutina» ────────────────────────────────────────────
+function rpEditorHtml(r) {
+  if (!r || !r.fase_id) return '';
+  if (!rpInstalado(r)) {
+    return `<div class="mb-3 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5">
+      Para marcar esta rutina como <b>de respaldo</b> (Plan B: el cliente la hace cuando no puede la de siempre) falta correr <code>${RP_SQL}</code>.</div>`;
+  }
+  return `
+    <div class="mb-3 rounded-xl p-3" style="background:#FFF8E6;border:1px solid #F2C94C" data-rp-editor>
+      <label class="flex items-start gap-2 cursor-pointer" style="font-weight:600">
+        <input type="checkbox" id="rt2-respaldo" ${entEsRespaldo(r) ? 'checked' : ''} style="margin-top:3px"
+               onchange="if (this.checked) { const b = document.getElementById('rt2-bloque'); if (b && b.checked) { b.checked = false; b.dispatchEvent(new Event('change')); } }">
+        <span>De respaldo
+          <span class="block text-xs font-normal text-slate-500">No va en ningún día. Tu cliente la añade cuando no puede hacer la de siempre (en casa, de viaje) y cuenta como su entreno de ese día en lugar de la que tocaba. Debajo del calendario ves cuándo la usó.</span></span>
+      </label>
+    </div>`;
+}
+
+// Lo que se guarda. De respaldo = sin días y sin ser bloque.
+function rpLeerEditor(r) {
+  const caja = document.getElementById('rt2-respaldo');
+  if (!caja || !r) return {};
+  if (caja.checked) return { respaldo: true, complementaria: false, dias_semana: [], dia_semana: null };
+  if (entEsRespaldo(r)) return { respaldo: false };
+  return {};
+}
+
+// ── En el calendario ───────────────────────────────────────────────────
+// La de respaldo que hizo ese día (completada), si la hay.
+function rpHechaEl(fecha, sesionesPorFecha) {
+  if (!sesionesPorFecha) return null;
+  const ids = new Set((_ent.rutinasCache || []).filter(entEsRespaldo).map(r => r.id));
+  if (!ids.size) return null;
+  const s = (sesionesPorFecha[fecha] || []).find(x => x.estado === 'completada' && ids.has(x.rutina_id));
+  if (!s) return null;
+  const r = (_ent.rutinasCache || []).find(x => x.id === s.rutina_id);
+  return r ? { id: r.id, nombre: r.nombre } : null;
+}
+
+// Debajo del calendario: sus rutinas de respaldo y cuándo las usó.
+function rpPieHtml(rutinas) {
+  const lista = (rutinas || []).filter(entEsRespaldo);
+  if (!lista.length) return '';
+  return `
+    <div class="card mt-3" data-cal-respaldo>
+      <div class="font-bold text-sm text-slate-800 mb-1">Rutinas de respaldo (Plan B)</div>
+      <p class="text-xs text-slate-600 mb-2">No van en ningún día: tu cliente las añade cuando no puede hacer la de siempre, y cuentan como su entreno de ese día.</p>
+      <div class="flex flex-col gap-2">
+        ${lista.map(r => `
+          <div class="rounded-lg px-3 py-2" style="background:#f8fafc;border:1px solid #e2e8f0" data-respaldo-rutina="${r.id}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm text-slate-800 cursor-pointer" onclick="entAbrirRutinaDesdeCalendario('${r.id}')">${escapeHtml(r.nombre)}</span>
+              <span class="tag" style="background:#FFF4D6;color:#7A5A00;font-weight:700">De respaldo</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-1" data-respaldo-usos="${r.id}">Buscando cuándo la usó…</div>
+          </div>`).join('')}
+      </div>
+      <div data-respaldo-aviso></div>
+    </div>`;
+}
+
+const rpFechaCorta = (f) => {
+  const d = new Date(`${f}T12:00:00`);
+  return `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()]} ${d.getDate()} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]}`;
+};
+
+// Cuántas veces la usó en este ciclo, qué días y en lugar de qué. Y si en
+// las últimas 4 semanas fue la mitad o más de sus entrenos, el aviso.
+async function rpCargarUsos(cliente, fase, rutinas) {
+  const lista = (rutinas || []).filter(entEsRespaldo);
+  if (!lista.length || !cliente?.id || !fase?.id) return;
+  const ids = lista.map(r => r.id);
+  const hoy = fmt.hoy();
+  const desde4 = evtSumarDias(hoy, -27);
+  const [{ data: usos }, { data: recientes }] = await Promise.all([
+    sb.from('sesiones').select('id, rutina_id, fecha, estado').eq('cliente_id', cliente.id).in('rutina_id', ids).eq('estado', 'completada').order('fecha', { ascending: false }),
+    sb.from('sesiones').select('id, rutina_id, fecha, estado').eq('cliente_id', cliente.id).eq('estado', 'completada').gte('fecha', desde4),
+  ]).catch(() => [{ data: null }, { data: null }]);
+  const caja = document.querySelector('[data-cal-respaldo]');
+  if (!caja) return;
+  // Qué tocaba ese día, con lo movido (lo mismo que pinta el calendario).
+  let rutinaDe = null;
+  try { rutinaDe = typeof fzPreparar === 'function' ? await fzPreparar(fase, (_ent.rutinasCache || []).filter(r => r.fase_id === fase.id)) : null; } catch (e) { rutinaDe = null; }
+  const { porDia } = entRepartirRutinas(fase, _ent.rutinasCache || []);
+  const tocaba = (f) => { const r = rutinaDe ? rutinaDe(f) : porDia[evtCodigoDe(f)]?.r; return r && !entEsRespaldo(r) ? r.nombre : null; };
+  lista.forEach(r => {
+    const el = caja.querySelector(`[data-respaldo-usos="${r.id}"]`);
+    if (!el) return;
+    const suyas = (usos || []).filter(x => x.rutina_id === r.id);
+    if (!Array.isArray(usos)) { el.textContent = 'No pude leer cuándo la usó.'; return; }
+    if (!suyas.length) { el.textContent = 'Todavía no la ha usado.'; return; }
+    el.innerHTML = `<b class="text-slate-700">La usó ${suyas.length} ${suyas.length === 1 ? 'vez' : 'veces'}</b>: `
+      + suyas.slice(0, 8).map(x => { const f = String(x.fecha).slice(0, 10); const t = tocaba(f); return `${rpFechaCorta(f)}${t ? ` <span class="text-slate-400">(en lugar de ${escapeHtml(t)})</span>` : ''}`; }).join(' · ')
+      + (suyas.length > 8 ? ' · …' : '');
+  });
+  // La señal: mucho Plan B en las últimas 4 semanas.
+  const bloques = new Set((_ent.rutinasCache || []).filter(x => x.complementaria === true).map(x => x.id));
+  const dias = new Set((recientes || []).filter(x => !bloques.has(x.rutina_id)).map(x => String(x.fecha).slice(0, 10)));
+  const conRespaldo = new Set((recientes || []).filter(x => ids.includes(x.rutina_id)).map(x => String(x.fecha).slice(0, 10)));
+  const aviso = caja.querySelector('[data-respaldo-aviso]');
+  if (aviso && conRespaldo.size >= 3 && conRespaldo.size * 2 >= dias.size) {
+    aviso.innerHTML = `<div class="mt-2 text-xs rounded-lg px-3 py-2" style="background:#FDEBDD;color:#8A4A1C" data-respaldo-mucho>
+      <b>Lo está usando mucho:</b> ${conRespaldo.size} de sus ${dias.size} días de entreno en las últimas 4 semanas fueron con la de respaldo. Vale la pena hablarlo: quizás el plan necesita ajustarse a su semana real.</div>`;
+  }
+}

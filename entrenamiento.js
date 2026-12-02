@@ -3460,6 +3460,7 @@ window.entEditarDatosRutina = () => {
       <div><label>Duración (min)</label><input id="rt2-dur" type="number" value="${r.duracion_estimada_min || ''}"></div>
     </div>
     ${typeof bqEditorHtml === 'function' ? bqEditorHtml(r) : ''}
+    ${typeof rpEditorHtml === 'function' ? rpEditorHtml(r) : ''}
     <div><label>Notas de coach</label><textarea id="rt2-notas" rows="2">${escapeHtml(r.notas_coach || '')}</textarea></div>
   `, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="entGuardarDatosRutina()">Guardar</button>`));
@@ -3475,6 +3476,7 @@ window.entGuardarDatosRutina = async () => {
     duracion_estimada_min: Number($('#rt2-dur')?.value) || null,
     notas_coach: $('#rt2-notas')?.value.trim() || null,
     ...(typeof bqLeerEditor === 'function' ? bqLeerEditor(_ent.rutina) : {}),
+    ...(typeof rpLeerEditor === 'function' ? rpLeerEditor(_ent.rutina) : {}),
     updated_at: new Date().toISOString(),
   });
   closeModal();
@@ -3960,7 +3962,8 @@ window.entToggleRutina = (id) => {
 function entRepartirRutinas(fase, todas) {
   // Los bloques complementarios (un recovery) no se reparten: van aparte,
   // debajo de la fuerza (entreno-bloques.js).
-  const rutinas = (todas || []).filter(x => typeof entEsBloque !== 'function' || !entEsBloque(x));
+  // Las de respaldo (Plan B) tampoco: no tienen día (entreno-respaldo.js).
+  const rutinas = (todas || []).filter(x => (typeof entEsBloque !== 'function' || !entEsBloque(x)) && (typeof entEsRespaldo !== 'function' || !entEsRespaldo(x)));
   const porDia = {};
   ENT_DIAS.forEach(([d]) => { porDia[d] = null; });
 
@@ -4269,15 +4272,17 @@ function entCeldaDia(f, ctx) {
     // tocaba y no la hizo. El ✓ del día va junto al número.
     // La hizo OTRO día de esa semana: no es una falta (va tenue, con «→ vie»).
     const hechaEl = !ses && dentroFase ? (entParesSemana(f, ctx).paso[f] || null) : null;
-    const estado = hechaEl ? 'paso' : ses ? (ses.estado === 'completada' ? 'hecha' : ses.estado === 'saltada' ? 'falto' : '')
+    // Plan B: ese día hizo su rutina de respaldo en lugar de esta.
+    const plan = !hechaEl && !(ses && ses.estado === 'completada') && typeof rpHechaEl === 'function' ? rpHechaEl(f, sesionesPorFecha) : null;
+    const estado = hechaEl || plan ? 'paso' : ses ? (ses.estado === 'completada' ? 'hecha' : ses.estado === 'saltada' ? 'falto' : '')
       : dentroFase && f < hoy ? 'falto' : 'porhacer';
-    const marca = hechaEl || (ses && ses.estado === 'completada') ? '' : entMarcaSesion(ses, f, hoy, dentroFase).replace(/<span class="ent-marca ent-marca-vacia"[^>]*>·<\/span>/, '');
+    const marca = hechaEl || plan || (ses && ses.estado === 'completada') ? '' : entMarcaSesion(ses, f, hoy, dentroFase).replace(/<span class="ent-marca ent-marca-vacia"[^>]*>·<\/span>/, '');
     trozos.push(`
       <div class="ent-chip ent-chip-rutina ${estado ? 'ent-chip-' + estado : ''} ${slot.fijada ? '' : 'ent-chip-sugerida'} ${quien ? 'ent-chip-un-dia' : ''}"
-           draggable="true" data-rutina="${r.id}" data-dia="${codigo}" ${quien ? `data-cambio="${quien}"` : ''} ${hechaEl ? `data-hecha-el="${hechaEl}"` : ''}
+           draggable="true" data-rutina="${r.id}" data-dia="${codigo}" ${quien ? `data-cambio="${quien}"` : ''} ${hechaEl ? `data-hecha-el="${hechaEl}"` : ''} ${plan ? 'data-reemplazada' : ''}
            ondragstart="entCalDragStart(event)" ondragend="entCalDragEnd(event)"
            onclick="event.stopPropagation(); entAbrirRutinaDesdeCalendario('${r.id}')"
-           title="${escapeHtml(r.nombre)} · ${n} ejercicio${n === 1 ? '' : 's'}${hechaEl ? ` · la hizo el ${ENT_DIA_CORTO[evtCodigoDe(hechaEl)]} (otro día de esa semana)` : ''}${slot.fijada ? '' : ' · día sugerido, no fijado'}${quien === 'coach' ? ' · solo este día (lo cambiaste tú)' : quien === 'cliente' ? ' · la movió o añadió tu cliente' : ''}&#10;Arrástrala a otro día para moverla">
+           title="${escapeHtml(r.nombre)} · ${n} ejercicio${n === 1 ? '' : 's'}${hechaEl ? ` · la hizo el ${ENT_DIA_CORTO[evtCodigoDe(hechaEl)]} (otro día de esa semana)` : ''}${plan ? ` · ese día hizo «${escapeHtml(plan.nombre)}» (de respaldo) en su lugar` : ''}${slot.fijada ? '' : ' · día sugerido, no fijado'}${quien === 'coach' ? ' · solo este día (lo cambiaste tú)' : quien === 'cliente' ? ' · la movió o añadió tu cliente' : ''}&#10;Arrástrala a otro día para moverla">
         ${marca}<span class="ent-chip-txt">${quien === 'cliente' ? '<span class="ent-chip-quien" title="La movió o añadió tu cliente">↔</span> ' : ''}${escapeHtml(r.nombre)}</span>${hechaEl ? `<span class="ent-chip-a">→ ${ENT_DIA_CORTO[evtCodigoDe(hechaEl)]}</span>` : ''}
         <button type="button" class="ent-chip-quitar" data-quitar-rutina="${r.id}" title="Quitar (este día o todos los ${ENT_DIA_PLURAL[codigo] || codigo})"
                 onclick="event.stopPropagation(); typeof fzQuitarRutina === 'function' ? fzQuitarRutina('${r.id}', '${f}') : entQuitarRutinaDia('${r.id}', '${codigo}')">✕</button>
@@ -4337,11 +4342,14 @@ function entCeldaDia(f, ctx) {
         const pares = dentroFase && x.rutina_id ? entParesSemana(f, ctx) : null;
         const de = pares ? pares.vino[`${f}|${x.rutina_id}`] : null;
         const repe = !!(pares && pares.repe[`${f}|${x.rutina_id}`]);
-        const nota = de ? `<span class="ent-chip-del">· del ${ENT_DIA_CORTO[evtCodigoDe(de)]}</span>` : repe ? '<span class="ent-chip-del">· otra vez</span>' : '';
+        const esResp = typeof entEsRespaldo === 'function' && entEsRespaldo((_ent.rutinasCache || []).find(r => r.id === x.rutina_id));
+        const enLugar = esResp && slot && x.estado === 'completada' ? slot.r.nombre : null;
+        const nota = enLugar ? `<span class="ent-chip-del">· en lugar de ${escapeHtml(enLugar)}</span>` : esResp ? '<span class="ent-chip-del">· de respaldo</span>'
+          : de ? `<span class="ent-chip-del">· del ${ENT_DIA_CORTO[evtCodigoDe(de)]}</span>` : repe ? '<span class="ent-chip-del">· otra vez</span>' : '';
         trozos.push(`
-        <div class="ent-chip ent-chip-suelta ${x.estado === 'completada' ? 'ent-chip-hecha' : ''} ${repe ? 'ent-chip-repe' : ''}" ${de ? `data-vino-de="${de}"` : ''} ${repe ? 'data-otra-vez' : ''}
-             title="${de ? `Es la rutina del ${ENT_DIA_CORTO[evtCodigoDe(de)]}, hecha este día` : repe ? 'Ya la había hecho esa semana: la repitió' : 'Sesión registrada sin rutina del plan'}">
-          ${x.estado === 'completada' ? '' : entMarcaSesion(x, f, hoy, true)}<span class="ent-chip-txt">${escapeHtml(x.rutinas?.nombre || 'Entrenó')}</span>${nota}
+        <div class="ent-chip ent-chip-suelta ${x.estado === 'completada' ? 'ent-chip-hecha' : ''} ${repe ? 'ent-chip-repe' : ''}" ${de ? `data-vino-de="${de}"` : ''} ${repe ? 'data-otra-vez' : ''} ${esResp ? 'data-respaldo-hecha' : ''}
+             title="${enLugar ? `Rutina de respaldo: la hizo en lugar de ${escapeHtml(enLugar)}` : esResp ? 'Rutina de respaldo' : de ? `Es la rutina del ${ENT_DIA_CORTO[evtCodigoDe(de)]}, hecha este día` : repe ? 'Ya la había hecho esa semana: la repitió' : 'Sesión registrada sin rutina del plan'}">
+          ${x.estado === 'completada' ? '' : entMarcaSesion(x, f, hoy, true)}<span class="ent-chip-txt">${escapeHtml(x.rutinas?.nombre || (_ent.rutinasCache || []).find(r => r.id === x.rutina_id)?.nombre || 'Entrenó')}</span>${nota}
         </div>`);
       });
   }
@@ -4394,11 +4402,12 @@ function entCalendarioPie(fase, sinDia, rutinas, faltaTabla) {
             <div class="chip" onclick="entAbrirRutinaDesdeCalendario('${r.id}')" style="cursor:pointer">+ ${escapeHtml(r.nombre)} · ${entDiasDe(r).length ? escapeHtml(entDiasTexto(r)) : 'sin día fijo'}</div>`).join('')}
         </div>
       </div>` : ''}
+    ${typeof rpPieHtml === 'function' ? rpPieHtml(rutinas) : ''}
     ${sinDia.length ? `
       <div class="card mt-3 border-l-4 border-amber-400">
         <div class="font-bold text-sm text-slate-800 mb-1">⚠️ ${sinDia.length} rutina(s) sin día en la semana</div>
         <p class="text-xs text-slate-600 mb-2">
-          La fase declara ${(fase.dias_semana || []).length || 0} día(s) de entreno y hay ${rutinas.filter(x => typeof entEsBloque !== 'function' || !entEsBloque(x)).length} rutinas de fuerza.
+          La fase declara ${(fase.dias_semana || []).length || 0} día(s) de entreno y hay ${rutinas.filter(x => (typeof entEsBloque !== 'function' || !entEsBloque(x)) && (typeof entEsRespaldo !== 'function' || !entEsRespaldo(x))).length} rutinas de fuerza.
           Arrastra una rutina a un día libre, añade días a la fase, o fíjale el día a cada rutina.
         </p>
         <div class="flex flex-wrap gap-1">
@@ -4762,6 +4771,7 @@ async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) 
   caja.innerHTML = entCalendarioArmazon(cliente, fase, rutinas, ejerciciosPorRutina,
                                         sesionesPorFecha, eventosPorFecha, eventos === null, rutinaDe, otras);
   entCalVivo(cliente, fase, rutinas, ejerciciosPorRutina);
+  if (typeof rpCargarUsos === 'function') rpCargarUsos(cliente, fase, rutinas).catch(() => {});
 }
 
 // Los otros ciclos del cliente que caen entre `ini` y `fin`, con la rutina
