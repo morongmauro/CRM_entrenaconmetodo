@@ -7334,6 +7334,7 @@ function clienteForm(c = {}) {
                 : '📤 Aún no has enviado ninguna meta al Mealtracker de este cliente.'}
             </div>
           </div>
+          ${c.id && typeof metaAgenteHTML === 'function' ? metaAgenteHTML(c.id) : ''}
         </div>
       </div>
 
