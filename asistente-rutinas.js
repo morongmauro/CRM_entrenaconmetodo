@@ -617,10 +617,15 @@ const RUT_HERRAMIENTAS = {
     if (!f) return { error: `${c.nombre} no tiene fases.` };
     const ejsPorRutina = await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
 
+    // Las series SEMANALES: una rutina que cae 2 días a la semana cuenta dos
+    // veces (antes contaba una y el volumen salía a la mitad).
     const enPlan = [];
-    rutinas.forEach(r => (ejsPorRutina[r.id] || []).forEach(re => {
-      if (re.ejercicios) enPlan.push({ ...re.ejercicios, _rutina: r.nombre, _series: re.series });
-    }));
+    rutinas.forEach(r => {
+      const veces = Math.max(1, rutDiasDe(r).length);
+      (ejsPorRutina[r.id] || []).forEach(re => {
+        if (re.ejercicios) enPlan.push({ ...re.ejercicios, _rutina: r.nombre, _series: (Number(re.series) || 0) * veces, _veces: veces });
+      });
+    });
     const idsEnPlan = new Set(enPlan.map(e => e.id));
     const galeria = await entDb.ejercicios();
     const musculos = await entDb.musculos();
@@ -634,7 +639,7 @@ const RUT_HERRAMIENTAS = {
         patron: entLabel(ENT_PATRONES, p),
         codigo: p,
         series_semanales: dentro.reduce((a, e) => a + (e._series || 0), 0),
-        en_el_plan: dentro.map(e => `${e.nombre} (${e._rutina}, ${e._series} series)`),
+        en_el_plan: dentro.map(e => `${e.nombre} (${e._rutina}, ${e._series} series a la semana${e._veces > 1 ? `: ${e._veces} días` : ''})`),
         en_la_galeria_sin_usar: fuera.map(e => ({
           nombre: e.nombre,
           musculos: (e.musculos_primarios || []).map(nombreMusculo).join(', ') || null,
@@ -663,7 +668,62 @@ const RUT_HERRAMIENTAS = {
       total_ejercicios_en_el_plan: enPlan.length,
       por_patron: porPatron,
       series_por_musculo: cobertura,
-      nota: 'en_la_galeria_sin_usar son ejercicios que YA existen en la galería del coach. No propongas ejercicios que no estén en esta lista: no los podría añadir.',
+      nota: 'Las series ya son SEMANALES (multiplicadas por los días que cae cada rutina). en_la_galeria_sin_usar son ejercicios que YA existen en la galería del coach. No propongas ejercicios que no estén en esta lista: no los podría añadir.',
+    };
+  },
+
+  // «Revísale el calendario» / antes de proponer días: la semana de su fase,
+  // día por día (fuerza, bloques y lo demás del calendario) y los problemas
+  // que se pueden ver con los datos, sin opinar: el agente decide qué proponer.
+  async revisar_calendario({ nombre, fase } = {}) {
+    const c = await rutCliente(nombre);
+    if (!c) return rutSinCliente(nombre);
+    const { fase: f, rutinas } = await rutContexto(c, fase);
+    if (!f) return { error: `${c.nombre} no tiene fases.` };
+    const ejsPorRutina = await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
+    const musculos = await entDb.musculos();
+    const nombreMusculo = (slug) => (musculos.find(m => m.slug === slug) || {}).nombre || slug;
+    // Lo que más trabaja cada rutina: músculos primarios con 4 series o más.
+    const fuertes = {};
+    rutinas.forEach(r => {
+      const cuenta = {};
+      (ejsPorRutina[r.id] || []).forEach(re => (re.ejercicios?.musculos_primarios || []).forEach(m => { cuenta[m] = (cuenta[m] || 0) + (Number(re.series) || 0); }));
+      fuertes[r.id] = Object.entries(cuenta).filter(([, n]) => n >= 4).sort((a, b) => b[1] - a[1]).map(([m]) => m);
+    });
+    const esBloque = (r) => r.complementaria === true;
+    const fuerza = rutinas.filter(r => !esBloque(r));
+    let eventos = [];
+    try { eventos = ((await evtDb.lista(c.id)) || []).filter(ev => !ev.fecha && (!ev.fase_id || ev.fase_id === f.id)); } catch (e) { eventos = []; }
+    const LET = ENT_DIAS.map(([d]) => d);
+    const semana = LET.map(d => ({
+      dia: entLabel(ENT_DIAS, d),
+      fuerza: fuerza.filter(r => rutDiasDe(r).includes(d)).map(r => r.nombre),
+      bloques: rutinas.filter(r => esBloque(r) && (rutDiasDe(r).includes(d) || !rutDiasDe(r).length)).map(r => r.nombre + (r.opcional ? ' (opcional)' : '')),
+      calendario: eventos.filter(ev => (ev.dias_semana || []).includes(d)).map(ev => `${ev.titulo} (${ev.tipo})`),
+    }));
+    const problemas = [];
+    fuerza.filter(r => !rutDiasDe(r).length).forEach(r => problemas.push(`«${r.nombre}» no tiene día: no le sale en el calendario.`));
+    LET.forEach((d, i) => {
+      const hoy = fuerza.filter(r => rutDiasDe(r).includes(d));
+      if (hoy.length > 1) problemas.push(`${entLabel(ENT_DIAS, d)} tiene ${hoy.length} rutinas de fuerza: ${hoy.map(r => r.nombre).join(' y ')}.`);
+      const sig = fuerza.filter(r => rutDiasDe(r).includes(LET[(i + 1) % 7]));
+      hoy.forEach(a => sig.forEach(b => {
+        if (a.id === b.id && rutDiasDe(a).length < 2) return;
+        const comun = (fuertes[a.id] || []).filter(m => (fuertes[b.id] || []).includes(m));
+        if (comun.length) problemas.push(`${entLabel(ENT_DIAS, d)} y ${entLabel(ENT_DIAS, LET[(i + 1) % 7])} seguidos cargan lo mismo (${comun.slice(0, 3).map(nombreMusculo).join(', ')}): «${a.nombre}» y luego «${b.nombre}».`);
+      }));
+    });
+    const conFuerza = semana.filter(x => x.fuerza.length).length;
+    if (conFuerza === 7) problemas.push('Fuerza los 7 días: no queda ningún día de descanso.');
+    const declarados = new Set(f.dias_semana || []);
+    const usados = new Set(fuerza.flatMap(rutDiasDe));
+    const sobran = [...usados].filter(d => declarados.size && !declarados.has(d));
+    if (sobran.length) problemas.push(`Hay rutinas en ${sobran.map(d => entLabel(ENT_DIAS, d)).join(', ')}, que no están entre los días de la fase (${[...declarados].map(d => entLabel(ENT_DIAS, d)).join(', ')}).`);
+    return {
+      cliente: c.nombre, fase: f.nombre,
+      dias_de_fuerza_por_semana: conFuerza,
+      semana, problemas,
+      nota: problemas.length ? 'Explica cada problema en una línea y, si el coach quiere, propón el arreglo con editar_rutina (dias_semana) o editar_dias_de_fase.' : 'Sin problemas a la vista con los datos del plan.',
     };
   },
 
@@ -1352,6 +1412,7 @@ const RUT_ETIQUETAS = {
   sustituir_ejercicio: 'Preparando el cambio',
   proponer_variante_de_rutina: 'Armando la variante',
   ver_eventos: 'Mirando su calendario',
+  revisar_calendario: 'Revisando su semana',
   agregar_evento: 'Preparando un evento',
   quitar_evento: 'Preparando quitar un evento',
 };

@@ -607,6 +607,19 @@ const HERRAMIENTAS_RUTINAS = [
     },
   },
   {
+    name: 'revisar_calendario',
+    description:
+      'Revisa la SEMANA del cliente en su fase: qué rutina de fuerza, qué bloques y qué otras ' +
+      'actividades caen cada día, y los problemas que se ven en los datos: rutinas sin día, dos ' +
+      'rutinas de fuerza el mismo día, dos días seguidos cargando los mismos músculos, ningún día ' +
+      'de descanso, días de rutinas fuera de los días de la fase. Úsala SIEMPRE antes de proponer ' +
+      'cambios de días y al terminar de armar o duplicar un ciclo.',
+    input_schema: {
+      type: 'object',
+      properties: { nombre: { type: 'string' }, fase: { type: 'string' } },
+    },
+  },
+  {
     name: 'ver_eventos',
     description:
       'Lo que el cliente tiene en el calendario que NO es una rutina: natación, mediciones, ' +
@@ -739,6 +752,35 @@ ALTERNATIVAS Y VARIANTES
       hipertrofia según la rutina.
   Respeta la lesión y las restricciones: si una posición no tiene reemplazo seguro, déjala igual
   y dilo. En el texto, tres líneas: qué cambió y cómo elegir entre reemplazar o guardar como nueva.
+
+EL MÉTODO DEL COACH (así arma sus rutinas: síguelo salvo que te pida otra cosa)
+Sale de sus rutinas reales. Úsalo como plantilla, no como regla ciega: si su guía fija o las
+otras rutinas del cliente dicen otra cosa, manda eso.
+- Frecuencia: 4 a 5 días de fuerza a la semana (3 o 6 según la persona), en divisiones Upper /
+  Lower / Full Body o Push / Pull / Lower. Sesión de 50 a 70 minutos, unos 12 a 16 ejercicios.
+- Orden de la sesión, siempre el mismo:
+  1. Activación y movilidad: circuito de 2 a 3 ejercicios, 1 a 2 vueltas, 5 a 8 reps (o «5 por
+     lado»), descanso 30 s.
+  2. Potencia o acondicionamiento: superserie de 2 ejercicios (un salto, un burpee, un
+     desplazamiento de 60 s), 1 a 2 vueltas, descanso 30 a 50 s.
+  3. Fuerza: 5 a 7 ejercicios, compuestos primero; 4 × 6-12 en los principales y 3 × 6-12 en los
+     accesorios (8-15 en aislamientos), descanso 45 a 50 s.
+  4. Core: 2 a 3 ejercicios, 3 × 15 o 30 s, descanso 30 s.
+  5. Cierre: un estiramiento de 30 s (postura del niño, paloma).
+- Volumen semanal por músculo: de 10 a 20 series efectivas en los grupos grandes (cobertura_del_plan
+  ya las da semanales). Por debajo de 10 en un grupo grande, dilo; por encima de 20, también.
+
+ANTES DE DAR POR TERMINADA UNA RUTINA O UN CICLO (revisión obligatoria)
+Al armar, duplicar o cambiar varias cosas, revisa tu propuesta contra esta lista y corrige lo que
+falle ANTES de entregarla. En tu resumen, una línea por punto que hayas tenido que ajustar:
+1. Lesiones y restricciones del cliente: nada que las contradiga.
+2. Lugar y equipo: todo se puede hacer donde entrena.
+3. Orden: activación → potencia → fuerza (compuestos primero) → core → cierre.
+4. Volumen semanal por grupo grande entre 10 y 20 series (cobertura_del_plan).
+5. Duración estimada entre 50 y 70 minutos.
+6. Calendario: revisar_calendario sin problemas nuevos (días seguidos con lo mismo, rutinas sin día).
+7. Progresión: si viene de un ciclo anterior, que no sea una copia exacta; cambia variantes o rangos
+   en 1 o 2 posiciones por rutina y explica por qué (mira pesos_registrados: lo que ya domina sube).
 
 CÓMO RESPONDES
 - Corto y con los números concretos que devolvió la herramienta ("4 series de empuje a la
@@ -1004,7 +1046,9 @@ ${guia.trim().slice(0, 4000)}`,
         // efectos raros (llega a escribir la llamada a la herramienta como
         // texto en vez de ejecutarla). Lo que se regula es el esfuerzo.
         thinking: { type: 'adaptive' },
-        output_config: { effort: N.effort },
+        // Armar rutinas pide criterio: en «Profundo» el agente de rutinas
+        // piensa con esfuerzo alto (el resto de perfiles, como siempre).
+        output_config: { effort: perfil === 'rutinas' && N.clave === 'profundo' ? 'high' : N.effort },
         ...(m === 'claude-opus-5-5' ? { fallbacks: 'default' } : {}),
         // Las herramientas se renderizan ANTES del system, así que el punto de
         // caché en el system cubre todo el prefijo estable (herramientas +

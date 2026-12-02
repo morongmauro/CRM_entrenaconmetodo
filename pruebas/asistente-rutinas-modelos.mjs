@@ -33,7 +33,7 @@ ok('Haiku 5.5 sin respaldo del servidor (no lo acepta)', !('fallbacks' in pedido
 ok('responde 200', r.estado === 200);
 
 r = await preguntar('rutinas', 'profundo');
-ok('rutinas · Profundo → Opus 5.5, esfuerzo medio', pedidos[0].body.model === 'claude-opus-5-5' && pedidos[0].body.output_config.effort === 'medium');
+ok('rutinas · Profundo → Opus 5.5, esfuerzo alto (armar rutinas pide criterio)', pedidos[0].body.model === 'claude-opus-5-5' && pedidos[0].body.output_config.effort === 'high');
 ok('Opus 5.5 con respaldo ante rechazos por error', pedidos[0].body.fallbacks === 'default' && pedidos[0].headers['anthropic-beta'] === 'server-side-fallback-2026-07-01');
 ok('pensamiento adaptativo, sin tool_choice forzado', pedidos[0].body.thinking.type === 'adaptive' && !('tool_choice' in pedidos[0].body));
 
