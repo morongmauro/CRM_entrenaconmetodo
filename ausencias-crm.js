@@ -178,3 +178,162 @@ if (typeof window.saPintar === 'function') {
   const base = window.saPintar;
   window.saPintar = async (c, S, D) => { const r = await base(c, S, D); ausPintarSeguimiento(c); return r; };
 }
+
+// =====================================================
+// PAUSA DEL PLAN (migraciones/pausa-plan.sql)
+// =====================================================
+// El cliente marca en su app 7 días o más fuera y pide pausar su plan
+// (`pausa = 'pendiente'`). Te llega a la Bandeja con lo que cambiaría y
+// nada se mueve hasta que decides:
+//   · Aprobar: su ciclo se alarga las semanas de la pausa (y los ciclos que
+//     vienen después se corren igual), y su fecha de corte se corre los días
+//     de la pausa. Si al correrse cambia de mes, el cobro se mueve con ella
+//     (el mes que queda vacío se marca en $0 «por la pausa», para que no
+//     salga como vencido). Todo lo que se movió queda en `pausa_cambios`.
+//   · No pausar: queda como ausencia (esos días no cuentan) y ya.
+// Al cliente no se le dice nada del pago: en su app solo ve que su plan
+// quedó en pausa y cuántos días de ciclo le quedan al volver.
+const ausMesDe = (f) => String(f).slice(0, 7);
+const ausMasMes = (ym, n) => { let [y, m] = ym.split('-').map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
+const ausMesesEntre = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+const ausCorte = (ym, dia) => { const [y, m] = ym.split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return `${ym}-${String(Math.min(dia, ult)).padStart(2, '0')}`; };
+const ausFin = (f) => (f && f.fecha_inicio && f.semanas ? AUS_SUMAR(f.fecha_inicio, f.semanas * 7 - 1) : null);
+const ausDiasDe = (a) => Math.round((Date.parse(a.hasta + 'T12:00:00Z') - Date.parse(a.desde + 'T12:00:00Z')) / 864e5) + 1;
+const AUS_MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const ausMesNombre = (ym) => AUS_MES_LARGO[Number(ym.slice(5, 7)) - 1];
+const ausPendientesPausa = () => _aus.lista.filter(a => a.pausa === 'pendiente' && !a.anulada_en);
+
+// Lo que cambiaría si apruebas. Solo lee.
+async function ausPausaImpacto(a) {
+  const dias = a.pausa_dias || ausDiasDe(a);
+  const semanas = Math.ceil(dias / 7);
+  const [cr, fr] = await Promise.all([
+    sb.from('clientes').select('id,nombre,estado,dia_pago,moneda').eq('id', a.cliente_id).single(),
+    sb.from('fases').select('id,nombre,fecha_inicio,semanas,estado').eq('cliente_id', a.cliente_id),
+  ]);
+  const c = cr.data || {};
+  const fases = (fr.data || []).filter(f => f.fecha_inicio && f.semanas);
+  // Ciclo: el que tiene el primer día de la pausa; los que empiezan después, se corren.
+  const fase = fases.find(f => f.fecha_inicio <= a.desde && ausFin(f) >= a.desde) || null;
+  let ciclo = null;
+  if (fase) {
+    const fin = ausFin(fase);
+    const despues = fases.filter(f => f.id !== fase.id && f.fecha_inicio > fin);
+    ciclo = { fase_id: fase.id, nombre: fase.nombre || 'Su ciclo', semanas_antes: fase.semanas, semanas_mas: semanas,
+      fin_antes: fin, fin_nuevo: AUS_SUMAR(fin, semanas * 7), corridas: despues.map(f => ({ id: f.id, nombre: f.nombre, desde: f.fecha_inicio, a: AUS_SUMAR(f.fecha_inicio, semanas * 7) })) };
+  }
+  // Fecha de corte: el próximo corte desde el inicio de la pausa, corrido los días de la pausa.
+  let pago = null;
+  const dia = Number(c.dia_pago);
+  if (String(c.estado || 'activo') === 'activo' && dia >= 1 && dia <= 31) {
+    let corte = ausCorte(ausMesDe(a.desde), dia);
+    if (corte < a.desde) corte = ausCorte(ausMasMes(ausMesDe(a.desde), 1), dia);
+    const nuevo = AUS_SUMAR(corte, dias);
+    const L = ausMesDe(corte), k = ausMesesEntre(L, ausMesDe(nuevo));
+    pago = { dia_antes: dia, dia_nuevo: Number(nuevo.slice(8, 10)), corte_antes: corte, corte_nuevo: nuevo, mover: null, ceros: [], avisos: [] };
+    if (k > 0) {
+      const { data: filas } = await sb.from('pagos').select('id,mes,pagado,monto').eq('cliente_id', a.cliente_id).gte('mes', L).lte('mes', ausMasMes(L, k));
+      const de = (m) => (filas || []).find(p => p.mes === m) || null;
+      const filaL = de(L);
+      const meses = [];
+      if (filaL && filaL.pagado) {
+        // Ya pagó ese mes: lo pagado cubre hasta el corte nuevo; los meses que salta quedan en $0.
+        for (let i = 1; i <= k; i++) meses.push(ausMasMes(L, i));
+      } else {
+        // El cobro de ese mes pasa al mes del corte nuevo; los de en medio quedan en $0.
+        if (filaL) { if (de(ausMasMes(L, k))) pago.avisos.push(`${ausMesNombre(ausMasMes(L, k))} ya tiene un cobro: revisa los cobros a mano.`); else pago.mover = { id: filaL.id, de: L, a: ausMasMes(L, k) }; }
+        for (let i = 0; i < k; i++) meses.push(ausMasMes(L, i));
+      }
+      meses.forEach(m => { const f = de(m); if (!f || (pago.mover && f.id === pago.mover.id)) pago.ceros.push(m); else if (!f.pagado && Number(f.monto) > 0) pago.avisos.push(`${ausMesNombre(m)} tiene un cobro sin pagar: revísalo a mano.`); });
+    }
+  }
+  return { a, c, dias, semanas, ciclo, pago };
+}
+
+function ausPausaTexto(im) {
+  const f = (x) => (typeof fmt !== 'undefined' && fmt.fechaCorta ? fmt.fechaCorta(x) : x);
+  const out = [];
+  if (im.ciclo) out.push(`<div class="pz-i"><span>Su ciclo</span><b>${escapeHtml(im.ciclo.nombre)}: termina el <s>${f(im.ciclo.fin_antes)}</s> → ${f(im.ciclo.fin_nuevo)}</b><em>+${im.semanas} semana${im.semanas === 1 ? '' : 's'}${im.ciclo.corridas.length ? ` · se corre${im.ciclo.corridas.length === 1 ? '' : 'n'} también ${im.ciclo.corridas.map(x => escapeHtml(x.nombre || 'el siguiente')).join(', ')}` : ''}</em></div>`);
+  else out.push('<div class="pz-i"><span>Su ciclo</span><b>No tiene un ciclo en esas fechas</b><em>No se mueve nada del entrenamiento.</em></div>');
+  if (im.pago) {
+    const p = im.pago;
+    const extra = [p.dia_nuevo !== p.dia_antes ? `Su día de pago pasa del ${p.dia_antes} al ${p.dia_nuevo}` : null,
+      p.mover ? `el cobro de ${ausMesNombre(p.mover.de)} pasa a ${ausMesNombre(p.mover.a)}` : null,
+      p.ceros.length ? `${p.ceros.map(ausMesNombre).join(' y ')} sin cobro (por la pausa)` : null].filter(Boolean).join(' · ');
+    out.push(`<div class="pz-i"><span>Su fecha de corte</span><b><s>${f(p.corte_antes)}</s> → ${f(p.corte_nuevo)}</b><em>${extra}</em>${p.avisos.map(t => `<em style="color:#B3392F">${escapeHtml(t)}</em>`).join('')}</div>`);
+  } else out.push('<div class="pz-i"><span>Su fecha de corte</span><b>Sin día de pago en su ficha</b><em>No se mueve nada del pago.</em></div>');
+  return out.join('');
+}
+
+// En la Bandeja: llena las tarjetas de pausa con lo que cambiaría.
+window.ausPausaLlenar = async () => {
+  for (const el of document.querySelectorAll('[data-pausa-impacto]:not([data-listo])')) {
+    el.dataset.listo = '1';
+    const a = _aus.lista.find(x => x.id === el.dataset.pausaImpacto);
+    if (!a) continue;
+    try {
+      const im = await ausPausaImpacto(a);
+      el.innerHTML = `<div class="pz-g">${ausPausaTexto(im)}</div>
+        <div class="pz-b"><button class="btn btn-primary btn-sm" data-pausa-aprobar onclick="ausPausaAprobar('${a.id}')">Aprobar pausa</button>
+        <button class="btn btn-secondary btn-sm" data-pausa-no onclick="ausPausaNo('${a.id}')">No pausar</button></div>
+        <div class="pz-p">Nada se mueve hasta que elijas. Al cliente no se le habla del pago.</div>`;
+    } catch (e) { el.innerHTML = '<div class="pz-p">No pude calcular el cambio. Inténtalo de nuevo.</div>'; }
+  }
+};
+
+window.ausPausaAprobar = async (id) => {
+  const a = _aus.lista.find(x => x.id === id);
+  if (!a) return;
+  const btn = document.querySelector(`[data-pausa-impacto="${id}"] [data-pausa-aprobar]`); if (btn) btn.disabled = true;
+  try {
+    const im = await ausPausaImpacto(a);
+    const err = (r) => { if (r && r.error) throw r.error; return r; };
+    if (im.ciclo) {
+      // Primero los que vienen después (del más lejano al más cercano), luego el suyo.
+      for (const f of im.ciclo.corridas.slice().sort((x, y) => y.desde.localeCompare(x.desde))) err(await sb.from('fases').update({ fecha_inicio: f.a }).eq('id', f.id));
+      err(await sb.from('fases').update({ semanas: im.ciclo.semanas_antes + im.ciclo.semanas_mas }).eq('id', im.ciclo.fase_id));
+    }
+    if (im.pago) {
+      const p = im.pago;
+      if (p.dia_nuevo !== p.dia_antes) err(await sb.from('clientes').update({ dia_pago: p.dia_nuevo }).eq('id', a.cliente_id));
+      if (p.mover) err(await sb.from('pagos').update({ mes: p.mover.a }).eq('id', p.mover.id));
+      for (const m of p.ceros) err(await sb.from('pagos').insert({ cliente_id: a.cliente_id, mes: m, pagado: true, monto: 0, moneda: im.c.moneda || 'COP', nota: `Pausa del plan (${ausRango(a)}): el cobro se corrió` }));
+    }
+    const ahora = new Date().toISOString();
+    const cambios = { aprobada_en: ahora, dias: im.dias, ciclo: im.ciclo, pago: im.pago };
+    err(await sb.from('ausencias').update({ pausa: 'aprobada', pausa_resuelta_en: ahora, pausa_cambios: cambios, vista_en: ahora }).eq('id', id));
+    Object.assign(a, { pausa: 'aprobada', pausa_resuelta_en: ahora, pausa_cambios: cambios, vista_en: ahora });
+    if (typeof invalidarCache === 'function') invalidarCache('clientes', 'pagos', 'fases');
+    toast(`Pausa aprobada: ${im.c.nombre || 'el cliente'} ya lo ve en su app`);
+    if (typeof _bdj !== 'undefined') _bdj.datos = null;
+    if (typeof rerenderView === 'function') rerenderView();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    toast('No se pudo aprobar: ' + String((e && e.message) || e).slice(0, 120));
+  }
+};
+
+window.ausPausaNo = async (id) => {
+  const a = _aus.lista.find(x => x.id === id);
+  if (!a) return;
+  const ahora = new Date().toISOString();
+  const { error } = await sb.from('ausencias').update({ pausa: 'rechazada', pausa_resuelta_en: ahora, vista_en: ahora }).eq('id', id);
+  if (error) { toast('No se pudo guardar'); return; }
+  Object.assign(a, { pausa: 'rechazada', pausa_resuelta_en: ahora, vista_en: ahora });
+  toast('Listo: queda como ausencia, sin pausa');
+  if (typeof _bdj !== 'undefined') _bdj.datos = null;
+  if (typeof rerenderView === 'function') rerenderView();
+};
+
+(function () {
+  const s = document.createElement('style');
+  s.textContent = `
+  [data-pausa-impacto]{margin-top:8px}
+  .pz-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pz-i{background:#F7F6F2;border-radius:12px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+  .pz-i span{font-size:11px;font-weight:800;color:#6E6E73;text-transform:uppercase;letter-spacing:.04em}
+  .pz-i b{font-size:13.5px;color:#1F1F1F}.pz-i s{color:#8A8A90;font-weight:600}.pz-i em{font-style:normal;font-size:12px;color:#6E6E73}
+  .pz-b{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.pz-p{font-size:11.5px;color:#8A8A90;margin-top:6px}
+  @media (max-width:640px){.pz-g{grid-template-columns:1fr}}`;
+  document.head.appendChild(s);
+})();

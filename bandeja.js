@@ -187,10 +187,21 @@ function bdjArmar(d) {
 
   // ── Avisó que va a estar fuera (lo marcó en su app): para que le escribas tú ──
   const activos = new Set(clientes.map(c => c.id));
-  (d.ausencias || []).filter(a => a.origen === 'cliente' && !a.vista_en && !a.anulada_en && activos.has(a.cliente_id)).forEach(a => {
+  // Si pide pausar su plan (7 días o más), sale hasta que decidas, con lo que cambiaría.
+  (d.ausencias || []).filter(a => a.origen === 'cliente' && (!a.vista_en || a.pausa === 'pendiente') && !a.anulada_en && activos.has(a.cliente_id)).forEach(a => {
     const cuando = String(a.updated_at || a.created_at || hoy).slice(0, 10);
     const motivo = typeof ausMotivo === 'function' ? ausMotivo(a.motivo) : a.motivo;
     const rango = typeof ausRango === 'function' ? ausRango(a) : `${a.desde} al ${a.hasta}`;
+    if (a.pausa === 'pendiente') {
+      const dias = Math.round((Date.parse(a.hasta + 'T12:00:00Z') - Date.parse(a.desde + 'T12:00:00Z')) / 864e5) + 1;
+      add(atencion, {
+        id: `aus:${a.id}:${cuando}`, tipo: 'nota', cliente_id: a.cliente_id, fecha: cuando,
+        icono: typeof AUS_ICONO === 'string' ? AUS_ICONO : '', aus_id: a.id, pausa_id: a.id,
+        titulo: `Pide pausar su plan · ${motivo} · ${dias} días`,
+        detalle: `${rango}${a.nota ? ` · «${a.nota}»` : ''}.`,
+      });
+      return;
+    }
     add(atencion, {
       id: `aus:${a.id}:${cuando}`, tipo: 'nota', cliente_id: a.cliente_id, fecha: cuando,
       icono: typeof AUS_ICONO === 'string' ? AUS_ICONO : '', aus_id: a.id, escribir: true,
@@ -547,6 +558,7 @@ routes.bandeja = async () => {
     ...(d.notasListas || []),
   ].sort((a, b) => String(b.listo_en || b.fecha).localeCompare(String(a.listo_en || a.fecha)));
   const soloNotas = _bdj.filtro === 'nota';
+  const pausasPend = d.atencion.filter(a => a.pausa_id);
 
   const tarjeta = (a, accion, deshacer) => `
     <div class="flex items-start gap-3 py-2.5" style="border-bottom:1px solid #f1f5f9">
@@ -555,14 +567,15 @@ routes.bandeja = async () => {
         <div class="text-sm"><strong class="text-slate-900">${escapeHtml(a.cliente)}</strong>
           <span class="text-slate-700"> · ${escapeHtml(a.titulo)}</span></div>
         ${a.detalle ? `<div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(a.detalle)}${a.ejercicio ? ` — <em>${escapeHtml(a.ejercicio)}</em>` : ''}</div>` : ''}
+        ${a.pausa_id ? `<div data-pausa-impacto="${a.pausa_id}" onclick="event.stopPropagation()" style="cursor:default"><div class="text-xs text-slate-400">Calculando qué cambiaría…</div></div>` : ''}
         <div class="text-[11px] text-slate-400 mt-0.5">${a.fecha === fmt.hoy() ? 'hoy' : fmt.fechaCorta(a.fecha)}${deshacer && a.listo_en ? ` · listo el ${fmt.fechaCorta(String(a.listo_en).slice(0, 10))}` : ''}</div>
       </div>
       ${a.escribir && typeof segIr === 'function'
         ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-bdj-escribir onclick="segIr('${a.cliente_id}')">Escribirle</button>` : ''}
       ${a.responder && typeof ccAbrirDesdeNota === 'function'
         ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-nota-responder onclick='ccAbrirDesdeNota(${escapeHtml(JSON.stringify(a.responder))})'>Responder</button>`
-        : (a.tipo === 'nota' && !deshacer && !/^aus:/.test(a.id) ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-nota-responder-sesion onclick="bdjResponder('${a.id}')">Responder</button>` : '')}
-      ${deshacer
+        : (a.tipo === 'nota' && !deshacer && !/^aus:/.test(a.id) && !a.pausa_id ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-nota-responder-sesion onclick="bdjResponder('${a.id}')">Responder</button>` : '')}
+      ${a.pausa_id ? '' : deshacer
         ? `<button class="btn btn-ghost btn-sm flex-shrink-0" data-nota-deshacer onclick="bdjDeshacer('${a.id}'${a.nota_id ? `, '${a.nota_id}'` : ''})" title="Volver a pendientes">Deshacer</button>`
         : `<button class="btn btn-secondary btn-sm flex-shrink-0" onclick="bdjListo('${a.id}'${a.nota_id ? `, '${a.nota_id}'` : ''})">${accion}</button>`}
     </div>`;
@@ -613,6 +626,14 @@ routes.bandeja = async () => {
           : '<div class="text-sm text-slate-500 py-3">Todavía ninguna.</div>'}
       </div>
     </div>` : `
+    ${pausasPend.length ? `<div class="card mb-4" data-bdj-pausas style="border:1px solid #F2C94C">
+      <div class="flex items-baseline justify-between mb-1">
+        <h3 class="font-bold text-slate-900">Pausas por aprobar</h3>
+        <span class="text-xs text-slate-400">${pausasPend.length}</span>
+      </div>
+      <p class="text-xs text-slate-500 mb-1">Clientes que pidieron en su app pausar su plan (7 días o más fuera). Al aprobar se corren su ciclo y su fecha de corte.</p>
+      ${pausasPend.map(a => tarjeta(a, 'Listo')).join('')}
+    </div>` : ''}
     <div class="card mb-4" data-bdj-mensajes>
       <div class="flex items-baseline justify-between mb-1">
         <h3 class="font-bold text-slate-900">Mensajes por responder</h3>
@@ -667,6 +688,7 @@ routes.bandeja = async () => {
       }).join('') || '<div class="text-sm text-slate-500 py-3">Sin actividad en estos días.</div>'}
     </details>
   `;
+  if (typeof ausPausaLlenar === 'function') ausPausaLlenar();
 };
 
 window.bdjFiltro = (f) => { _bdj.filtro = f; routes.bandeja(); };
