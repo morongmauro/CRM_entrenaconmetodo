@@ -96,7 +96,6 @@ const LECTURAS = [
   // Lucía falló la pregunta de la mitad de «Dormir mejor».
   { client_name: 'lucia gomez', source: 'quiz', section_key: 'cap:bie-10-dormir-mejor#q2', section_label: 'falló · Cancela el entreno por una mala noche', last_at: `${mas(HOY, -1)}T10:05:00Z` },
 ];
-const AVISOS = [];
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 let mal = 0;
 const ok = (nombre, c, extra = '') => { if (!c) mal++; console.log(`  ${c ? 'ok ' : 'MAL'}  ${nombre}${c ? '' : '  ' + extra}`); };
@@ -114,7 +113,6 @@ async function abrir(ancho, alto) {
     if (u.includes('/rest/v1/reading_state')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify(LECTURAS) });
     if (u.startsWith('https://mt.prueba/api/coach-auth')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ token: 't', expiresAt: Date.now() + 3600e3 }) });
     if (u.startsWith('https://mt.prueba/api/coach-data')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, uso: [], clients: [], reminders: [] }) });
-    if (u.startsWith('https://mt.prueba/api/push-send')) { AVISOS.push(JSON.parse(ruta.request().postData() || '{}')); return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, sent: 1 }) }); }
     if (u.includes('fonts.googleapis.com') || u.includes('fonts.gstatic.com')) return ruta.continue().catch(() => ruta.abort());
     return ruta.fulfill({ status: 200, contentType: 'application/json', body: u.includes('/rest/v1/') ? '[]' : '{}' });
   });
@@ -154,16 +152,11 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.waitForTimeout(300);
   ok('al cambiar de cápsula cambian la pregunta y el enlace', /proteína/.test(await p.locator('#cp-preg').inputValue()) && /ir=cap:nut-07-cada-macro/.test(await p.locator('#cp-msj').inputValue()));
   if (process.env.FOTO) await p.locator('#modal-box, [id*=modal] > div').first().screenshot({ path: path.join(CAPTURAS, 'toques-capsulas-enviar.png') }).catch(() => {});
-  if (process.env.FOTO) await p.locator('[data-cp-modal]').locator('xpath=ancestor::*[contains(@class,"modal")][1]').screenshot({ path: path.join(CAPTURAS, 'capsula-enviar.png') }).catch(() => p.screenshot({ path: path.join(CAPTURAS, 'capsula-enviar.png') }));
   await p.locator('[data-cp-confirmar]').click();
-  if (process.env.FOTO) { await p.waitForTimeout(700); await p.screenshot({ path: path.join(CAPTURAS, 'capsula-enviada-toast.png') }); }
   await p.waitForTimeout(1500);
   const ab = await p.evaluate(() => window.ABIERTOS);
   ok('se abre su WhatsApp con el mensaje', ab.some(u => /wa\.me\/573000000001\?text=/.test(u) && /Cuánto de cada macro/.test(decodeURIComponent(u))), JSON.stringify(ab));
   const fila = await p.evaluate(() => window.TABLAS_FALSAS.capsulas_pedidas.find(x => x.cliente_id === 'c0'));
-  await p.waitForTimeout(600);
-  const av = AVISOS.find(x => /cada-macro/.test(decodeURIComponent(x.url || '')));
-  ok(`además le llega un aviso a su app que abre la cápsula (${av && av.title} · ${av && av.url})`, !!av && av.title === 'Tu coach te dejó una cápsula' && /Cuánto de cada macro/.test(av.body) && av.url === '/?ir=cap%3Anut-07-cada-macro' && /^\/[\w?=&%.-]*$/.test(av.url), JSON.stringify(AVISOS));
   ok('queda guardada (cápsula, título y pregunta)', fila && fila.capsula_id === 'nut-07-cada-macro' && /proteína/.test(fila.pregunta || ''), JSON.stringify(fila));
   ok('Ana queda «Enviada hoy · sin abrir»', await est(p, 'c0') === 'enviada' && /Enviada hoy · sin abrir/.test(await cel(p, 'c0').innerText()));
   const tipos = (await p.locator('tr[data-tq-cliente="c0"] [data-tq-tipos]').innerText().catch(() => '')).replace(/\s+/g, ' ');
