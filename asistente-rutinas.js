@@ -1367,27 +1367,40 @@ const RUT_HERRAMIENTAS = {
     );
   },
 
-  async quitar_evento({ nombre, titulo } = {}) {
+  // Quitar un evento. Si el mismo nombre está en varios ciclos (lo normal al
+  // copiar un ciclo al siguiente), manda el ciclo que el coach tiene abierto
+  // (o el que nombre): no se le pregunta lo obvio. Dentro de ese ciclo, si
+  // hay varios con ese nombre, se quitan todos los de ese ciclo, salvo que
+  // diga días o fecha para quedarse con uno.
+  async quitar_evento({ nombre, titulo, fase, dias, fecha } = {}) {
     const c = await rutCliente(nombre);
     if (!c) return rutSinCliente(nombre);
     const eventos = await evtDb.lista(c.id);
     if (eventos === null) return { error: 'La tabla de eventos no está instalada todavía.' };
     const buscado = normalizeName(String(titulo || ''));
     if (!buscado) return { error: '¿Cuál evento?' };
-    const encontrados = eventos.filter(ev => normalizeName(ev.titulo).includes(buscado));
+    let encontrados = eventos.filter(ev => normalizeName(ev.titulo).includes(buscado));
     if (!encontrados.length) {
-      return { error: `No encontré ningún evento que se llame "${titulo}".`, eventos_del_cliente: eventos.map(e => e.titulo) };
+      return { error: `No encontré ningún evento que se llame "${titulo}".`, eventos_del_cliente: [...new Set(eventos.map(e => e.titulo))] };
     }
-    // Borrar "el que más se parezca" cuando hay dos candidatos es justo el
-    // tipo de decisión que no debe tomar el agente solo.
-    if (encontrados.length > 1) {
-      return { error: `"${titulo}" coincide con ${encontrados.length} eventos. Dime cuál.`, coinciden: encontrados.map(e => e.titulo) };
+    const fases = await entDb.fases(c.id);
+    const nomFase = (id) => fases.find(f => f.id === id)?.nombre || 'sin ciclo';
+    // 1. El ciclo: el nombrado, o el abierto en pantalla, o el activo.
+    if (encontrados.some(e => e.fase_id) && new Set(encontrados.map(e => e.fase_id)).size > 1) {
+      const { fase: f } = await rutContexto(c, fase);
+      const enEse = f ? encontrados.filter(e => e.fase_id === f.id) : [];
+      if (enEse.length) encontrados = enEse;
     }
-    const ev = encontrados[0];
+    // 2. Días o fecha, si los dio.
+    const codigos = dias ? [...new Set((Array.isArray(dias) ? dias : String(dias).split(/[,\s]+/)).map(rutDia).filter(Boolean))] : [];
+    if (fecha) { const x = encontrados.filter(e => String(e.fecha || '').slice(0, 10) === String(fecha)); if (x.length) encontrados = x; }
+    if (codigos.length) { const x = encontrados.filter(e => codigos.every(d => (e.dias_semana || []).includes(d))); if (x.length) encontrados = x; }
+    const cuando = (ev) => ev.fecha ? `el ${ev.fecha}` : `${(ev.dias_semana || []).map(d => entLabel(ENT_DIAS, d)).join(', ')}`;
+    const ciclos = [...new Set(encontrados.map(e => nomFase(e.fase_id)))].join(', ');
     return rutProponer(
-      `Quitar "${ev.titulo}" del calendario de ${c.nombre}`,
-      ev.fecha ? `era el ${ev.fecha}` : `era ${(ev.dias_semana || []).map(d => entLabel(ENT_DIAS, d)).join(', ')}`,
-      async () => { if (!(await evtDb.borrar(ev.id))) throw new Error('No se pudo borrar'); },
+      encontrados.length === 1 ? `Quitar "${encontrados[0].titulo}" del calendario de ${c.nombre}` : `Quitar ${encontrados.length} eventos "${encontrados[0].titulo}" del calendario de ${c.nombre}`,
+      `${ciclos} · ${encontrados.map(cuando).join(' · ')}`,
+      async () => { for (const ev of encontrados) { if (!(await evtDb.borrar(ev.id))) throw new Error('No se pudo borrar'); } },
     );
   },
 };

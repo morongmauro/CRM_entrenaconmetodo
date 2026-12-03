@@ -663,10 +663,16 @@ const HERRAMIENTAS_RUTINAS = [
   },
   {
     name: 'quitar_evento',
-    description: 'PROPONE quitar un evento del calendario. No lo guarda. Si el título coincide con varios, te dirá cuáles en vez de adivinar.',
+    description: 'PROPONE quitar un evento del calendario. No lo guarda. Si el mismo nombre está en varios ciclos, usa SOLO el del ciclo abierto en pantalla (o el que digas en "fase"); los de ciclos anteriores no se tocan. Si en ese ciclo hay varios con ese nombre, propone quitarlos todos, salvo que des "dias" o "fecha" para quedarte con uno. Nunca hace falta preguntarle al coach cuál ciclo: es el que tiene abierto.',
     input_schema: {
       type: 'object',
-      properties: { nombre: { type: 'string' }, titulo: { type: 'string' } },
+      properties: {
+        nombre: { type: 'string' },
+        titulo: { type: 'string' },
+        fase: { type: 'string', description: 'Opcional: el ciclo, si el coach nombra otro distinto al abierto.' },
+        dias: { type: 'string', description: 'Opcional: "lunes, sábado" para quedarte con el evento de esos días.' },
+        fecha: { type: 'string', description: 'Opcional: AAAA-MM-DD para un evento de un solo día.' },
+      },
       required: ['titulo'],
     },
   },
@@ -769,6 +775,17 @@ otras rutinas del cliente dicen otra cosa, manda eso.
   5. Cierre: un estiramiento de 30 s (postura del niño, paloma).
 - Volumen semanal por músculo: de 10 a 20 series efectivas en los grupos grandes (cobertura_del_plan
   ya las da semanales). Por debajo de 10 en un grupo grande, dilo; por encima de 20, también.
+
+RESUELVE LO OBVIO, NO TE RINDAS
+- El coach te pide cosas sencillas y espera que las hagas. Si una herramienta te devuelve un error
+  con opciones, elige tú la obvia y vuelve a llamarla: el ciclo abierto en pantalla (o el activo),
+  la rutina abierta, el cliente abierto. Los ciclos anteriores o en borrador no se tocan salvo que
+  el coach los nombre.
+- No le expliques limitaciones de las herramientas ni le pidas que lo haga él a mano si tú puedes
+  proponerlo. Pregunta SOLO si hay dos opciones igual de razonables y el resultado cambia mucho;
+  en ese caso, una sola pregunta corta con las opciones.
+- "Quita X del calendario" = quitar_evento con ese título (el del ciclo abierto). "Pon X los
+  lunes" = agregar_evento en el ciclo abierto.
 
 ANTES DE DAR POR TERMINADA UNA RUTINA O UN CICLO (revisión obligatoria)
 Al armar, duplicar o cambiar varias cosas, revisa tu propuesta contra esta lista y corrige lo que
