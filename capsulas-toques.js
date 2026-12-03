@@ -202,12 +202,30 @@ function capAbrirWa(c, texto) {
 // opción y tú ves en esta columna si quedó alguna confusión, sin leer nada.
 function capMensaje(c, capId, pregunta) {
   if (capEsGuia(capId)) {
-    return `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app un capítulo de la guía de alimentación para profundizar: «${capTitulo(capId)}» (lo tienes en Hoy).\n${capEnlace(c, capId)}`
-      + (pregunta ? `\n\nCuando lo leas, cuéntame: ${pregunta}` : '');
+    return `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app un capítulo de la guía de alimentación para profundizar: «${capTitulo(capId)}» (lo tienes en Hoy).`
+      + (pregunta ? `\n\nCuando lo leas, cuéntame: ${pregunta}` : '') + `\n\nSi no te aparece: ${capEnlace(c, capId)}`;
   }
   return pregunta
-    ? `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId, true)}\n\nCuando la leas, cuéntame: ${pregunta}`
-    : `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId)}\n\nSon un par de minutos y al final tiene dos preguntas rápidas para ver si te quedó claro.`;
+    ? `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n\nCuando la leas, cuéntame: ${pregunta}\n\nSi no te aparece: ${capEnlace(c, capId, true)}`
+    : `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n\nSon un par de minutos y al final tiene dos preguntas rápidas para ver si te quedó claro.\n\nSi no te aparece: ${capEnlace(c, capId)}`;
+}
+// Además del WhatsApp, un aviso en su app: tocarlo abre la app instalada
+// directo en la cápsula (un enlace de WhatsApp en iPhone siempre abre el
+// navegador, no la app de la pantalla de inicio). Si no tiene los avisos
+// activados, no pasa nada: igual la ve en Hoy y en la campanita.
+async function capAvisoApp(c, capId, recordar = false) {
+  if (typeof mtApiPost !== 'function' || !c) return null;
+  const ir = capEsGuia(capId) ? capId : `cap:${capId}`;
+  const guia = capEsGuia(capId);
+  try {
+    const r = await mtApiPost('/api/push-send', {
+      user_id: c.mealtracker_id || undefined, name: c.nombre, tipo: 'coach',
+      title: recordar ? 'Tu coach te recuerda una lectura' : (guia ? 'Tu coach te dejó un capítulo' : 'Tu coach te dejó una cápsula'),
+      body: `«${capTitulo(capId)}» · ${guia ? 'para profundizar, a tu ritmo' : 'son un par de minutos'}. Toca para leerla.`,
+      url: `/?ir=${encodeURIComponent(ir)}`,
+    });
+    return !!(r && r.ok);
+  } catch (e) { return null; }
 }
 const capConPregunta = () => { const k = document.getElementById('cp-con-preg'); return !!(k && k.checked); };
 function capRepintar() { _tq.datos = null; _tq.leido = 0; if (_currentView === 'toques') rerenderView(); }
@@ -251,7 +269,8 @@ window.capConfirmar = async (id) => {
   } catch (e) { toast('No pude guardarlo'); return; }
   capAbrirWa(c, texto);
   closeModal();
-  toast(`Enviada: ${capTitulo(cap)}`);
+  const aviso = await capAvisoApp(c, cap);
+  toast(`Enviada: ${capTitulo(cap)}${aviso ? ' · le llegó el aviso a su app' : aviso === false ? ' · no tiene avisos activados (la ve en Hoy)' : ''}`);
   capRepintar();
 };
 window.capRecordar = async (id) => {
@@ -264,7 +283,8 @@ window.capRecordar = async (id) => {
     if (error) { toast('No pude guardarlo'); return; }
   } catch (e) { toast('No pude guardarlo'); return; }
   capAbrirWa(c, texto);
-  toast('Recordatorio enviado');
+  const aviso = await capAvisoApp(c, p.capsula_id, true);
+  toast(`Recordatorio enviado${aviso ? ' · le llegó el aviso a su app' : ''}`);
   capRepintar();
 };
 window.capRespondio = async (id) => {
