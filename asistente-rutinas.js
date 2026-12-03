@@ -889,7 +889,7 @@ const RUT_HERRAMIENTAS = {
 
   async editar_rutina({ nombre, rutina, nuevo_nombre, dia_semana, dias_semana,
                         agregar_dias, quitar_dias, duracion_min, fase,
-                        bloque_complementario, opcional, descripcion } = {}) {
+                        bloque_complementario, opcional, descripcion, respaldo } = {}) {
     const c = await rutCliente(nombre);
     if (!c) return rutSinCliente(nombre);
     const { fase: f, rutinas } = await rutContexto(c, fase);
@@ -988,6 +988,13 @@ const RUT_HERRAMIENTAS = {
     }
 
     if (duracion_min != null) { row.duracion_estimada_min = Number(duracion_min); cambios.push(`duración → ${row.duracion_estimada_min} min`); }
+    // Plan B: de respaldo = sin días; el cliente la hace cuando no puede la de siempre.
+    if (respaldo === true || respaldo === false) {
+      if (typeof rpInstalado === 'function' && !rpInstalado(r)) return { error: 'Falta correr migraciones/rutina-respaldo.sql para marcar rutinas de respaldo.' };
+      row.respaldo = respaldo;
+      if (respaldo) { row.dias_semana = []; row.dia_semana = null; row.complementaria = false; }
+      cambios.push(respaldo ? 'queda DE RESPALDO (Plan B): sin días; el cliente la ve en «Otra rutina»' : 'deja de ser de respaldo');
+    }
     if (!cambios.length) return { error: 'No me dijiste qué cambiar de la rutina.' };
 
     // Si algún día nuevo no está entre los días de la fase, el calendario lo

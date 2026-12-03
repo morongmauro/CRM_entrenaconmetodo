@@ -46,6 +46,34 @@ function rpLeerEditor(r) {
   return {};
 }
 
+// ── En la lista de rutinas del ciclo (pestaña Rutinas) ─────────────────
+// Un botón a la vista para marcarla o desmarcarla, sin abrir «Datos de la
+// rutina». Y si el nombre suena a Plan B («plan b», «respaldo», «en casa»,
+// «hotel»…) pero no está marcada, se avisa: así no se queda sin salir en la app.
+const RP_NOMBRE_B = /plan\s*b\b|respaldo|back\s*-?up|en casa|hotel|viaje/i;
+function rpBotonLista(r) {
+  if (!rpInstalado(r) || !r.fase_id) return '';
+  const on = entEsRespaldo(r);
+  return `<button class="btn btn-sm ${on ? '' : 'btn-ghost'}" data-rp-toggle="${r.id}" onclick="rpToggle('${r.id}')"
+    style="${on ? 'background:#FFF4D6;color:#7A5A00;border:1px solid #F2C94C' : ''}"
+    title="${on ? 'Es de respaldo: el cliente la ve en «Otra rutina» y no va en ningún día. Toca para quitarle la marca.' : 'Marcarla de respaldo (Plan B): no va en ningún día; el cliente la hace cuando no puede la de siempre.'}">${on ? '✓ Plan B' : 'Plan B'}</button>`;
+}
+function rpAvisoLista(r) {
+  if (!rpInstalado(r) || entEsRespaldo(r) || !RP_NOMBRE_B.test(r.nombre || '')) return '';
+  return `<div class="text-xs mt-0.5" data-rp-aviso style="color:#8A4A1C">¿Es de respaldo? Toca <b>Plan B</b> para que tu cliente la vea en la app.</div>`;
+}
+window.rpToggle = async (id) => {
+  const r = (_ent.rutinasCache || []).find(x => x.id === id);
+  if (!r) return;
+  const on = !entEsRespaldo(r);
+  if (on && entDiasDe(r).length && !confirm(`${r.nombre} hoy va los ${entDiasTexto(r)}. Al marcarla de respaldo deja de ir en esos días (queda para cuando el cliente la necesite). ¿Seguir?`)) return;
+  const cambios = on ? { respaldo: true, complementaria: false, dias_semana: [], dia_semana: null } : { respaldo: false };
+  await entDb.actualizarRutina(r.id, cambios);
+  Object.assign(r, cambios);
+  toast(on ? `${r.nombre}: de respaldo (Plan B). Tu cliente la ve en «Otra rutina».` : `${r.nombre}: ya no es de respaldo.`);
+  entVistaClientes();
+};
+
 // ── En el calendario ───────────────────────────────────────────────────
 // La de respaldo que hizo ese día (completada), si la hay.
 function rpHechaEl(fecha, sesionesPorFecha) {

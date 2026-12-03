@@ -132,23 +132,26 @@ function metaAgenteCalcular({ history = {}, meds = [], c = {}, hoy, objetivoPct 
 }
 
 // ── En el CRM: Editar cliente → 5 · Meta nutricional ─────────────────────
-function metaAgenteHTML(clienteId) {
+// modo 'form': dentro de Editar cliente (la deja lista para «Guardar»).
+// modo 'directo': en Seguimiento y Composición (la guarda al confirmar).
+function metaAgenteHTML(clienteId, modo = 'form') {
   if (!clienteId) return '';
+  const caja = modo === 'form' ? 'meta-agente-res' : 'meta-agente-res-d';
   return `
-    <div class="col-span-2 bg-white rounded-xl p-3 ring-1 ring-emerald-100" data-meta-agente>
+    <div class="${modo === 'form' ? 'col-span-2 ' : ''}bg-white rounded-xl p-3 ring-1 ring-emerald-100" data-meta-agente data-meta-agente-modo="${modo}" style="${modo === 'form' ? '' : 'margin-top:10px'}">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <div class="text-xs font-bold text-slate-600 uppercase">Agente de meta nutricional</div>
           <div class="text-xs text-slate-500 mt-0.5">Compara la fórmula con lo que pasó de verdad: lo que registró en su app y su peso en las últimas 4 semanas.</div>
         </div>
-        <button type="button" class="btn btn-sm" data-meta-agente-revisar style="background:#46965A;color:#fff" onclick="metaAgenteRevisar('${clienteId}')">Revisar con el agente</button>
+        <button type="button" class="btn btn-sm" data-meta-agente-revisar style="background:#46965A;color:#fff" onclick="metaAgenteRevisar('${clienteId}', '${modo}')">Revisar con el agente</button>
       </div>
-      <div id="meta-agente-res"></div>
+      <div id="${caja}"></div>
     </div>`;
 }
 
-window.metaAgenteRevisar = async (clienteId) => {
-  const caja = document.getElementById('meta-agente-res');
+window.metaAgenteRevisar = async (clienteId, modo = 'form') => {
+  const caja = document.getElementById(modo === 'form' ? 'meta-agente-res' : 'meta-agente-res-d');
   if (!caja) return;
   caja.innerHTML = '<div class="text-sm text-slate-500 mt-3">Leyendo lo que registró y sus pesajes…</div>';
   let c, d = null, meds = [];
@@ -174,11 +177,11 @@ window.metaAgenteRevisar = async (clienteId) => {
     if (r && r.meta) formula = { tdee: r.meta.tdee, bmr: r.meta.bmr };
   } catch (e) { formula = null; }
   const res = metaAgenteCalcular({ history: d.history, meds, c, hoy, objetivoPct: objetivo ? objetivo.pct : null, formula });
-  window._metaAgente = { clienteId, res, objetivo, ultima };
-  caja.innerHTML = metaAgenteResultadoHTML(res);
+  window._metaAgente = { clienteId, res, objetivo, ultima, modo, cliente: c };
+  caja.innerHTML = metaAgenteResultadoHTML(res, modo);
 };
 
-function metaAgenteResultadoHTML(r) {
+function metaAgenteResultadoHTML(r, modo = 'form') {
   const f = (n) => (n == null ? '—' : Number(n).toLocaleString('es-CO'));
   const fila = (k, v) => `<div class="flex justify-between gap-3 py-1.5 border-t border-slate-100 text-sm"><span class="text-slate-500">${k}</span><b class="text-slate-800 text-right">${v}</b></div>`;
   const datos = `
@@ -204,8 +207,8 @@ function metaAgenteResultadoHTML(r) {
     </div>
     ${r.estado === 'ajustar' ? `
     <div class="flex gap-2 mt-3 flex-wrap">
-      <button type="button" class="btn btn-primary btn-sm" data-meta-agente-usar onclick="metaAgenteUsar()">Usar esta meta</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('meta-agente-res').innerHTML=''">Descartar</button>
+      <button type="button" class="btn btn-primary btn-sm" data-meta-agente-usar onclick="${modo === 'form' ? 'metaAgenteUsar()' : 'metaAgenteGuardar()'}">Usar esta meta</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('[data-meta-agente]').querySelector('[id^=meta-agente-res]').innerHTML=''">Descartar</button>
     </div>` : ''}`;
 }
 
@@ -245,6 +248,49 @@ ${r.avisos.join('\n')}`.trim();
   const res = document.getElementById('meta-agente-res');
   if (res) res.querySelectorAll('[data-meta-agente-usar]').forEach(b => { b.disabled = true; b.textContent = 'Lista para guardar'; });
   toast('Meta lista: toca «Guardar» para dejarla');
+};
+
+// Desde Seguimiento o Composición: se guarda al confirmar (como «Fijar esta
+// meta» de Composición) y queda en su historial; después se ofrece enviarla
+// a su app.
+function metaAgenteArgumento(a) {
+  const r = a.res, p = r.propuesta;
+  return `Agente de meta nutricional (${r.ventana.desde} → ${r.ventana.hasta})
+${r.lectura}
+Gasto real = promedio registrado (${r.promedio} kcal) − cambio de peso (${r.kgSemana} kg/semana × ${MA_KCAL_KG} / 7) = ${r.tdeeReal} kcal
+Objetivo ${a.objetivo ? a.objetivo.label : 'mantenimiento'} → ${p.kcal} kcal · P${p.proteina} C${p.carbos} G${p.grasas}
+${r.avisos.join('\n')}`.trim();
+}
+window.metaAgenteGuardar = async () => {
+  const a = window._metaAgente;
+  if (!a || !a.res || !a.res.propuesta) return;
+  const r = a.res, p = r.propuesta, c = a.cliente || {};
+  const ok = confirm(`Cambiar la meta nutricional de ${c.nombre || 'este cliente'}\n\n`
+    + `Vigente: ${c.meta_calorias ? `${c.meta_calorias} kcal · P${c.meta_proteina_g} C${c.meta_carbos_g} G${c.meta_grasas_g}` : 'sin meta'}\n`
+    + `Nueva:   ${p.kcal} kcal · P${p.proteina} C${p.carbos} G${p.grasas}\n\n`
+    + `Calculada con su gasto real de las últimas 4 semanas. Esto cambia la meta en el CRM y la deja en el historial. ¿Confirmas?`);
+  if (!ok) return;
+  const argumento = metaAgenteArgumento(a);
+  const { error } = await sb.from('clientes').update({
+    meta_calorias: p.kcal, meta_proteina_g: p.proteina, meta_grasas_g: p.grasas, meta_carbos_g: p.carbos,
+    meta_metodo: 'Gasto real (agente)', meta_argumento: argumento, meta_calculada_en: new Date().toISOString(),
+  }).eq('id', a.clienteId);
+  if (error) { toast(error.message); return; }
+  if (typeof invalidarCache === 'function') invalidarCache('clientes');
+  if (typeof registrarMetaHistorial === 'function') {
+    await registrarMetaHistorial(a.clienteId, {
+      kcal: p.kcal, proteina_g: p.proteina, carbos_g: p.carbos, grasas_g: p.grasas,
+      metodo: 'Gasto real (agente)', argumento, origen: 'calculo', nota: 'Agente de meta nutricional (gasto real de 4 semanas)',
+      fecha: fmt.hoy(), peso_kg: r.pesoActual || null, grasa_pct: a.ultima?.grasa_pct ?? null,
+      objetivo: a.objetivo ? a.objetivo.label : 'Mantenimiento', objetivo_pct: r.objetivoPct,
+      proteina_g_kg: p.gkg, grasa_pct_kcal: p.fatPct, tdee: r.tdeeReal, cambio_semanal_kg: r.ritmo,
+    }).catch(() => {});
+  }
+  const caja = document.getElementById('meta-agente-res-d');
+  if (caja) caja.innerHTML = `<div class="mt-3 rounded-xl px-3 py-2.5 text-sm" style="background:#E7F1E9;color:#1F3A26" data-meta-agente-guardada>
+    <b>Meta guardada:</b> ${p.kcal.toLocaleString('es-CO')} kcal · P ${p.proteina} g · C ${p.carbos} g · G ${p.grasas} g.
+    <div class="mt-2"><button type="button" class="btn btn-primary btn-sm" data-meta-agente-enviar onclick="enviarMetaMealtracker('${a.clienteId}')">Enviar a su app</button></div></div>`;
+  toast('Meta guardada');
 };
 
 if (typeof module !== 'undefined') module.exports = { metaAgenteCalcular };

@@ -393,6 +393,7 @@ const HERRAMIENTAS_RUTINAS = [
         duracion_min: { type: 'integer' },
         descripcion: { type: 'string', description: 'El texto que LEE EL CLIENTE en la rutina (por ejemplo «antes de la fuerza»). Cadena vacía para quitarlo.' },
         bloque_complementario: { type: 'boolean', description: 'true = bloque aparte que va el MISMO día que la fuerza, debajo de ella, sin ocupar el día (recovery, movilidad, handstand).' },
+        respaldo: { type: 'boolean', description: 'true = rutina DE RESPALDO (Plan B, en casa, de viaje): sin días; el cliente la añade cuando no puede la de siempre y cuenta como su entreno de ese día. "Hazla plan B" / "márcala de respaldo".' },
         opcional: { type: 'boolean', description: 'true = lo hace si le da el tiempo: le sale en su Hoy pero NO cuenta como pendiente ni en su cumplimiento. Solo para bloques complementarios (manda también bloque_complementario: true si aún no lo es).' },
         fase: { type: 'string' },
       },
@@ -777,6 +778,16 @@ otras rutinas del cliente dicen otra cosa, manda eso.
 - Volumen semanal por músculo: de 10 a 20 series efectivas en los grupos grandes (cobertura_del_plan
   ya las da semanales). Por debajo de 10 en un grupo grande, dilo; por encima de 20, también.
 
+HAZ SOLO LO QUE TE PIDEN (lo más importante)
+- Un pedido = esa acción y nada más. "Quita el Pilates" es quitar el Pilates: no muevas días, no
+  agregues ni cambies ejercicios, no "arregles" el resto del calendario, no propongas otros cambios.
+- Si al hacerlo ves algo que convendría (un choque de días, un volumen bajo), NO lo propongas:
+  menciónalo en UNA línea al final como "Ojo: …" y espera a que el coach lo pida.
+- No vuelvas a proponer cambios de mensajes anteriores que el coach no aplicó: si no los aplicó,
+  es su decisión. No se los recuerdes salvo que pregunte.
+- La revisión completa de abajo (ANTES DE DAR POR TERMINADA…) es SOLO cuando te piden armar o
+  duplicar una rutina o un ciclo completo. Para un ajuste puntual no se hace.
+
 RESUELVE LO OBVIO, NO TE RINDAS
 - El coach te pide cosas sencillas y espera que las hagas. Si una herramienta te devuelve un error
   con opciones, elige tú la obvia y vuelve a llamarla: el ciclo abierto en pantalla (o el activo),
@@ -788,9 +799,9 @@ RESUELVE LO OBVIO, NO TE RINDAS
 - "Quita X del calendario" = quitar_evento con ese título (el del ciclo abierto). "Pon X los
   lunes" = agregar_evento en el ciclo abierto.
 
-ANTES DE DAR POR TERMINADA UNA RUTINA O UN CICLO (revisión obligatoria)
-Al armar, duplicar o cambiar varias cosas, revisa tu propuesta contra esta lista y corrige lo que
-falle ANTES de entregarla. En tu resumen, una línea por punto que hayas tenido que ajustar:
+ANTES DE DAR POR TERMINADA UNA RUTINA O UN CICLO (solo al armar o duplicar una completa)
+Cuando te pidan armar o duplicar una rutina o un ciclo completo, revisa TU propuesta contra esta
+lista y corrige lo que falle ANTES de entregarla (solo dentro de lo que te pidieron armar). En tu resumen, una línea por punto que hayas tenido que ajustar:
 1. Lesiones y restricciones del cliente: nada que las contradiga.
 2. Lugar y equipo: todo se puede hacer donde entrena.
 3. Orden: activación → potencia → fuerza (compuestos primero) → core → cierre.

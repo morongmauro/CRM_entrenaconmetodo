@@ -170,6 +170,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   ok(`${tag} · composición: último peso hace 40 días, «Toca medición» y gráfica`, /84 kg/.test(comp) && /hace 40 días/.test(comp) && /Toca medición/.test(comp) && await p.locator('[data-sa-comp-card] polyline').count() === 2, comp);
   const meta = (await p.locator('[data-sa-meta-card]').innerText()).replace(/\s+/g, ' ');
   ok(`${tag} · meta: desactualizada (88 → 84 kg) con «Recalcular aquí»`, /Meta desactualizada/.test(meta) && /88/.test(meta) && await p.locator('[data-sa-recalcular]').count() === 1, meta);
+  ok(`${tag} · meta: trae el agente «Revisar con el agente» (guarda directo desde aquí)`, await p.locator('[data-sa-meta-card] [data-meta-agente-modo="directo"] [data-meta-agente-revisar]').count() === 1);
   // Oportunidades de mejora: 4 categorías en orden y, dentro, Actuar primero.
   await p.locator('[data-op-item]').first().waitFor({ timeout: 10000 }).catch(() => {});
   const cats = await p.locator('[data-op-cat]').evaluateAll(els => els.map(e => e.dataset.opCat));

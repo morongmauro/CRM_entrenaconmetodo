@@ -527,6 +527,7 @@ async function saPintarCuerpo(c, S) {
       ${barra(`Meta${vig && vig.peso_kg ? ` · calculada con ${saNum(vig.peso_kg)} kg` : ''}`, vig ? vig.kcal : null, max, '#1F1F1F')}
       ${barra(`Lo que come en promedio${K && K.diasLista ? ` (${K.diasLista.length} días registrados, 14 días)` : ''}${pct != null ? ` · ${pct} %` : ''}`, prom, max, '#46965A')}
       <div class="sa-diag">${texto}</div>
+      ${typeof metaAgenteHTML === 'function' ? metaAgenteHTML(c.id, 'directo') : ''}
       <div class="sa-btns">${av && (av.nivel === 'revisar' || av.nivel === 'sin_meta') ? `<button type="button" class="sa-btn" data-sa-recalcular onclick="saRecalcular()">Recalcular aquí</button>` : ''}<button type="button" class="sa-btn s" onclick="verComposicionCliente('${c.id}')">Historial de metas</button></div>
     </div>`;
   _sa.meds = meds; _sa.av = av;

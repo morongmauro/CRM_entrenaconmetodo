@@ -3823,6 +3823,12 @@ async function entVistaClientes() {
     ['mezcla', '🔀 Unir y separar'],
   ];
 
+  // Sin parpadeo: al repintar el MISMO calendario (después de mover, poner o
+  // quitar algo) se deja a la vista el que ya estaba, con sus ✓ y eventos,
+  // hasta que llega el nuevo; y la página no salta de lugar.
+  const calAntes = _ent.subtab === 'calendario' ? $('#ent-cal') : null;
+  const calPrevio = calAntes && fase && calAntes.dataset.fase === String(fase.id) && calAntes.dataset.mes === entMesVisible(fase) ? calAntes.innerHTML : null;
+  const scrolls = [document.scrollingElement, $('#view'), $('main'), $('#rut-hilo')].filter(Boolean).map(el => [el, el.scrollTop]);
   body.innerHTML = cabecera + (window.nsListaClienteHTML ? nsListaClienteHTML(_ent.clienteId) : '') + avisoCiclo + selectorFase + `
     <!-- El agente de rutinas, ARRIBA (antes iba al final y no se encontraba).
          Se monta aquí si asistente-rutinas.js está cargado; si no, queda vacío. -->
@@ -3841,7 +3847,9 @@ async function entVistaClientes() {
 
   `;
 
+  if (calPrevio) { const c2 = $('#ent-cal'); if (c2) c2.innerHTML = calPrevio; }
   if (typeof rutMontarPanel === 'function') rutMontarPanel();
+  scrolls.forEach(([el, y]) => { const vivo = el.id ? document.getElementById(el.id) : el; if (vivo) vivo.scrollTop = y; });
   if (_ent.subtab === 'calendario') entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina);
   if (_ent.subtab === 'sesiones') entPintarSesiones(cliente);
   if (_ent.subtab === 'lecturas') entPintarLecturas(cliente);
@@ -4048,7 +4056,7 @@ function entSemanaActual(fase) {
 // llegan de la red.
 function entCalendarioHTML(cliente, fase, rutinas, ejerciciosPorRutina) {
   if (!fase) return '<div class="card text-center text-slate-500 py-8">Elige una fase.</div>';
-  return `<div id="ent-cal">${entCalendarioArmazon(cliente, fase, rutinas, ejerciciosPorRutina, null, null, null)}</div>`;
+  return `<div id="ent-cal" data-fase="${fase.id}" data-mes="${entMesVisible(fase)}">${entCalendarioArmazon(cliente, fase, rutinas, ejerciciosPorRutina, null, null, null)}</div>`;
 }
 
 // Mes que se está mirando, 'YYYY-MM'. Arranca en el de la fecha de inicio de
@@ -4858,6 +4866,7 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
             <span class="ent-flecha ${abierta ? 'ent-flecha-abierta' : ''}">▶</span>
             <div class="min-w-0">
               <div class="font-bold text-slate-900">${escapeHtml(r.nombre)}${typeof entEsBloque === 'function' && entEsBloque(r) ? ' <span class="tag" data-tag-bloque title="Va el mismo día que la fuerza, debajo de ella">Bloque complementario</span>' : ''}${entEtiquetaCicloHTML((_ent.cicloComp || {})[r.id])}</div>
+              ${typeof rpAvisoLista === 'function' ? rpAvisoLista(r) : ''}
               <div class="text-xs text-slate-500">
                 Día ${r.dia_orden}${entDiasTexto(r) ? ` · ${entDiasTexto(r)}` : ''}
                 · ${ejs.length} ejercicio${ejs.length === 1 ? '' : 's'}
@@ -4868,6 +4877,7 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
           </div>
           <div class="flex gap-1 flex-shrink-0" onclick="event.stopPropagation()">
             <button class="btn btn-secondary btn-sm" onclick="entAbrirConstructor('${r.id}')">Construir</button>
+            ${typeof rpBotonLista === 'function' ? rpBotonLista(r) : ''}
             <button class="btn btn-ghost btn-sm" onclick="entCopiarRutinaA('${r.id}')" title="Copiar a otro cliente o fase">⇄</button>
             <button class="btn btn-ghost btn-sm" onclick="entBorrarRutina('${r.id}')">✕</button>
           </div>
