@@ -534,6 +534,9 @@ routes.toques = async () => {
   const fila = (f) => `<tr data-tq-cliente="${f.c.id}" data-tq-estado="${f.estado}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
       <td class="lis-nom tq-nom-cel" onclick="tqHistorial('${f.c.id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<div><b>${escapeHtml(f.c.nombre)}</b><div class="tq-sub" data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</div></div></td>
       <td>${semaforo(f)}</td>
+      ${typeof tpCelda === 'function' ? `<td data-tq="entreno" class="tp-td" onclick="tpAbrir('${f.c.id}','entreno')" title="Toca para ver y gestionar su entrenamiento">${tpCelda(f, 'entreno', D)}</td>
+      <td data-tq="comida" class="tp-td" onclick="tpAbrir('${f.c.id}','comida')" title="Toca para ver y gestionar su alimentación">${tpCelda(f, 'comida', D)}</td>` : ''}
+      <td data-tq="capsulas" class="tp-td" onclick="if(!event.target.closest('button,a,input,select'))${typeof tpAbrir === 'function' ? `tpAbrir('${f.c.id}','aprende')` : ''}" title="Toca para ver y gestionar su aprendizaje">${D.actual && typeof tpCeldaAprendizaje === 'function' ? tpCeldaAprendizaje(f, D) : D.actual && typeof capCelda === 'function' ? capCelda(f) : '<span class="tq-cero">—</span>'}</td>
       <td data-tq="dicho">${D.actual && typeof qtCeldaToques === 'function' ? qtCeldaToques(f) : '<span class="tq-cero">—</span>'}</td>
       <td data-tq="historial" class="tq-hist-cel" onclick="tqHistorial('${f.c.id}')" title="Toca para ver su historial de 6 semanas">${histCel(f)}</td>
       <td data-tq="semana">${tira(f)}<div class="tq-sub" data-tq-dias>${f.diasToque ? `<b>${f.diasToque}</b> de 7 días · <b data-tq-ntipos>${f.tipos.length}</b> tipo${f.tipos.length === 1 ? '' : 's'}` : `Sin tocarlo ${deSemana}`}</div>${f.tipos.length ? `<div data-tq-tipos>${f.tipos.map(([k, n]) => `<span class="tq-ch" data-tq-tipo="${k}">${TQ_TIPO[k]}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`).join('')}</div>` : ''}</td>
@@ -543,7 +546,6 @@ routes.toques = async () => {
         ? `<div data-tq-ir-rutinas="${f.c.id}" role="button" tabindex="0" title="Ver sus rutinas" onclick="_ent.subtab='rutinas';verEntrenamientoCliente('${f.c.id}')" onkeydown="if(event.key==='Enter'){_ent.subtab='rutinas';verEntrenamientoCliente('${f.c.id}')}" style="cursor:pointer">${ppCiclo(f.c)}<div class="tq-sub" style="color:#2F6CC4;font-weight:700;margin-top:4px">Ver rutinas ›</div></div>`
         : '<span class="tq-cero">—</span>'}</td>
       <td data-tq="pendientes">${D.actual && typeof ppCelda === 'function' ? ppCelda(f) : '<span class="tq-cero">—</span>'}</td>
-      <td data-tq="capsulas">${D.actual && typeof capCelda === 'function' ? capCelda(f) : '<span class="tq-cero">—</span>'}</td>
       <td data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${f.c.id}')" title="Toca para revisar sus videos">${celdaVid(f)}<div class="tq-sub tq-wa-mas">revisar</div></td>
       <td data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${f.c.id}')" title="Toca para leer sus mensajes" style="min-width:190px">${celdaCanal(f.escApp)}${(() => {
         const { msj } = tqBandeja(f.c.id, D.lunes, evtSumarDias(D.lunes, 6));
@@ -591,13 +593,14 @@ routes.toques = async () => {
       <label class="tq-orden">Ordenar <select data-tq-orden onchange="tqOrden(this.value)">${TQ_ORDENES.map(([k, t]) => `<option value="${k}" ${_tq.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <div class="card lis-tabla-caja" data-tq-tabla>
-      <table class="lis-tabla tq-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Semáforo</th><th>Lo que le has dicho</th><th>Últimas 3 semanas</th><th>Tus toques ${deSemana}</th><th>Seguimiento<br>semanal</th><th>Ciclo</th><th>Pendientes<br>por pedir</th><th>Cápsulas</th><th>Videos</th><th>Te escribió<br>en la app</th><th>Subió<br>en la app</th><th>Te escribió<br>por WhatsApp</th><th>Su semana</th><th></th></tr></thead>
+      <table class="lis-tabla tq-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Semáforo</th><th class="tp-th">Entrenamiento</th><th class="tp-th">Alimentación</th><th class="tp-th">Aprendizaje</th><th>Lo que le has dicho</th><th>Últimas 3 semanas</th><th>Tus toques ${deSemana}</th><th>Seguimiento<br>semanal</th><th>Ciclo</th><th>Pendientes<br>por pedir</th><th>Videos</th><th>Te escribió<br>en la app</th><th>Subió<br>en la app</th><th>Te escribió<br>por WhatsApp</th><th>Su semana</th><th></th></tr></thead>
       <tbody>${lista.map(fila).join('')}</tbody></table>
       ${lista.length ? '' : '<p class="text-sm text-slate-500" style="padding:0 16px 16px">Nadie en este filtro.</p>'}
       <p class="text-sm text-slate-500" style="padding:0 16px 16px" data-tq-sin-coincidencia hidden>Nadie con ese nombre en este filtro.</p>
     </div>
     <details class="tq-que mt-3" data-tq-leyenda open><summary>Qué cuenta en cada columna</summary>
       <div class="tq-que-g">
+        <div><b>Entrenamiento · Alimentación · Aprendizaje</b>Cómo va esa semana (entrenos y cardio; días que registró y calorías y proteína contra su meta; lo que leyó) y lo último que le dijiste de cada tema. Toca la casilla y se abre su pestaña para ver el detalle y gestionarlo.</div>
         <div><b>Tus toques</b>Un toque es un día en que le escribiste algo: seguimiento, pedirle video, responder su nota (o marcarla «Listo» en la Bandeja) o abrir su WhatsApp desde el CRM. Si el mismo día haces dos cosas, cuenta 1. En la semana: <span class="tq-dia t">L</span> lo tocaste ese día, <span class="tq-dia s">L</span> te escribió.</div>
         <div><b>Seguimiento semanal</b>Hecho si esta semana le mandaste el seguimiento (lo copiaste desde el CRM) o tocaste «Marcar hecho». «Esta semana no»: ya lo tocaste y no está frío; esta semana no cuenta como pendiente y la próxima sí. El botón «Seguimiento» lo abre en otra pestaña.</div>
         <div><b>Te escribió</b>En la app: sus notas (las de la Bandeja). Por WhatsApp: lo que registras tú tocando esa casilla. En rojo si todavía no le respondes; abrir su WhatsApp o responderle en la app cuenta como respuesta.</div>
@@ -610,6 +613,7 @@ routes.toques = async () => {
       </div>
     </details>`;
   if (_tq.buscar) tqBuscar(_tq.buscar);
+  if (typeof tpDespuesDePintar === 'function') tpDespuesDePintar();
 };
 
 (function () {

@@ -130,7 +130,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
-  ok('la tabla trae la columna «Cápsulas»', /Cápsulas/.test(await p.locator('[data-tq-tabla] thead').innerText()));
+  ok('la tabla trae la columna «Aprendizaje» (cápsulas)', /Aprendizaje/.test(await p.locator('[data-tq-tabla] thead').innerText()));
   let t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
   ok(`Ana: sugerida la siguiente que no ha leído (${t})`, await est(p, 'c0') === 'sugerida' && /Cómo crece el músculo/.test(t) && /Leídas: 1 de 27/.test(t) && /Enviar cápsula/.test(t), t);
   t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
