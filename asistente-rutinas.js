@@ -1624,7 +1624,7 @@ function rutPanelHTML() {
       </div>
       <div class="mt-3">
         ${selectorNivelHTML('rutinas', ch?.nivel || nivelIaGuardado('rutinas'), 'rutNivel')}
-        <div class="text-[11px] text-slate-400 mt-1.5" data-rut-estimado>Crear una rutina completa cuesta más o menos: <b>Rápido</b> menos de 50 COP · <b>Profundo</b> unos ${Math.round(0.3 * (Number(_settings.usd_cop_rate) || 4000)).toLocaleString('es-CO')} COP (US$0,30). Para crear rutinas conviene Profundo.</div>
+        <div class="text-[11px] text-slate-400 mt-1.5" data-rut-estimado>Pasa el mouse sobre cada nivel para ver qué puede hacer aquí y cuánto cuesta. Para crear rutinas conviene <b>Profundo</b>.</div>
         <div class="text-[11px] text-slate-400 mt-1 text-right">${ch ? asisGastoHTML(ch) : ''}</div>
       </div>
     </div>`;

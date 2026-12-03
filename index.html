@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=20261203a" />
   <!-- Ajustes para el teléfono. DESPUÉS de styles.css: anula reglas suyas,
        y todo va dentro de media queries, así que en escritorio no cambia nada. -->
   <link rel="stylesheet" href="/movil.css" />
@@ -133,7 +133,7 @@
   <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-lg z-50 text-sm"></div>
 
   <script src="/config.js?v=20261104"></script>
-  <script src="/app.js?v=20261202a"></script>
+  <script src="/app.js?v=20261203a"></script>
   <script src="/meta-agente.js?v=20261202a"></script>
   <!-- Figura muscular: dibuja qué trabaja cada ejercicio. ANTES de
        entrenamiento.js, que la usa en la ficha y en el editor. No depende
@@ -249,10 +249,10 @@
   <!-- Asistente: responde preguntas leyendo tus propios datos. Va al final
        porque usa la capa db de app.js y los lectores del Mealtracker y del
        Centro de Recursos. -->
-  <script src="/asistente.js?v=20261104c"></script>
+  <script src="/asistente.js?v=20261203a"></script>
   <!-- Agente de rutinas. DESPUÉS de entrenamiento.js (usa su capa de datos y
        su calendario) y de asistente.js (usa su motor de conversación). -->
-  <script src="/asistente-rutinas.js?v=20261110f"></script>
+  <script src="/asistente-rutinas.js?v=20261203a"></script>
   <!-- Mesa de trabajo en 4 columnas. DESPUÉS del agente, la asistencia y las alternativas. -->
   <script src="/entreno-mesa4.js?v=20261110c"></script>
   <!-- Íconos de línea en el menú y en el inicio (en vez de emojis). -->

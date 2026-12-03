@@ -12,8 +12,11 @@
 // El gasto se va casi todo en tokens de SALIDA, y el pensamiento del modelo se
 // cobra como salida. Así que el 'effort' pesa tanto como el modelo:
 //
-//   Opus 5     5 USD por millón de entrada · 25 de salida
-//   Sonnet 5   2 USD por millón de entrada · 10 de salida
+//   Opus 5.5     4 USD por millón de entrada · 20 de salida
+//   Sonnet 5.5   2 USD por millón de entrada · 10 de salida
+// (Dic 2026: se pasó de Opus 5 / Sonnet 5 a la generación 5.5: más nueva y,
+// en Opus, un 20 % más barata. Si un modelo 5.5 no responde, se repite con
+// el anterior: MODELO_RESPALDO.)
 //
 // El prefijo "_" del archivo evita que Vercel lo publique como función.
 // ─────────────────────────────────────────────────────────────────────────
@@ -24,7 +27,7 @@
 export const NIVELES = {
   rapido: {
     etiqueta: 'Rápido',
-    modelo: 'claude-sonnet-5',
+    modelo: 'claude-sonnet-5-5',
     effort: 'low',
     max_tokens_insight: 6000,
     max_tokens_chat: 4000,
@@ -32,7 +35,7 @@ export const NIVELES = {
   },
   profundo: {
     etiqueta: 'Profundo',
-    modelo: 'claude-opus-5',
+    modelo: 'claude-opus-5-5',
     effort: 'medium',
     max_tokens_insight: 10000,
     max_tokens_chat: 8000,
@@ -40,7 +43,7 @@ export const NIVELES = {
   },
   muy_profundo: {
     etiqueta: 'Muy profundo',
-    modelo: 'claude-opus-5',
+    modelo: 'claude-opus-5-5',
     effort: 'high',
     max_tokens_insight: 12000,
     max_tokens_chat: 8000,
@@ -66,6 +69,24 @@ export const MODELOS_RUTINAS = {
   profundo: 'claude-opus-5-5',
   muy_profundo: 'claude-opus-5-5',
 };
+
+// Armar rutinas pide más criterio que consultar datos: el agente de rutinas
+// (y del calendario) piensa un escalón más en cada nivel. Así «Muy profundo»
+// sigue valiendo la diferencia sobre «Profundo».
+export const ESFUERZO_RUTINAS = { rapido: 'low', profundo: 'high', muy_profundo: 'xhigh' };
+// Y con más pensamiento, más techo de salida (el pensamiento cuenta como salida).
+export const MAX_TOKENS_RUTINAS = { rapido: 4000, profundo: 12000, muy_profundo: 16000 };
+
+// Si un modelo 5.5 no responde (no disponible, error de la API), la misma
+// pregunta se repite con el de la generación anterior.
+export const MODELO_RESPALDO = {
+  'claude-opus-5-5': 'claude-opus-5',
+  'claude-sonnet-5-5': 'claude-sonnet-5',
+  'claude-haiku-5-5': 'claude-sonnet-5',
+};
+// Los 5.5 aceptan el respaldo automático de Anthropic si su filtro de
+// seguridad rechaza por error una pregunta normal.
+export const CON_FALLBACK = new Set(['claude-opus-5-5', 'claude-sonnet-5-5']);
 
 // Devuelve siempre un nivel válido, con las variables de entorno como último
 // recurso para poder forzar uno sin tocar la pantalla.

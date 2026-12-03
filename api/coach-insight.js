@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { guard } from './_guard.js';
-import { resolverNivel } from './_niveles.js';
+import { resolverNivel, CON_FALLBACK } from './_niveles.js';
 
 export const config = { supportsResponseStreaming: true, maxDuration: 60 };
 
@@ -208,10 +208,12 @@ ${guia.trim().slice(0, 4000)}`,
         'Content-Type': 'application/json',
         'x-api-key': process.env.ANTHROPIC_API_KEY,
         'anthropic-version': '2023-06-01',
+        ...(CON_FALLBACK.has(N.modelo) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
       },
       body: JSON.stringify({
         model: N.modelo,
         max_tokens: N.max_tokens_insight,
+        ...(CON_FALLBACK.has(N.modelo) ? { fallbacks: 'default' } : {}),
         // Pensamiento adaptativo + esfuerzo alto: es un análisis de criterio,
         // no una extracción. Acá SÍ queremos que el modelo piense antes.
         thinking: { type: 'adaptive' },
@@ -274,6 +276,8 @@ async function extraerPedidos(req, res) {
       body: JSON.stringify({
         model: N.modelo,
         max_tokens: 600,
+        // Extracción corta: sin pensamiento (en Sonnet 5.5 se apaga así).
+        ...(N.modelo === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}),
         system: SYSTEM_PEDIDOS,
         messages: [{ role: 'user', content: `Ejercicios de su rutina: ${ejercicios.join(', ') || '(no hay)'}\n\nMensaje del coach:\n${texto}` }],
       }),

@@ -118,7 +118,9 @@ ok('propone la rutina completa (sin guardarla) y la tarjeta la muestra parte por
 await p.evaluate(() => { _rut.abierto = true; rutPintar(); });
 await p.waitForTimeout(300);
 await p.locator('#rut-panel').screenshot({ path: path.join(CAPTURAS, 'agente-crear-rutina.png') });
-ok('el panel dice cuánto cuesta más o menos crear una rutina', /Rápido.*COP.*Profundo.*COP.*US\$0,30/.test(await p.locator('[data-rut-estimado]').innerText()));
+ok('el panel invita a ver qué hace cada nivel y recomienda Profundo para crear', /Pasa el mouse/.test(await p.locator('[data-rut-estimado]').innerText()) && /Profundo/.test(await p.locator('[data-rut-estimado]').innerText()));
+ok('cada nivel trae su etiqueta con lo que puede hacer aquí', await p.locator('[data-nivel-donde="rutinas"] [data-nivel-ayuda]').count() === 3
+  && /Crear una rutina o un ciclo completo/.test(await p.locator('[data-nivel-donde="rutinas"] [data-nivel="profundo"] [data-nivel-ayuda]').textContent()));
 await p.evaluate(() => rutAplicar());
 await p.waitForTimeout(1500);
 const creada = await p.evaluate(({ e1, e3, e4 }) => {

@@ -9333,33 +9333,54 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 // Espejo de api/_niveles.js. Está duplicado porque el CRM es un script plano
 // y no puede importar del lado del servidor; si cambias uno, cambia el otro.
 //
-// El costo estimado NO es adorno: es lo que separa "elegir a ciegas" de
-// "elegir". Son rangos medidos sobre el gasto real de cada llamada, no
-// promesas — el número exacto sale después de generar, en el contador.
+// El costo: después de 3 preguntas en un nivel se muestra el PROMEDIO REAL
+// de tus últimas preguntas en ese lugar (registrarCostoIa lo anota al
+// terminar cada una). Antes, un rango estimado con los precios actuales.
+//
+// Espejo de api/_niveles.js (modelos) y ESFUERZO_RUTINAS (el agente de
+// rutinas y del calendario piensa un escalón más en cada nivel).
 const NIVELES_IA = {
   rapido: {
     etiqueta: '⚡ Rápido',
-    modelo: 'claude-sonnet-5',
+    modelo: 'claude-sonnet-5-5',
     ayuda: 'Consultar datos y cambios sencillos. Responde en segundos.',
-    // [insight, chat] en pesos colombianos
-    // rutinas: estimado con los precios de Haiku 5.5 / Opus 5.5 (se ajusta
-    // con el gasto real del contador).
+    // Rangos estimados en COP (se reemplazan por el promedio real).
     costo: { insight: [250, 400], chat: [30, 60], rutinas: [2, 5] },
   },
   profundo: {
     etiqueta: '🧠 Profundo',
-    modelo: 'claude-opus-5',
+    modelo: 'claude-opus-5-5',
     ayuda: 'Le pides criterio: qué ajustar, qué falta, cómo adaptar.',
-    costo: { insight: [400, 700], chat: [90, 160], rutinas: [70, 130] },
+    costo: { insight: [320, 560], chat: [70, 130], rutinas: [120, 240] },
   },
   muy_profundo: {
     etiqueta: '🔬 Muy profundo',
-    modelo: 'claude-opus-5',
+    modelo: 'claude-opus-5-5',
     ayuda: 'Lo máximo. Piensa largo antes de responder; también tarda más.',
-    costo: { insight: [600, 1250], chat: [150, 300], rutinas: [120, 240] },
+    costo: { insight: [480, 1000], chat: [120, 240], rutinas: [200, 450] },
   },
 };
 const NIVEL_IA_DEFECTO = 'profundo';
+
+// Lo que puede hacer cada nivel según dónde estás. Sale al pasar el mouse
+// por encima del botón, para elegir con ese marco de referencia.
+const NIVEL_QUE_HACE = {
+  rutinas: {
+    rapido: { titulo: 'Rápido · consultas y cambios chicos', puede: ['Buscar ejercicios y alternativas', 'Ver pesos, días y lo que ha entrenado', 'Agregar, quitar o cambiar un ejercicio', 'Mover un día en el calendario'], ojo: 'No arma rutinas completas ni revisa el ciclo.' },
+    profundo: { titulo: 'Profundo · armar y ajustar con tu método', puede: ['Crear una rutina o un ciclo completo', 'Ajustar volumen, orden y descansos', 'Revisar el calendario antes de entregar', 'Variantes: más desafiante, sin peso, en casa'], ojo: 'El recomendado para crear rutinas.' },
+    muy_profundo: { titulo: 'Muy profundo · casos difíciles', puede: ['Lesiones o limitaciones a respetar', 'Rediseñar el ciclo entero', 'Equilibrar varias rutinas y días a la vez'], ojo: 'Piensa más: tarda y cuesta más.' },
+  },
+  chat: {
+    rapido: { titulo: 'Rápido · preguntas de datos', puede: ['Quién no ha pagado o está por vencer', 'Cuántos días entrenó o registró alguien', 'Qué comió ayer, su peso, sus mediciones'], ojo: 'Responde en segundos.' },
+    profundo: { titulo: 'Profundo · análisis con criterio', puede: ['Por qué un cliente no avanza', 'Qué le ajustarías esta semana', 'Comparar clientes o semanas'], ojo: 'Para pedirle opinión, no solo datos.' },
+    muy_profundo: { titulo: 'Muy profundo · análisis largo', puede: ['Varios meses de un cliente', 'Muchos clientes a la vez', 'Preguntas con varias partes'], ojo: 'Piensa más: tarda y cuesta más.' },
+  },
+  insight: {
+    rapido: { titulo: 'Rápido · lectura corta', puede: ['Lo principal de su semana', 'Una o dos cosas a ajustar'], ojo: 'Para revisar muchos clientes rápido.' },
+    profundo: { titulo: 'Profundo · revisión completa', puede: ['Oportunidades concretas por comida', 'Proteína, calorías y adherencia de la semana', 'Qué decirle y cómo'], ojo: 'El recomendado.' },
+    muy_profundo: { titulo: 'Muy profundo · lo más detallado', puede: ['Patrones de varias semanas', 'Propuestas paso a paso', 'Casos con condiciones de salud'], ojo: 'Piensa más: tarda y cuesta más.' },
+  },
+};
 
 // La elección se recuerda por pantalla: el nivel que quieres para las
 // oportunidades no tiene por qué ser el que quieres para preguntar "cuántos
@@ -9376,20 +9397,50 @@ function guardarNivelIa(donde, nivel) {
   try { localStorage.setItem(`crm_nivel_${donde}`, nivel); } catch (e) {}
 }
 
-// El selector de tres botones. `donde` decide qué rango de costo se muestra
-// ('insight' o 'chat') y bajo qué llave se recuerda la elección.
+// El costo real: se anota lo que costó cada pregunta (en COP) por lugar y
+// nivel; se guardan las últimas 20 en este navegador.
+function registrarCostoIa(donde, nivel, cop) {
+  if (!NIVELES_IA[nivel] || !(cop >= 0)) return;
+  try {
+    const k = `crm_costo_${donde}_${nivel}`;
+    const l = JSON.parse(localStorage.getItem(k) || '[]');
+    l.push(Math.round(cop));
+    localStorage.setItem(k, JSON.stringify(l.slice(-20)));
+  } catch (e) { /* sin storage: queda el estimado */ }
+}
+function costoRealIa(donde, nivel) {
+  try {
+    const l = JSON.parse(localStorage.getItem(`crm_costo_${donde}_${nivel}`) || '[]').filter(n => n >= 0);
+    if (l.length < 3) return null;
+    return { prom: Math.round(l.reduce((a, b) => a + b, 0) / l.length), n: l.length };
+  } catch (e) { return null; }
+}
+window.registrarCostoIa = registrarCostoIa;
+window.costoRealIa = costoRealIa;
+
+// El selector de tres botones. `donde` decide qué costo y qué ayuda se
+// muestran ('insight', 'chat' o 'rutinas') y bajo qué llave se recuerda.
 function selectorNivelHTML(donde, nivelActual, alCambiar) {
+  const lugar = NIVEL_QUE_HACE[donde] || NIVEL_QUE_HACE.chat;
   return `
-    <div class="nivel-sel">
+    <div class="nivel-sel" data-nivel-donde="${donde}">
       ${Object.entries(NIVELES_IA).map(([k, n]) => {
-        // 'rutinas' tiene sus propios modelos (api/_niveles.js → MODELOS_RUTINAS).
+        const real = costoRealIa(donde, k);
         const [min, max] = n.costo[donde] || n.costo[donde === 'chat' ? 'chat' : 'insight'];
+        const costo = real ? `≈ ${real.prom.toLocaleString('es-CO')} COP` : `${min}-${max} COP`;
+        const q = lugar[k] || {};
+        const costoTxt = real ? `Promedio real de tus últimas ${real.n} preguntas aquí.` : 'Costo estimado por pregunta; con 3 preguntas aquí verás tu promedio real.';
         return `
-          <button type="button" class="nivel-btn ${k === nivelActual ? 'active' : ''}"
-                  onclick="${alCambiar}('${k}')"
-                  title="${escapeHtml(n.ayuda)}">
+          <button type="button" class="nivel-btn ${k === nivelActual ? 'active' : ''}" data-nivel="${k}"
+                  onclick="${alCambiar}('${k}')" aria-describedby="nivel-ayuda-${donde}-${k}">
             <span class="nivel-nombre">${n.etiqueta}</span>
-            <span class="nivel-costo">${min}-${max} COP</span>
+            <span class="nivel-costo" data-nivel-costo>${costo}${real ? ' <span class="nivel-real">prom.</span>' : ''}</span>
+            <span class="nivel-ayuda" role="tooltip" id="nivel-ayuda-${donde}-${k}" data-nivel-ayuda>
+              <b>${escapeHtml(q.titulo || n.ayuda)}</b>
+              ${(q.puede || []).length ? `<span class="nivel-ayuda-t">Puede:</span><ul>${q.puede.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
+              ${q.ojo ? `<span class="nivel-ayuda-ojo">${escapeHtml(q.ojo)}</span>` : ''}
+              <span class="nivel-ayuda-costo">${costoTxt}</span>
+            </span>
           </button>`;
       }).join('')}
     </div>`;
@@ -11043,7 +11094,7 @@ function nutRenderIa(txt) {
 // el número. Sin esto el coach solo se entera a fin de mes.
 function nutCostoHTML(uso, modelo, nivel, segundos) {
   const p = ASIS_PRECIOS?.[modelo] || { entrada: 5, salida: 25 };
-  const usd = ((uso.entrada - uso.cache) * p.entrada + uso.cache * (p.entrada / 10) + uso.salida * p.salida) / 1e6;
+  const usd = ((uso.entrada - uso.cache) * p.entrada + uso.cache * (p.cache ?? p.entrada / 10) + uso.salida * p.salida) / 1e6;
   const cop = Math.round(usd * (Number(_settings.usd_cop_rate) || 4000));
   const etq = NIVELES_IA[nivel]?.etiqueta || nivel;
   return `
@@ -11125,7 +11176,7 @@ window.nutGenerarIA = async () => {
 
   let texto = '';
   const uso = { entrada: 0, salida: 0, cache: 0 };
-  const modeloUsado = NIVELES_IA[_nut.nivel]?.modelo || 'claude-opus-5';
+  const modeloUsado = NIVELES_IA[_nut.nivel]?.modelo || 'claude-opus-5-5';
   const arranque = Date.now();
   marcarTrabajo(true);
   try {
@@ -11189,6 +11240,11 @@ window.nutGenerarIA = async () => {
     }
     _nut.ia = { texto, at: new Date().toISOString(), modelo: modeloUsado, nivel: _nut.nivel, uso };
     if (out) out.innerHTML = nutRenderIa(texto) + nutCostoHTML(uso, modeloUsado, _nut.nivel, segundos);
+    try {
+      const p = ASIS_PRECIOS?.[modeloUsado] || { entrada: 5, salida: 25 };
+      const usd = ((uso.entrada - uso.cache) * p.entrada + uso.cache * (p.cache ?? p.entrada / 10) + uso.salida * p.salida) / 1e6;
+      registrarCostoIa('insight', _nut.nivel, usd * (Number(_settings.usd_cop_rate) || 4000));
+    } catch (e) { /* el costo es informativo */ }
     await nutGuardarIa(_nut.clienteId, _nut.semana, texto, modeloUsado);
     toast('✓ Oportunidades listas');
   } catch (e) {

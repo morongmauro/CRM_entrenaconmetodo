@@ -707,6 +707,29 @@ summary.list-none { list-style: none; }
   .nivel-btn { flex: 1 1 100%; flex-direction: row; align-items: center; justify-content: space-between; min-height: 42px; }
 }
 
+/* Al pasar el mouse (o tocar) un nivel: qué puede hacer AQUÍ y cuánto cuesta.
+   Es el marco de referencia para elegir sin adivinar. */
+.nivel-btn { position: relative; }
+.nivel-real { font-weight: 700; opacity: .8; }
+.nivel-ayuda {
+  position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 60;
+  width: 270px; max-width: 80vw; padding: 12px 14px; border-radius: 14px;
+  background: #1F1F1F; color: #F7F6F2; box-shadow: 0 12px 30px rgba(0,0,0,.22);
+  font-size: 12.5px; line-height: 1.45; font-weight: 500; text-align: left;
+  opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .14s, transform .14s, visibility .14s;
+  pointer-events: none; white-space: normal;
+}
+.nivel-ayuda::after { content: ''; position: absolute; left: 22px; top: 100%; border: 7px solid transparent; border-top-color: #1F1F1F; }
+.nivel-sel > .nivel-btn:last-child .nivel-ayuda { left: auto; right: 0; }
+.nivel-sel > .nivel-btn:last-child .nivel-ayuda::after { left: auto; right: 22px; }
+.nivel-btn:hover .nivel-ayuda, .nivel-btn:focus-visible .nivel-ayuda { opacity: 1; visibility: visible; transform: translateY(0); }
+.nivel-ayuda b { display: block; font-size: 13px; font-weight: 800; color: #F2C94C; margin-bottom: 6px; }
+.nivel-ayuda-t { display: block; font-weight: 700; color: #D8D4CB; }
+.nivel-ayuda ul { margin: 2px 0 6px; padding-left: 16px; list-style: disc; }
+.nivel-ayuda li { margin: 1px 0; }
+.nivel-ayuda-ojo { display: block; font-weight: 700; }
+.nivel-ayuda-costo { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(247,246,242,.18); color: #BDB8AE; font-size: 11.5px; }
+
 /* Las cuatro barras de la semana (calorías, proteína, carbos, grasas).
    Va en CSS propio y no en clases de Tailwind: el CDN no siempre genera el
    flex-wrap del encabezado y el "meta 2100 kcal" de una columna se montaba

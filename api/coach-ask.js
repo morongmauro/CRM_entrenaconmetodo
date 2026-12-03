@@ -31,7 +31,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { guard } from './_guard.js';
-import { NIVELES, MODELOS_RUTINAS, resolverNivel } from './_niveles.js';
+import { NIVELES, MODELOS_RUTINAS, ESFUERZO_RUTINAS, MAX_TOKENS_RUTINAS, MODELO_RESPALDO, CON_FALLBACK, resolverNivel } from './_niveles.js';
 
 export const config = { maxDuration: 60 };
 
@@ -1036,20 +1036,20 @@ ${guia.trim().slice(0, 4000)}`,
         'anthropic-version': '2023-06-01',
         // Opus 5.5: si su filtro de seguridad rechaza por error una pregunta
         // normal, Anthropic la repite sola en el modelo que recomienda.
-        ...(m === 'claude-opus-5-5' ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
+        ...(CON_FALLBACK.has(m) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
       },
       body: JSON.stringify({
         model: m,
-        max_tokens: N.max_tokens_chat,
+        max_tokens: perfil === 'rutinas' ? (MAX_TOKENS_RUTINAS[N.clave] || N.max_tokens_chat) : N.max_tokens_chat,
         // El pensamiento adaptativo se queda encendido en los dos modos: con
         // esfuerzo bajo apenas piensa, y apagarlo del todo en Opus 5 tiene
         // efectos raros (llega a escribir la llamada a la herramienta como
         // texto en vez de ejecutarla). Lo que se regula es el esfuerzo.
         thinking: { type: 'adaptive' },
-        // Armar rutinas pide criterio: en «Profundo» el agente de rutinas
-        // piensa con esfuerzo alto (el resto de perfiles, como siempre).
-        output_config: { effort: perfil === 'rutinas' && N.clave === 'profundo' ? 'high' : N.effort },
-        ...(m === 'claude-opus-5-5' ? { fallbacks: 'default' } : {}),
+        // Armar rutinas pide criterio: el agente de rutinas (y del calendario)
+        // piensa un escalón más en cada nivel (ESFUERZO_RUTINAS).
+        output_config: { effort: perfil === 'rutinas' ? (ESFUERZO_RUTINAS[N.clave] || N.effort) : N.effort },
+        ...(CON_FALLBACK.has(m) ? { fallbacks: 'default' } : {}),
         // Las herramientas se renderizan ANTES del system, así que el punto de
         // caché en el system cubre todo el prefijo estable (herramientas +
         // instrucciones): a partir de la segunda pregunta ese tramo cuesta una
@@ -1061,10 +1061,11 @@ ${guia.trim().slice(0, 4000)}`,
     });
 
     let r = await llamar(modelo);
-    if (!r.ok && modelo !== N.modelo && [400, 404, 529].includes(r.status)) {
+    const respaldo = MODELO_RESPALDO[modelo];
+    if (!r.ok && respaldo && [400, 404, 529].includes(r.status)) {
       const fallo = await r.json().catch(() => ({}));
-      console.warn(`coach-ask: ${modelo} respondió ${r.status} (${fallo.error?.message || ''}); se repite con ${N.modelo}`);
-      r = await llamar(N.modelo);
+      console.warn(`coach-ask: ${modelo} respondió ${r.status} (${fallo.error?.message || ''}); se repite con ${respaldo}`);
+      r = await llamar(respaldo);
     }
 
     if (!r.ok) {

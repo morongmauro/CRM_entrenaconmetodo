@@ -38,11 +38,12 @@ ok('Opus 5.5 con respaldo ante rechazos por error', pedidos[0].body.fallbacks ==
 ok('pensamiento adaptativo, sin tool_choice forzado', pedidos[0].body.thinking.type === 'adaptive' && !('tool_choice' in pedidos[0].body));
 
 r = await preguntar('rutinas', 'muy_profundo');
-ok('rutinas · Muy profundo → Opus 5.5, esfuerzo alto', pedidos[0].body.model === 'claude-opus-5-5' && pedidos[0].body.output_config.effort === 'high');
+ok('rutinas · Muy profundo → Opus 5.5, un escalón más (xhigh) y más techo de salida', pedidos[0].body.model === 'claude-opus-5-5' && pedidos[0].body.output_config.effort === 'xhigh' && pedidos[0].body.max_tokens === 16000);
 
-for (const [nivel, modelo] of [['rapido', 'claude-sonnet-5'], ['profundo', 'claude-opus-5'], ['muy_profundo', 'claude-opus-5']]) {
+for (const [nivel, modelo, esf] of [['rapido', 'claude-sonnet-5-5', 'low'], ['profundo', 'claude-opus-5-5', 'medium'], ['muy_profundo', 'claude-opus-5-5', 'high']]) {
   await preguntar('general', nivel);
-  ok(`asistente general · ${nivel} sigue en ${modelo}`, pedidos[0].body.model === modelo && !('fallbacks' in pedidos[0].body) && !pedidos[0].headers['anthropic-beta']);
+  ok(`asistente general · ${nivel} → ${modelo} (${esf}), con respaldo ante rechazos por error`, pedidos[0].body.model === modelo && pedidos[0].body.output_config.effort === esf
+    && pedidos[0].body.fallbacks === 'default' && pedidos[0].headers['anthropic-beta'] === 'server-side-fallback-2026-07-01');
 }
 
 // Si el nuevo no está disponible, va al de siempre y responde igual.
@@ -59,7 +60,12 @@ r = await preguntar('rutinas', 'profundo');
 ok('Opus 5.5 rechaza la petición → repite con Opus 5 (sin respaldo)', pedidos.length === 2 && pedidos[1].body.model === 'claude-opus-5' && !('fallbacks' in pedidos[1].body) && !pedidos[1].headers['anthropic-beta'] && r.estado === 200);
 responder = () => ({ status: 500, body: { error: { message: 'caída' } } });
 r = await preguntar('general', 'rapido');
-ok('el general no reintenta (nada cambió ahí)', pedidos.length === 1 && r.estado === 500);
+ok('un error del servidor (500) no se reintenta con otro modelo', pedidos.length === 1 && r.estado === 500);
+responder = (b) => b.model === 'claude-sonnet-5-5'
+  ? { status: 404, body: { error: { message: 'model not found' } } }
+  : { status: 200, body: { content: [{ type: 'text', text: 'listo' }], stop_reason: 'end_turn', model: b.model, usage: {} } };
+r = await preguntar('general', 'rapido');
+ok('general · Sonnet 5.5 caído → repite con Sonnet 5 y responde', pedidos.length === 2 && pedidos[1].body.model === 'claude-sonnet-5' && r.estado === 200);
 console.warn = warn;
 
 console.log(fallas ? `\n${fallas} falla(s)` : '\ntodo bien');

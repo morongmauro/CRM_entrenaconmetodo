@@ -36,6 +36,7 @@ const _asis = {
 // conversación en vez de que te enteres a fin de mes.
 // Si cambian los precios o cambias de modelo, se ajusta acá.
 const ASIS_PRECIOS = {
+  'claude-sonnet-5-5': { entrada: 2, salida: 10, cache: 0.10 },
   'claude-sonnet-5': { entrada: 2,  salida: 10 },
   'claude-opus-5':   { entrada: 5,  salida: 25 },
   'claude-haiku-4-5': { entrada: 1, salida: 5 },
@@ -43,7 +44,7 @@ const ASIS_PRECIOS = {
   'claude-haiku-5-5': { entrada: 0.10, salida: 0.50 },
   'claude-opus-5-5':  { entrada: 4,  salida: 20, cache: 0.20 },
 };
-const ASIS_PRECIO_POR_DEFECTO = ASIS_PRECIOS['claude-sonnet-5'];
+const ASIS_PRECIO_POR_DEFECTO = ASIS_PRECIOS['claude-sonnet-5-5'];
 
 const ASIS_MAX_VUELTAS = 8;   // tope de idas y venidas por pregunta
 
@@ -504,6 +505,8 @@ async function asisEjecutar(bloque, herramientas) {
 async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }) {
   const pintar = () => { try { alRepintar(); } catch (e) {} };
   const turno = estado.visible[estado.visible.length - 1];
+  // Lo que cuesta ESTA pregunta (para el promedio real del selector de nivel).
+  const antes = { e: estado.gasto.entrada, s: estado.gasto.salida, c: estado.gasto.cache };
   // Mientras el agente trabaja, el auto-actualizador del CRM no debe recargar
   // la página: se perdería la respuesta a mitad y se pagaría igual.
   if (typeof marcarTrabajo === 'function') marcarTrabajo(true);
@@ -552,6 +555,14 @@ async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }
 
   } finally {
     if (typeof marcarTrabajo === 'function') marcarTrabajo(false);
+    try {
+      const g = estado.gasto, p = ASIS_PRECIOS[g.modelo] || ASIS_PRECIO_POR_DEFECTO;
+      const e = g.entrada - antes.e, sa = g.salida - antes.s, c = g.cache - antes.c;
+      if (e + sa > 0 && typeof registrarCostoIa === 'function') {
+        const usd = ((e - c) * p.entrada + c * (p.cache ?? p.entrada / 10) + sa * p.salida) / 1e6;
+        registrarCostoIa(perfil === 'rutinas' ? 'rutinas' : 'chat', estado.nivel, usd * (Number(_settings.usd_cop_rate) || 4000));
+      }
+    } catch (err) { /* el costo es informativo */ }
   }
 }
 
