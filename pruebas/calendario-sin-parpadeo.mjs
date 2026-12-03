@@ -119,6 +119,15 @@ await p.locator('[data-rp-toggle="rp-b"]').click(); await p.waitForTimeout(1200)
 const fila = await p.evaluate(() => TABLAS_FALSAS.rutinas.find(r => r.id === 'rp-b'));
 ok2('un toque en «Plan B» la marca de respaldo (sin días)', fila.respaldo === true && JSON.stringify(fila.dias_semana) === '[]', JSON.stringify(fila));
 ok2('…y el botón queda «✓ Plan B» sin aviso', /✓ Plan B/.test(await p.locator('[data-rp-toggle="rp-b"]').innerText()) && await p.locator('[data-rp-aviso]').count() === 0);
+ok2('…y pasa a la sección «Plan B · rutinas de respaldo»', await p.locator('[data-planb-seccion] [data-rutina-planb="rp-b"]').count() === 1);
+if (process.env.FOTO) { await p.locator('[data-planb-seccion]').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(import.meta.dirname, 'capturas', 'plan-b-rutinas.png') }); }
+if (process.env.FOTO) await p.locator('[data-planb-seccion]').screenshot({ path: path.join(import.meta.dirname, 'capturas', 'plan-b-seccion.png') });
+// Otra más: «+ Rutina Plan B» crea una nueva ya de respaldo (puede haber varias).
+await p.locator('[data-planb-nueva]').click(); await p.waitForTimeout(500);
+await p.fill('#rt-nombre', 'Rodilla Recovery');
+await p.locator('button:has-text("Crear y construir")').click(); await p.waitForTimeout(1500);
+const nueva = await p.evaluate(() => TABLAS_FALSAS.rutinas.find(r => r.nombre === 'Rodilla Recovery'));
+ok2('«+ Rutina Plan B» crea otra ya de respaldo (sin días)', nueva && nueva.respaldo === true && JSON.stringify(nueva.dias_semana) === '[]', JSON.stringify(nueva));
 ok2('sin errores en la página', errores.length === 0, errores.join(' | '));
 await ctx.close(); await b.close(); servidor.close();
 console.log(mal2 ? `\n${mal2} mal` : '\ntodo bien'); process.exit(mal2 ? 1 : 0);

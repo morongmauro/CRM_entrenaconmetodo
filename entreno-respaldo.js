@@ -62,6 +62,24 @@ function rpAvisoLista(r) {
   if (!rpInstalado(r) || entEsRespaldo(r) || !RP_NOMBRE_B.test(r.nombre || '')) return '';
   return `<div class="text-xs mt-0.5" data-rp-aviso style="color:#8A4A1C">¿Es de respaldo? Toca <b>Plan B</b> para que tu cliente la vea en la app.</div>`;
 }
+// Sección «Plan B» debajo de las rutinas del ciclo: las de respaldo (puede
+// haber varias: en casa, de viaje, rodilla…) y el botón para crear una nueva.
+// Siempre se ve, para que nunca quede escondido dónde va el Plan B.
+function rpSeccionLista(fase, tarjetasHTML, unaRutina) {
+  if (!fase) return '';
+  const instalado = unaRutina ? rpInstalado(unaRutina) : true;
+  return `
+    <div class="mt-5 rounded-2xl p-4" data-planb-seccion style="background:#FFFBF0;border:1px solid #F2E2A8">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <div class="font-bold text-slate-900" style="font-size:15px">Plan B · rutinas de respaldo</div>
+        ${instalado ? `<button class="btn btn-sm" data-planb-nueva onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}', true)" style="background:#1F1F1F;color:#fff">+ Rutina Plan B</button>` : ''}
+      </div>
+      <div class="text-xs text-slate-600 mb-3">No van en ningún día. Tu cliente las ve en su app en «Añadir → Otra rutina» el día que no puede hacer la de siempre (en casa, de viaje, con molestia), y cuentan como su entreno de ese día. Puedes tener varias. Para convertir una rutina de arriba, toca su botón <b>Plan B</b>.</div>
+      ${!instalado
+        ? `<div class="text-xs rounded-lg px-3 py-2" style="background:#fff;border:1px solid #F2C94C;color:#5A4500">Para usar Plan B falta pegar en Supabase el SQL <code>${RP_SQL}</code>.</div>`
+        : (tarjetasHTML || `<div class="text-sm text-slate-500" data-planb-vacio>Todavía no tiene rutinas Plan B en este ciclo.</div>`)}
+    </div>`;
+}
 window.rpToggle = async (id) => {
   const r = (_ent.rutinasCache || []).find(x => x.id === id);
   if (!r) return;

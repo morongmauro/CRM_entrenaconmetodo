@@ -1987,9 +1987,9 @@ async function entVistaRutinas() {
   `;
 }
 
-window.entNuevaRutina = async (faseId, clienteId) => {
-  openModal(modalShell('Nueva rutina', `
-    <div class="mb-3"><label>Nombre *</label><input id="rt-nombre" placeholder="Día A · Empuje"></div>
+window.entNuevaRutina = async (faseId, clienteId, respaldo = false) => {
+  openModal(modalShell(respaldo ? 'Nueva rutina Plan B' : 'Nueva rutina', `${respaldo ? `<div class="mb-3 text-xs rounded-lg px-3 py-2" style="background:#FFF8E6;border:1px solid #F2C94C;color:#5A4500">Queda <b>de respaldo</b>: no va en ningún día. Tu cliente la ve en su app en «Añadir → Otra rutina» el día que no pueda hacer la de siempre.</div>` : ''}
+    <div class="mb-3"><label>Nombre *</label><input id="rt-nombre" placeholder="${respaldo ? 'Full Body en casa' : 'Día A · Empuje'}"></div>
     <div class="mb-3"><label>Descripción (la lee el cliente)</label>
       <textarea id="rt-desc" rows="2" placeholder="Sesión de empuje. Calienta 5 min antes."></textarea></div>
     <div class="grid grid-cols-2 gap-3 mb-3">
@@ -1999,10 +1999,10 @@ window.entNuevaRutina = async (faseId, clienteId) => {
     </div>
     <div><label>Notas de coach (solo tú)</label><textarea id="rt-notas" rows="2"></textarea></div>
   `, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
-      <button class="btn btn-primary" onclick="entCrearRutina(${faseId ? `'${faseId}'` : 'null'}, ${clienteId ? `'${clienteId}'` : 'null'})">Crear y construir</button>`));
+      <button class="btn btn-primary" onclick="entCrearRutina(${faseId ? `'${faseId}'` : 'null'}, ${clienteId ? `'${clienteId}'` : 'null'}, ${respaldo ? 'true' : 'false'})">Crear y construir</button>`));
 };
 
-window.entCrearRutina = async (faseId, clienteId) => {
+window.entCrearRutina = async (faseId, clienteId, respaldo = false) => {
   const nombre = $('#rt-nombre')?.value.trim();
   if (!nombre) { toast('La rutina necesita un nombre'); return; }
   let dia_orden = 1;
@@ -2019,6 +2019,7 @@ window.entCrearRutina = async (faseId, clienteId) => {
     fase_id: faseId || null,
     cliente_id: clienteId || null,
     dia_orden,
+    ...(respaldo ? { respaldo: true, complementaria: false, dias_semana: [], dia_semana: null } : {}),
   });
   if (!r) return;
   closeModal();
@@ -4855,12 +4856,16 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
       </div>`;
   }
 
-  return (rutinas.length > 1 ? `<div class="flex justify-end mb-2"><button class="btn btn-ghost btn-sm" data-ir-mezcla onclick="entSubtab('mezcla')" title="Push + Pull → Upper, Upper + Lower → Full Body, o al revés">🔀 Unir o separar rutinas</button></div>` : '') + rutinas.map(r => {
+  // Las de respaldo (Plan B) van aparte, en su sección, debajo de las del ciclo.
+  const esB = (r) => typeof entEsRespaldo === 'function' && entEsRespaldo(r);
+  const rutinasB = rutinas.filter(esB);
+  rutinas = rutinas.filter(r => !esB(r));
+  const tarjetaRutina = (r) => {
     const ejs = ejerciciosPorRutina[r.id] || [];
     const abierta = _ent.rutinaAbierta === r.id;
     const series = ejs.reduce((a, e) => a + (e.series || 0), 0);
     return `
-      <div class="card mb-2">
+      <div class="card mb-2"${esB(r) ? ` data-rutina-planb="${r.id}"` : ''}>
         <div class="flex items-center justify-between gap-2 flex-wrap cursor-pointer" onclick="entToggleRutina('${r.id}')">
           <div class="min-w-0 flex items-center gap-2">
             <span class="ent-flecha ${abierta ? 'ent-flecha-abierta' : ''}">▶</span>
@@ -4868,7 +4873,7 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
               <div class="font-bold text-slate-900">${escapeHtml(r.nombre)}${typeof entEsBloque === 'function' && entEsBloque(r) ? ' <span class="tag" data-tag-bloque title="Va el mismo día que la fuerza, debajo de ella">Bloque complementario</span>' : ''}${entEtiquetaCicloHTML((_ent.cicloComp || {})[r.id])}</div>
               ${typeof rpAvisoLista === 'function' ? rpAvisoLista(r) : ''}
               <div class="text-xs text-slate-500">
-                Día ${r.dia_orden}${entDiasTexto(r) ? ` · ${entDiasTexto(r)}` : ''}
+                ${esB(r) ? 'Sin día fijo' : `Día ${r.dia_orden}${entDiasTexto(r) ? ` · ${entDiasTexto(r)}` : ''}`}
                 · ${ejs.length} ejercicio${ejs.length === 1 ? '' : 's'}
                 ${series ? ` · ${series} series` : ''}
                 ${r.duracion_estimada_min ? ` · ${r.duracion_estimada_min} min` : ''}
@@ -4887,11 +4892,13 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
           ${_ent.cicloComp[r.id].cambios.map(t => `<div>${escapeHtml(t)}</div>`).join('')}</div>` : ''}
         ${abierta ? `<div class="mt-3 pt-3 border-t border-slate-100">${entResumenEjerciciosHTML(ejs, r)}</div>` : ''}
       </div>`;
-  }).join('') + `
+  };
+  const seccionB = typeof rpSeccionLista === 'function' ? rpSeccionLista(fase, rutinasB.map(tarjetaRutina).join(''), [...rutinas, ...rutinasB][0]) : '';
+  return (rutinas.length > 1 ? `<div class="flex justify-end mb-2"><button class="btn btn-ghost btn-sm" data-ir-mezcla onclick="entSubtab('mezcla')" title="Push + Pull → Upper, Upper + Lower → Full Body, o al revés">🔀 Unir o separar rutinas</button></div>` : '') + rutinas.map(tarjetaRutina).join('') + `
     <div class="flex gap-2 flex-wrap mt-3">
       <button class="btn btn-dark btn-sm" onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}')">+ Rutina nueva</button>
       <button class="btn btn-secondary btn-sm" onclick="entAsignarPlantilla('${fase.id}')">↓ Traer de la biblioteca</button>
-    </div>`;
+    </div>` + seccionB;
 }
 
 // Cada rutina contra su versión del ciclo anterior. La pareja es la rutina de
