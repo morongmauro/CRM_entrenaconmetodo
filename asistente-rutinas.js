@@ -1303,9 +1303,17 @@ const RUT_HERRAMIENTAS = {
     if (eventos === null) return { error: 'La tabla de eventos no está instalada todavía (falta correr carga/migracion-eventos.sql).' };
     const fases = await entDb.fases(c.id);
     const porId = Object.fromEntries(fases.map(f => [f.id, f]));
+    // Lo del ciclo abierto en pantalla (o el que nombre), más lo de un solo
+    // día sin ciclo. Los ciclos anteriores no se mezclan: confunden («hay dos
+    // Pilates») y no se tocan salvo que el coach los nombre.
+    const { fase: f } = await rutContexto(c, fase);
+    const delCiclo = f ? eventos.filter(ev => ev.fase_id === f.id || !ev.fase_id) : eventos;
+    const otros = eventos.length - delCiclo.length;
     return {
       cliente: c.nombre,
-      eventos: eventos.map(ev => ({
+      ciclo: f ? f.nombre : null,
+      ...(otros ? { en_otros_ciclos: `${otros} evento(s) más en otros ciclos (no se muestran; pide ese ciclo con "fase" si el coach lo nombra)` } : {}),
+      eventos: delCiclo.map(ev => ({
         titulo: ev.titulo,
         tipo: ev.tipo,
         cuando: ev.fecha

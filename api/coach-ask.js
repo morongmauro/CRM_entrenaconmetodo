@@ -623,7 +623,8 @@ const HERRAMIENTAS_RUTINAS = [
     name: 'ver_eventos',
     description:
       'Lo que el cliente tiene en el calendario que NO es una rutina: natación, mediciones, ' +
-      'citas, notas. Míralo antes de añadir algo para no duplicar lo que ya está.',
+      'citas, notas, del ciclo abierto en pantalla (o del que digas en "fase"). Míralo antes de añadir ' +
+      'algo para no duplicar lo que ya está.',
     input_schema: {
       type: 'object',
       properties: { nombre: { type: 'string' }, fase: { type: 'string' } },

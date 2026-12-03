@@ -106,6 +106,8 @@ await p.evaluate(({ a, b }) => {
 await p.waitForSelector('[data-cal-lote]', { timeout: 15000 });
 await p.evaluate((id) => entVerFase(id), f18.id);
 await p.waitForTimeout(1200);
+const ve = await p.evaluate(() => RUT_HERRAMIENTAS.ver_eventos({}));
+ok2('ver el calendario: solo lo del ciclo abierto (un Pilates, no dos) y avisa que hay más en otros ciclos', ve.eventos.filter(e => e.titulo === 'Pilates').length === 1 && /otros ciclos/.test(ve.en_otros_ciclos || ''), JSON.stringify(ve));
 const r = await p.evaluate(() => RUT_HERRAMIENTAS.quitar_evento({ titulo: 'pilates' }));
 ok2('«quita pilates»: lo propone sin preguntar cuál', /PROPUESTO/.test(r.estado || '') && !r.error, JSON.stringify(r));
 ok2('…solo el del ciclo abierto (Ciclo 18)', /Quitar "Pilates"/.test(r.descripcion || ''), r.descripcion);
