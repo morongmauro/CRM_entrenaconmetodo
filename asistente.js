@@ -23,6 +23,7 @@
 // =====================================================
 
 const _asis = {
+  modo: 'preguntar',   // preguntar | cambios
   mensajes: [],        // la conversación completa, en el formato de la API
   visible: [],         // lo que se pinta: { rol, texto, herramientas[] }
   trabajando: false,
@@ -546,7 +547,11 @@ async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }
     // En paralelo: si pide tres cosas, se buscan las tres a la vez. Y TODOS
     // los resultados van en UN solo mensaje — mandarlos por separado le
     // enseña al modelo a dejar de pedir cosas en paralelo.
-    const resultados = await Promise.all(llamadas.map(l => asisEjecutar(l, herramientas)));
+    // Con varios clientes (Asistente → «Hacer cambios») van de a una: cada
+    // cambio propuesto lleva el nombre de SU cliente.
+    const resultados = [];
+    if (estado.secuencial) { for (const l of llamadas) resultados.push(await asisEjecutar(l, herramientas)); }
+    else resultados.push(...await Promise.all(llamadas.map(l => asisEjecutar(l, herramientas))));
     estado.mensajes.push({ role: 'user', content: resultados });
     estado.paso = 'Armando la respuesta';
     pintar();
@@ -732,8 +737,33 @@ function asisGastoHTML(estado = _asis) {
     + ` · ≈ ${cop.toLocaleString('es-CO')} COP (USD ${usd.toFixed(4)})`;
 }
 
+// Dos modos: «Preguntar» (lee tus datos) y «Hacer cambios» (el agente de
+// rutinas, para uno o VARIOS clientes a la vez: «a Juan y a Ale agrégales
+// Rodilla Recovery como Plan B»). En «Hacer cambios» nada se guarda solo:
+// propone cada cambio, con el nombre del cliente, y tú aplicas o descartas.
+window.asisModo = (m) => { _asis.modo = m; rerenderView(); };
 routes.asistente = async () => {
   if (!NIVELES_IA[_asis.nivel]) _asis.nivel = nivelIaGuardado('chat');
+  const modos = `<div class="asis-modos" role="tablist">
+      <button class="chip ${_asis.modo !== 'cambios' ? 'active' : ''}" data-asis-modo="preguntar" onclick="asisModo('preguntar')">Preguntar</button>
+      <button class="chip ${_asis.modo === 'cambios' ? 'active' : ''}" data-asis-modo="cambios" onclick="asisModo('cambios')">Hacer cambios</button>
+    </div>`;
+  if (_asis.modo === 'cambios' && typeof rutPintar === 'function') {
+    rutUsarModo(true);
+    _rut.abierto = true;
+    view.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">💬 Asistente · hacer cambios</h2>
+          <p class="text-xs text-slate-500">Pídele cambios para uno o varios clientes a la vez: rutinas, Plan B, días, ciclos y calendario. Nombra a cada cliente. Nada se guarda hasta que tocas «Aplicar».</p>
+        </div>
+      </div>
+      ${modos}
+      <div id="rut-panel" data-rut-global></div>`;
+    rutPintar();
+    return;
+  }
+  if (typeof rutUsarModo === 'function') rutUsarModo(false);
   view.innerHTML = `
     <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
       <div>
@@ -742,6 +772,7 @@ routes.asistente = async () => {
       </div>
       <button class="btn btn-secondary btn-sm" onclick="asisLimpiar()">Nueva conversación</button>
     </div>
+    ${modos}
 
     <div class="card">
       <div id="asis-hilo" class="asis-hilo"></div>
@@ -780,4 +811,10 @@ routes.asistente = async () => {
     anchor.parentNode.insertBefore(btn, anchor.nextSibling);
     btn.addEventListener('click', () => navigate('asistente'));
   } catch (e) { /* si el shell cambia, no rompe nada */ }
+})();
+
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.asis-modos{display:flex;gap:6px;margin:0 0 12px}';
+  document.head.appendChild(st);
 })();

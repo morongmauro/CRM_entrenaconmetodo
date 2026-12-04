@@ -79,6 +79,9 @@ function rutAbierta() {
 
 // Lo que se le cuenta al empezar la conversación: dónde está el coach.
 function rutPantalla() {
+  if (_rut.global) return 'el coach está en el ASISTENTE GENERAL, sin un cliente abierto. Puede pedir cambios para UNO o VARIOS clientes '
+    + '(«a Juan y a Ale agrégales…»). En CADA herramienta pon el nombre del cliente en `nombre`; si es para varios, hazlo cliente por cliente '
+    + '(mira el plan de cada uno antes) y propón todo. Al terminar, resume en una lista qué quedó propuesto para cada cliente. Nada se guarda hasta que el coach aplique.';
   const r = rutAbierta();
   if (!r) return '';
   return `el coach está en el constructor de la rutina "${r.nombre}" (${_ent.consContexto || 'plantilla'}). `
@@ -95,9 +98,12 @@ function rutPantalla() {
 async function rutCliente(nombre) {
   if (nombre) {
     const c = await asisBuscarCliente(nombre);
+    if (c) _rut.clienteActual = c.nombre;
     if (c) return c;
     return null;
   }
+  // Desde el Asistente (varios clientes) no hay «cliente abierto»: hay que nombrarlo.
+  if (_rut.global) return null;
   // En el constructor manda el cliente de la rutina abierta.
   const id = rutAbierta()?.cliente_id || _ent.clienteId;
   if (!id) return null;
@@ -106,6 +112,7 @@ async function rutCliente(nombre) {
 }
 
 function rutSinCliente(nombre) {
+  if (!nombre && _rut.global) return { error: 'Estás en el Asistente con varios clientes: pon el nombre del cliente en `nombre` en cada herramienta (uno por llamada).' };
   return nombre
     ? { error: `No encontré a ningún cliente que se llame "${nombre}".` }
     : { error: 'No hay ningún cliente abierto. Pídele al coach que abra uno, o dime el nombre.' };
@@ -227,6 +234,8 @@ function rutProponer(descripcion, detalle, aplicar) {
     return { error: 'Ya hay demasiados cambios sin aplicar. Aplícalos o descártalos antes de proponer más.' };
   }
   const id = ++_rut.seq;
+  // Con varios clientes, cada cambio dice de quién es.
+  if (_rut.global && _rut.clienteActual && !String(descripcion).includes(_rut.clienteActual)) descripcion = `${_rut.clienteActual} · ${descripcion}`;
   _rut.propuestas.push({ id, descripcion, detalle, aplicar });
   rutPintar();
   return {
@@ -259,7 +268,8 @@ window.rutAplicar = async () => {
   if (fallos.length) console.warn('Cambios que fallaron:', fallos);
   // En el constructor se repinta la rutina (y su asistencia) sin sacarte de
   // ahí; en la vista del cliente, la sección entera.
-  if (rutAbierta()) await entRefrescarRutina({ asistencia: true });
+  if (_rut.global) { /* en el Asistente: no hay sección de entrenamiento que repintar */ }
+  else if (rutAbierta()) await entRefrescarRutina({ asistencia: true });
   else await entVistaClientes();
   rutPintar();
 };
@@ -1468,6 +1478,7 @@ window.rutPreguntar = async (textoDirecto) => {
   rutPintar();
 
   const turno = ch.visible[ch.visible.length - 1];
+  ch.secuencial = !!_rut.global;
   try {
     await asisMotor(ch, {
       perfil: 'rutinas',
@@ -1620,14 +1631,14 @@ function rutPanelHTML() {
   return `
     <div class="card rut-caja">
       <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-        <div class="font-bold text-slate-900 text-sm">${!rutAbierta() && _ent?.subtab === 'calendario' ? '💬 Agente del calendario' : '💬 Agente de rutinas'}</div>
+        <div class="font-bold text-slate-900 text-sm">${_rut.global ? '💬 Agente · todos tus clientes' : !rutAbierta() && _ent?.subtab === 'calendario' ? '💬 Agente del calendario' : '💬 Agente de rutinas'}</div>
         <div class="flex gap-1">
           <button class="btn btn-ghost btn-sm" onclick="abrirGuiaAgente('ent')"
                   title="${(_settings.guia_entrenamiento || '').trim() ? 'Está usando tu guía de entrenamiento. Tócalo para cambiarla.' : 'Dile cómo armas tú las rutinas: criterios, preferencias, tope de ejercicios…'}">
             ${(_settings.guia_entrenamiento || '').trim() ? '⚙️ Tu guía ✓' : '⚙️ Cómo trabaja'}
           </button>
           <button class="btn btn-ghost btn-sm" onclick="rutLimpiar()">Nueva conversación</button>
-          <button class="btn btn-ghost btn-sm" onclick="rutToggle()">Cerrar ✕</button>
+          ${_rut.global ? '' : '<button class="btn btn-ghost btn-sm" onclick="rutToggle()">Cerrar ✕</button>'}
         </div>
       </div>
       ${rutPropuestasHTML()}
@@ -1640,7 +1651,8 @@ function rutPanelHTML() {
       <div id="rut-hilo" class="asis-hilo" style="max-height:42vh">${rutHiloHTML()}</div>
       <div class="flex gap-2 items-end mt-3">
         <textarea id="rut-input" rows="2" class="resize-none"
-                  placeholder="${rutAbierta()
+                  placeholder="${_rut.global ? 'Ej: a Juan y a Ale agrégales Rodilla Recovery como Plan B — o: ponle a Amalia y a Mauro la medición de peso los viernes'
+                    : rutAbierta()
                     ? 'Ej: agrégale fondos, 3×10 — o: ¿le falta algún patrón a esta rutina?'
                     : _ent?.subtab === 'calendario'
                     ? 'Ej: quítale el martes al Lower — o: pon el Upper lunes, miércoles y viernes'
@@ -1660,7 +1672,21 @@ function rutPanelHTML() {
 
 // Se engancha en la sección Entrenamiento: entVistaClientes lo pinta después
 // del contenido, solo cuando hay un cliente abierto.
+// El Asistente (varios clientes) y el panel de Entrenamiento (un cliente)
+// llevan cada uno su conversación y sus cambios sin aplicar: no se mezclan.
+window.rutUsarModo = (global) => {
+  const k = global ? 'global' : 'local';
+  if ((_rut.modoChat || 'local') === k) { _rut.global = global; return; }
+  const guardar = { chat: _rut.chat, propuestas: _rut.propuestas, ciclosPendientes: _rut.ciclosPendientes, abierto: _rut.abierto };
+  _rut[_rut.modoChat === 'global' ? 'estadoGlobal' : 'estadoLocal'] = guardar;
+  const otro = _rut[global ? 'estadoGlobal' : 'estadoLocal'] || { chat: null, propuestas: [], ciclosPendientes: [], abierto: false };
+  Object.assign(_rut, otro);
+  _rut.modoChat = k;
+  _rut.global = global;
+  _rut.clienteActual = null;
+};
 window.rutMontarPanel = () => {
+  rutUsarModo(false);
   const hueco = $('#rut-panel');
   if (hueco) rutPintar();
 };
