@@ -1137,7 +1137,14 @@ async function compCargarEquipo(forzar = false) {
       const m = await todo(() => sb.from('metas_historial').select('*').in('cliente_id', t).order('fecha', { ascending: false }).order('created_at', { ascending: false }));
       if (m === null) sinMetas = true; else metas.push(...m);
     }
-    const filas = clientes.map(c => compClasificar(c, meds.filter(m => m.cliente_id === c.id), sinMetas ? null : metas.filter(m => m.cliente_id === c.id)));
+    const filas = [];
+    for (const c of clientes) {
+      const susMeds = meds.filter(m => m.cliente_id === c.id);
+      const f = compClasificar(c, susMeds, sinMetas ? null : metas.filter(m => m.cliente_id === c.id));
+      // Cuánto cumple (lo que registra en su app) y cómo va su peso.
+      let com = null; try { com = typeof esLeerComida === 'function' ? await esLeerComida(c) : null; } catch (e) { com = null; }
+      filas.push({ ...f, cumple: mtCumple(com), tend: mtTendencia(susMeds) });
+    }
     _comp.equipo = { filas, cargadoEn: Date.now() };
   } catch (e) {
     _comp.equipo = { error: e.message || String(e) };
@@ -1145,41 +1152,149 @@ async function compCargarEquipo(forzar = false) {
   rerenderView();
 }
 
+// =====================================================
+// METAS NUTRICIONALES · TODO EL EQUIPO
+// =====================================================
+// Una fila por cliente con su meta vigente, cómo va su peso y si cumple la
+// meta, y una sugerencia con número y razón. SOLO SUGIERE: «Revisar» abre
+// su calculadora y la meta la cambias tú, como siempre. Las reglas, en orden:
+//   1. Sin meta → «Calcular meta».
+//   2. Sin medirse hace más de 6 semanas → «Pedir medición».
+//   3. Su peso o su grasa cambiaron desde que se calculó la meta (los mismos
+//      umbrales del aviso de arriba) → la meta recalculada con su peso de hoy.
+//   4. Estancado 3 semanas o más: si cumple su meta (80 % de los días que
+//      registra, a ±10 %) → bajar o subir 150 kcal según su objetivo; si no
+//      la cumple → mantener (primero que la cumpla).
+//   5. Baja más del 1 % de su peso por semana → subir 150 (cuidar músculo).
+//   6. Lo demás → al día.
+const MT_PASO = 150, MT_CUMPLE = 0.8, MT_SEMANAS = 3;
+function mtObjetivo(c) {
+  const k = String(c.objetivo_calorico || '');
+  if (/^deficit/.test(k)) return 'perder';
+  if (/^superavit/.test(k)) return 'ganar';
+  if (k === 'mantener') return 'mantener';
+  const t = String(c.objetivo || '').toLowerCase();
+  if (/recomp/.test(t)) return 'recomp';
+  if (/perd|baj|defin|grasa|adelgaz/.test(t)) return 'perder';
+  if (/gan|m[uú]sc|volum|masa|subir/.test(t)) return 'ganar';
+  return 'mantener';
+}
+const MT_OBJ = { perder: 'Perder grasa', ganar: 'Ganar músculo', recomp: 'Recomposición', mantener: 'Mantener' };
+// Cuánto cumple: de los días que registró (últimos 14), los que quedaron a ±10 % de su meta.
+function mtCumple(com) {
+  const rd = (com && com.recent_days) || {};
+  const dias = Object.entries(rd).filter(([f, v]) => v && Number(v.kcal) > 0 && Number(v.goal_kcal) > 0 && f < fmt.hoy());
+  if (!dias.length) return null;
+  const en = dias.filter(([, v]) => Math.abs(Number(v.kcal) / Number(v.goal_kcal) - 1) <= 0.1).length;
+  return { pct: en / dias.length, dias: dias.length };
+}
+// Cómo va su peso: kg por semana entre la primera y la última medición de las últimas 5 semanas.
+function mtTendencia(meds) {
+  const d0 = new Date(fmt.hoy() + 'T12:00:00'); d0.setDate(d0.getDate() - 35);
+  const desde = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+  const l = (meds || []).filter(m => m.peso != null && m.fecha >= desde).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (l.length < 2) return null;
+  const a = l[0], b = l[l.length - 1];
+  const dias = Math.round((Date.parse(b.fecha) - Date.parse(a.fecha)) / 864e5);
+  if (dias < 14) return null;
+  const porSem = (Number(b.peso) - Number(a.peso)) / (dias / 7);
+  return { porSem: +porSem.toFixed(2), semanas: Math.round(dias / 7), pctSem: porSem / Number(b.peso) };
+}
+function mtSugerencia(f) {
+  const av = f.aviso, ref = av && av.ref;
+  const obj = mtObjetivo(f.c), cumple = f.cumple, tend = f.tend;
+  const kcal = ref && ref.kcal ? Number(ref.kcal) : null;
+  const R = (tipo, texto, por, nueva = null) => ({ tipo, texto, por, nueva });
+  if (f.sinMeta || (!kcal && f.c && !f.c.meta_calorias)) return R('sin', 'Calcular meta', 'Su app no tiene contra qué comparar lo que come.');
+  if (f.dias == null || f.dias > COMP_DIAS_AL_DIA) return R('medir', 'Pedir medición', f.dias == null ? 'Nunca se ha medido: sin peso no se puede saber.' : `No se mide hace ${Math.round(f.dias / 7)} semanas: sin peso nuevo no se puede saber.`);
+  if (f.genuino) {
+    if (av.propuesta && kcal) {
+      const d = av.propuesta.kcal - kcal;
+      if (Math.abs(d) >= 50) return R(d < 0 ? 'bajar' : 'subir', `${d < 0 ? 'Bajar' : 'Subir'} a ${av.propuesta.kcal.toLocaleString('es-CO')} (${d > 0 ? '+' : ''}${d})`, `${f.motivos[0] ? f.motivos[0][0].toUpperCase() + f.motivos[0].slice(1) : 'Cambió'} desde que se calculó: con su peso de hoy la meta da ${av.propuesta.kcal.toLocaleString('es-CO')}.`, av.propuesta.kcal);
+    }
+    const m = f.motivos.join(' · ');
+    return R('revisar', 'Recalcular', `${m.charAt(0).toUpperCase()}${m.slice(1)} desde que se calculó la meta. Completa su ficha (actividad y objetivo) para ver el número.`);
+  }
+  if (f.sinReferencia) return R('revisar', 'Recalcular', 'Su meta no guarda con qué peso se calculó: recalcularla deja la trazabilidad al día.');
+  if (tend && kcal) {
+    if (obj !== 'ganar' && tend.pctSem < -0.01) return R('subir', `Subir a ${(kcal + MT_PASO).toLocaleString('es-CO')} (+${MT_PASO})`, 'Baja más del 1 % de su peso por semana: riesgo de perder músculo.', kcal + MT_PASO);
+    const quieto = Math.abs(tend.porSem) < 0.15 && tend.semanas >= MT_SEMANAS;
+    const noSube = tend.porSem < 0.1 && tend.semanas >= MT_SEMANAS;
+    if ((obj === 'perder' && quieto) || (obj === 'ganar' && noSube)) {
+      if (!cumple || cumple.dias < 4) return R('mantener', 'Mantener', `${obj === 'perder' ? 'No baja' : 'No sube'} hace ${tend.semanas} semanas, pero registra poco: primero que registre para saber.`);
+      if (cumple.pct < MT_CUMPLE) return R('mantener', 'Mantener', `${obj === 'perder' ? 'No baja' : 'No sube'}, pero solo cumple el ${Math.round(cumple.pct * 100)} %: primero que la cumpla.`);
+      return obj === 'perder'
+        ? R('bajar', `Bajar a ${(kcal - MT_PASO).toLocaleString('es-CO')} (−${MT_PASO})`, `Cumple la meta y no baja hace ${tend.semanas} semanas.`, kcal - MT_PASO)
+        : R('subir', `Subir a ${(kcal + MT_PASO).toLocaleString('es-CO')} (+${MT_PASO})`, `Cumple la meta y no sube de peso hace ${tend.semanas} semanas.`, kcal + MT_PASO);
+    }
+  }
+  return R('aldia', 'Al día', 'Su meta cuadra con su peso y su avance.');
+}
+const MT_PILL = { bajar: ['#FDEBDD', '#B45A1E'], subir: ['#E3EDFB', '#2F5FA6'], mantener: ['#E5F2E8', '#2F7F45'], aldia: ['#E5F2E8', '#2F7F45'], medir: ['#FFF4D6', '#7A5A00'], sin: ['#FBE3E1', '#B3392F'], revisar: ['#FFF4D6', '#7A5A00'] };
+const MT_FILTROS = [['revisar', 'Para revisar'], ['todos', 'Todos'], ['bajar', 'Bajar'], ['subir', 'Subir'], ['recalcular', 'Recalcular'], ['medir', 'Sin medir'], ['sin', 'Sin meta'], ['aldia', 'Al día']];
+window.mtFiltro = (k) => { _comp.filtroMetas = k; rerenderView(); };
+
 function compEquipoHTML() {
   const eq = _comp.equipo || {};
   if (eq.cargando) return '<div class="card"><div class="sk sk-line" style="width:40%"></div><div class="sk sk-card" style="margin:.9rem 0"></div></div>';
   if (eq.error) return `<div class="card border-l-4 border-red-400"><div class="font-bold text-slate-800 mb-1">No pude cargar</div><p class="text-sm text-slate-600">${escapeHtml(eq.error)}</p></div>`;
-  const filas = eq.filas || [];
-  const alDia = filas.filter(f => f.dias != null && f.dias <= COMP_DIAS_AL_DIA).sort((a, b) => a.dias - b.dias);
-  const viejos = filas.filter(f => f.dias == null || f.dias > COMP_DIAS_AL_DIA).sort((a, b) => (b.dias == null ? 1e9 : b.dias) - (a.dias == null ? 1e9 : a.dias));
-  const meta = filas.filter(f => f.genuino).sort((a, b) => b.motivos.length - a.motivos.length);
-  const otros = filas.filter(f => f.sinMeta || f.sinReferencia);
-  const nombre = (f) => `<button type="button" class="font-semibold text-slate-900 hover:underline text-left" onclick="compAbrirCliente('${f.c.id}')">${escapeHtml(f.c.nombre)}</button>`;
-  const med = (f) => f.ultima ? `${f.ultima.peso != null ? `${f.ultima.peso} kg` : ''}${f.ultima.grasa_pct != null ? ` · ${f.ultima.grasa_pct}%` : ''}` : '';
-  const lista = (titulo, sub, items, fila, attr, vacio, tono) => `
-    <div class="card" ${attr}>
-      <div class="flex items-baseline justify-between mb-1"><h3 class="font-bold text-slate-900">${titulo}</h3><span class="text-xs font-bold ${tono}">${items.length}</span></div>
-      <p class="text-xs text-slate-500 mb-2">${sub}</p>
-      ${items.length ? items.map(f => `<div class="py-2 text-sm" style="border-top:1px solid #f1f5f9">${fila(f)}</div>`).join('') : `<div class="text-sm text-slate-400 py-2">${vacio}</div>`}
-    </div>`;
+  const filas = (eq.filas || []).map(f => ({ ...f, sug: mtSugerencia(f) }));
+  const de = (t) => filas.filter(f => f.sug.tipo === t);
+  const enFiltro = (f, k) => k === 'todos' ? true : k === 'revisar' ? !['aldia', 'mantener'].includes(f.sug.tipo) : k === 'aldia' ? ['aldia', 'mantener'].includes(f.sug.tipo) : k === 'recalcular' ? f.sug.tipo === 'revisar' : f.sug.tipo === k;
+  const k = _comp.filtroMetas || 'revisar';
+  const ORDEN = ['bajar', 'subir', 'revisar', 'sin', 'medir', 'mantener', 'aldia'];
+  const lista = filas.filter(f => enFiltro(f, k)).sort((a, b) => ORDEN.indexOf(a.sug.tipo) - ORDEN.indexOf(b.sug.tipo) || a.c.nombre.localeCompare(b.c.nombre));
+  const tile = (n, t, col) => `<div class="mt-tile"><b style="color:${col}">${n}</b><span>${t}</span></div>`;
+  const num = (x, d = 1) => Number(x).toLocaleString('es-CO', { maximumFractionDigits: d });
+  const fila = (f) => {
+    const ref = f.aviso && f.aviso.ref, kcal = ref && ref.kcal ? ref.kcal : f.c.meta_calorias;
+    const [bg, col] = MT_PILL[f.sug.tipo];
+    const boton = f.sug.tipo === 'medir' ? `<button class="btn btn-secondary btn-sm" onclick="ppPedir('${f.c.id}','medidas')">Pedir</button>`
+      : f.sug.tipo === 'sin' ? `<button class="btn btn-primary btn-sm" onclick="mtRevisar('${f.c.id}')">Calcular</button>`
+      : ['aldia', 'mantener'].includes(f.sug.tipo) ? `<button class="btn btn-ghost btn-sm" onclick="compAbrirCliente('${f.c.id}')">Ver</button>`
+      : `<button class="btn btn-primary btn-sm" data-mt-revisar onclick="mtRevisar('${f.c.id}')">Revisar</button>`;
+    return `<tr data-mt-fila="${f.c.id}" data-mt-tipo="${f.sug.tipo}">
+      <td><button type="button" class="mt-n" onclick="compAbrirCliente('${f.c.id}')">${escapeHtml(f.c.nombre)}</button></td>
+      <td>${MT_OBJ[mtObjetivo(f.c)]}</td>
+      <td>${kcal ? `${num(kcal, 0)} kcal` : 'Sin meta'}${ref && ref.fecha ? `<span class="mt-m">desde ${fmt.fechaCorta(ref.fecha)}${ref.peso_kg != null ? ` · con ${num(ref.peso_kg)} kg` : ''}</span>` : ''}</td>
+      <td>${f.ultima && f.ultima.peso != null ? `${num(f.ultima.peso)} kg<span class="mt-m">${f.dias === 0 ? 'hoy' : `hace ${f.dias} días`}</span>` : '—'}</td>
+      <td>${f.aviso && f.aviso.dPeso != null ? `<span style="color:${f.aviso.dPeso < 0 ? '#2F7F45' : f.aviso.dPeso > 0 ? '#B45A1E' : 'inherit'}">${f.aviso.dPeso > 0 ? '+' : ''}${num(f.aviso.dPeso)} kg</span>${f.aviso.dGrasa ? `<span class="mt-m">${f.aviso.dGrasa > 0 ? '+' : ''}${num(f.aviso.dGrasa)} pts grasa</span>` : ''}` : '—'}</td>
+      <td>${f.tend ? `${f.tend.porSem > 0 ? '+' : ''}${num(f.tend.porSem, 2)} kg/sem<span class="mt-m">en ${f.tend.semanas} semanas</span>` : '—'}</td>
+      <td>${f.cumple ? `<span style="color:${f.cumple.pct < MT_CUMPLE ? '#B3392F' : 'inherit'}">${Math.round(f.cumple.pct * 100)} %</span><span class="mt-m">${f.cumple.dias} días registrados</span>` : '—'}</td>
+      <td><span class="mt-p" style="background:${bg};color:${col}">${escapeHtml(f.sug.texto)}</span><div class="mt-why">${escapeHtml(f.sug.por)}</div></td>
+      <td class="mt-b">${boton}</td>
+    </tr>`;
+  };
   return `
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-      ${lista('✅ Composición al día', `Última medición hace ${COMP_DIAS_AL_DIA} días o menos.`, alDia,
-        f => `<div class="flex justify-between gap-2">${nombre(f)}<span class="text-xs text-slate-500 text-right">${fmt.fechaCorta(f.ultima.fecha)} · hace ${f.dias} d</span></div><div class="text-xs text-slate-500">${med(f)}</div>`,
-        'data-comp-al-dia', 'Nadie con medición reciente.', 'text-emerald-600')}
-      ${lista('⏳ Hace rato sin actualizar', `Más de ${COMP_DIAS_AL_DIA} días sin medirse, o nunca.`, viejos,
-        f => `<div class="flex justify-between gap-2">${nombre(f)}<span class="text-xs ${f.dias == null ? 'text-red-600' : 'text-amber-700'} text-right">${f.dias == null ? 'nunca se ha medido' : `hace ${f.dias} días`}</span></div>${f.ultima ? `<div class="text-xs text-slate-500">Última: ${fmt.fechaCorta(f.ultima.fecha)} · ${med(f)}</div>` : ''}`,
-        'data-comp-viejos', 'Todos tienen medición reciente. 👌', 'text-amber-700')}
-      ${lista('🎯 Posible cambio de meta', 'Su última medición se aparta de la meta vigente (peso, % grasa o kcal recalculadas).', meta,
-        f => `<div class="flex justify-between gap-2">${nombre(f)}<span class="text-xs text-slate-500 text-right">${f.aviso.ref && f.aviso.ref.kcal ? `${f.aviso.ref.kcal} kcal hoy` : ''}${f.aviso.propuesta ? ` → ${f.aviso.propuesta.kcal}` : ''}</span></div><div class="text-xs text-amber-800">${escapeHtml(f.motivos.join(' · '))}</div>`,
-        'data-comp-meta', 'Las metas siguen cuadrando con la última medición.', 'text-blue-700')}
+    <div class="mt-tiles">
+      ${tile(de('bajar').length, 'Conviene bajar la meta', '#B45A1E')}${tile(de('subir').length, 'Conviene subir la meta', '#2F5FA6')}${tile(de('revisar').length, 'Recalcular su meta', '#7A5A00')}
+      ${tile(de('medir').length, `Sin medirse hace +6 semanas`, '#7A5A00')}${tile(de('sin').length, 'Sin meta', '#B3392F')}
+      ${tile(de('aldia').length + de('mantener').length, 'Meta al día', '#2F7F45')}
     </div>
-    ${otros.length ? `<div class="card" data-comp-otros>
-      <h3 class="font-bold text-slate-900 mb-1">Para revisar con calma</h3>
-      <p class="text-xs text-slate-500 mb-2">No dice que la meta esté mal: falta información para compararla.</p>
-      ${otros.map(f => `<div class="py-1.5 text-sm" style="border-top:1px solid #f1f5f9">${nombre(f)} <span class="text-xs text-slate-500">· ${f.sinMeta ? 'tiene medición pero no tiene meta nutricional' : 'su meta no guarda con qué peso se calculó: recalcularla deja la trazabilidad'}</span></div>`).join('')}
-    </div>` : ''}`;
+    <div class="mt-chips">${MT_FILTROS.map(([id, t]) => `<button class="chip ${k === id ? 'active' : ''}" data-mt-filtro="${id}" onclick="mtFiltro('${id}')">${t} <b>${filas.filter(f => enFiltro(f, id)).length}</b></button>`).join('')}</div>
+    <div class="card mt-card" data-mt-tabla>
+      ${lista.length ? `<div class="mt-scroll"><table class="mt-t"><thead><tr><th>Cliente</th><th>Objetivo</th><th>Meta vigente</th><th>Último peso</th><th>Desde la meta</th><th>Últimas semanas</th><th>Cumple la meta</th><th>Sugerencia</th><th></th></tr></thead>
+        <tbody>${lista.map(fila).join('')}</tbody></table></div>` : '<div class="text-sm text-slate-500 py-3">Nadie en este filtro.</div>'}
+    </div>
+    <p class="text-xs text-slate-400 mt-2">Solo sugiere: la meta la cambias tú en su calculadora. «Cumple la meta» = días que registró a ±10 % de su meta, de los últimos 14. Reglas: estancado ${MT_SEMANAS}+ semanas cumpliendo ${Math.round(MT_CUMPLE * 100)} % → ±${MT_PASO} kcal; baja más del 1 % por semana → +${MT_PASO}.</p>`;
 }
+window.mtRevisar = (id) => { _comp.vistaEquipo = false; _comp.tab = 'calculadora'; compCargar(id); };
+(function () {
+  const s = document.createElement('style');
+  s.textContent = `
+  .mt-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
+  .mt-tile{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}.mt-tile b{display:block;font-size:24px;font-weight:800}.mt-tile span{font-size:12.5px;color:#6E6E73}
+  .mt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.mt-chips b{opacity:.65;margin-left:3px}
+  .mt-card{padding:0;overflow:hidden}.mt-scroll{overflow-x:auto}
+  .mt-t{width:100%;border-collapse:collapse;font-size:13px}.mt-t th{text-align:left;font-size:11.5px;color:#6E6E73;font-weight:700;padding:10px 12px;background:#FBFAF7;border-bottom:1px solid #EEE9E0;white-space:nowrap}
+  .mt-t td{padding:10px 12px;border-bottom:1px solid #F1EDE5;vertical-align:top}.mt-t tr:last-child td{border-bottom:0}
+  .mt-n{font-weight:800;color:#1F1F1F;background:none;border:0;padding:0;cursor:pointer;text-align:left;font-family:inherit;font-size:13.5px}.mt-n:hover{text-decoration:underline}
+  .mt-m{display:block;color:#8A8A90;font-size:11.5px;margin-top:2px}
+  .mt-p{display:inline-block;border-radius:99px;padding:3px 10px;font-weight:800;font-size:12px;white-space:nowrap}.mt-why{font-size:12px;color:#444;margin-top:4px;line-height:1.35;max-width:320px}
+  .mt-b{text-align:right;white-space:nowrap}
+  @media (max-width:900px){.mt-tiles{grid-template-columns:repeat(2,1fr)}}`;
+  document.head.appendChild(s);
+})();
 
 window.compVerEquipo = (on) => { _comp.vistaEquipo = on; if (on) compCargarEquipo(); else rerenderView(); };
 window.compAbrirCliente = (id) => { _comp.vistaEquipo = false; _comp.tab = 'panorama'; compCargar(id); };
@@ -1192,8 +1307,8 @@ routes.composicion = async () => {
     view.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">🧬 Composición · todo el equipo</h2>
-          <p class="text-xs text-slate-500">Quién está al día con su medición, quién hace rato no se mide y a quién conviene revisarle la meta según su última medición. Solo lee: toca un nombre para abrir su composición.</p>
+          <h2 class="text-lg font-bold text-slate-900">Metas nutricionales · todo el equipo</h2>
+          <p class="text-xs text-slate-500">Quién tiene la meta al día, a quién se le quedó vieja después de cambiar de peso, quién está estancado y si conviene subirla o bajarla. Solo sugiere: la meta la cambias tú.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button class="btn btn-secondary btn-sm" onclick="compRefrescarEquipo()">🔄 Actualizar</button>
@@ -1222,7 +1337,7 @@ routes.composicion = async () => {
         <select class="text-sm !w-auto min-w-[200px]" onchange="compElegirCliente(this.value)">
           ${clientes.map(c => `<option value="${c.id}" ${c.id === _comp.clienteId ? 'selected' : ''}>${escapeHtml(c.nombre)}</option>`).join('')}
         </select>
-        <button class="btn btn-secondary btn-sm" onclick="compVerEquipo(true)" data-comp-ver-equipo title="Quién está al día, quién hace rato no se mide y a quién revisarle la meta">👥 Todo el equipo</button>
+        <button class="btn btn-secondary btn-sm" onclick="compVerEquipo(true)" data-comp-ver-equipo title="La meta nutricional de todo el equipo: subir, bajar o mantener">👥 Metas del equipo</button>
         <button class="btn btn-secondary btn-sm" onclick="compRefrescar()">🔄 Actualizar</button>
         <button class="btn btn-primary btn-sm" onclick="nuevaMedicion('${_comp.clienteId}')">📏 Nueva medición</button>
         ${_comp.clienteId ? `<button class="btn btn-secondary btn-sm" onclick="verNutricionCliente('${_comp.clienteId}')">🥗 Nutrición</button>` : ''}
