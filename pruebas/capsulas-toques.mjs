@@ -75,7 +75,7 @@ function tablasBase() {
     comunidad_posts: [], comunidad_reacciones: [], comunidad_comentarios: [], comunidad_vistas: [],
   };
 }
-// Ana (c0): leyó «Las cinco capacidades» → sugerida la siguiente («Cómo crece el músculo»).
+// Ana (c0): leyó «Las cinco capacidades» → sugerida la primera de Nutrición («Cuánto de cada macro»; antes «Cómo crece el músculo»).
 // Carlos (c1): le enviaste «Cuándo subir el peso» hace 4 días y no la abre → Recordar.
 // Lucía (c2): le enviaste «Dormir mejor» hace 2 días y la leyó ayer → esperando respuesta.
 function tablas() {
@@ -132,7 +132,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.waitForTimeout(800);
   ok('la tabla trae la columna «Aprendizaje» (cápsulas)', /Aprendizaje/.test(await p.locator('[data-tq-tabla] thead').innerText()));
   let t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
-  ok(`Ana: sugerida la siguiente que no ha leído (${t})`, await est(p, 'c0') === 'sugerida' && /Cómo crece el músculo/.test(t) && /Leídas: 1 de 27/.test(t) && /Enviar cápsula/.test(t), t);
+  ok(`Ana: sugerida la primera que no ha leído, Nutrición primero (${t})`, await est(p, 'c0') === 'sugerida' && /Cuánto de cada macro/.test(t) && /Leídas: 1 de 27/.test(t) && /Enviar cápsula/.test(t), t);
   t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
   ok(`Carlos: enviada hace 4 días, la abrió y leyó la mitad → Recordar, pendiente en su app (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · leyó 50 %/.test(t) && /Pendiente en su app/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
   t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
@@ -147,10 +147,12 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.locator('[data-cp-con-preg]').check(); await p.waitForTimeout(300);
   const msj = await p.locator('#cp-msj').inputValue();
   ok('con la pregunta abierta: va la pregunta y el enlace la pide (mt_preg=1)', /preg=1/.test(msj), msj);
-  ok('el mensaje trae el enlace directo a esa cápsula (con su nombre) y la pregunta', /entrenaconmetodoapp\.vercel\.app\/\?ir=cap:ent-02-crece-musculo&n=Ana%20P%C3%A9rez/.test(msj) && /Cuando la leas, cuéntame: ¿qué te sorprendió/.test(msj), msj);
+  ok('el mensaje trae el enlace directo a esa cápsula (con su nombre) y la pregunta', /entrenaconmetodoapp\.vercel\.app\/\?ir=cap:nut-07-cada-macro&n=Ana%20P%C3%A9rez/.test(msj) && /Cuando la leas, cuéntame: ¿qué alimento con proteína/.test(msj), msj);
+  await p.selectOption('#cp-cap', 'ent-02-crece-musculo');
+  await p.waitForTimeout(300);
+  ok('al cambiar de cápsula cambian la pregunta y el enlace', /sorprendió/.test(await p.locator('#cp-preg').inputValue()) && /ir=cap:ent-02-crece-musculo/.test(await p.locator('#cp-msj').inputValue()));
   await p.selectOption('#cp-cap', 'nut-07-cada-macro');
   await p.waitForTimeout(300);
-  ok('al cambiar de cápsula cambian la pregunta y el enlace', /proteína/.test(await p.locator('#cp-preg').inputValue()) && /ir=cap:nut-07-cada-macro/.test(await p.locator('#cp-msj').inputValue()));
   if (process.env.FOTO) await p.locator('#modal-box, [id*=modal] > div').first().screenshot({ path: path.join(CAPTURAS, 'toques-capsulas-enviar.png') }).catch(() => {});
   await p.locator('[data-cp-confirmar]').click();
   await p.waitForTimeout(1500);

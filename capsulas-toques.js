@@ -50,7 +50,12 @@ const CAP_PREGUNTA = {
 };
 const _capt = { pedidos: [], lecturas: null, sinTabla: false, nombres: new Map() };
 const capDia = (v) => String(v || '').slice(0, 10);
-const capCatalogo = () => (typeof CENTRO_CAPSULAS !== 'undefined' ? CENTRO_CAPSULAS : []);
+// En el orden del centro: Nutrición, Entrenamiento y Bienestar general (la
+// sugerida es la primera que no ha leído en ese orden).
+const CAP_ORDEN_CAT = ['Nutrición', 'Entrenamiento', 'Bienestar general'];
+const capRangoCat = (c) => { const i = CAP_ORDEN_CAT.indexOf(c); return i < 0 ? 2 : i; };
+const capCatalogo = () => (typeof CENTRO_CAPSULAS !== 'undefined' ? CENTRO_CAPSULAS : [])
+  .map((x, i) => [x, i]).sort((a, b) => capRangoCat(a[0].cat) - capRangoCat(b[0].cat) || a[1] - b[1]).map(x => x[0]);
 // La guía de alimentación (para profundizar): sus capítulos también se pueden
 // enviar. Van como «guia:<id del capítulo>» en capsulas_pedidas, abren ese
 // capítulo en la app y cuentan como leídos cuando el centro lo marca.
