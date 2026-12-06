@@ -44,11 +44,11 @@ const L = (k) => mas(LUNES, k);            // esta semana: L(0)=lunes … L(6)=d
 const P = (k) => mas(LUNES, k - 7);        // semana pasada
 
 
-// La comida de los últimos 40 días para el % del mes: registra 5 de cada 7
+// La comida de los últimos 60 días para el % del ciclo: registra 5 de cada 7
 // días; los martes se pasa de su meta (más del 10 %).
 const MD = (() => {
   const md = {};
-  for (let i = 0; i <= 40; i++) {
+  for (let i = 0; i <= 60; i++) {
     const f = mas(HOY, -i);
     const o = offset(f);
     if (o === 2 || o === 6) continue;              // miércoles y domingo sin registro
@@ -62,8 +62,12 @@ function tablas() {
   const fase = { id: 'f1', user_id: 'coach-1', cliente_id: 'c0', nombre: 'Ciclo 19', semanas: 8, fecha_inicio: mas(LUNES, -21), dias_semana: ['L', 'X', 'V', 'S'], orden: 1, estado: 'activa', visible_cliente: true };
   const rut = (id, nombre, d, o) => ({ id, user_id: 'coach-1', cliente_id: 'c0', fase_id: 'f1', nombre, dia_orden: o, dias_semana: [d], archivada: false, tipo_sesion: 'fuerza' });
   const rutinas = [rut('r1', 'Push', 'L', 1), rut('r2', 'Lower', 'X', 2), rut('r3', 'Pull', 'V', 3), rut('r4', 'Legs', 'S', 4)];
+  // El ciclo anterior (Ciclo 18): 4 semanas, solo los lunes.
+  const fase0 = { id: 'f0', user_id: 'coach-1', cliente_id: 'c0', nombre: 'Ciclo 18', semanas: 4, fecha_inicio: mas(LUNES, -49), dias_semana: ['L'], orden: 0, estado: 'completada', visible_cliente: true };
+  rutinas.push({ ...rut('r0', 'Full body', 'L', 1), fase_id: 'f0' });
   const ses = (id, fecha, rutina_id) => ({ id, cliente_id: 'c0', fase_id: 'f1', fecha, rutina_id, estado: 'completada', rpe: 7, rutinas: { nombre: rutinas.find(r => r.id === rutina_id).nombre } });
   const sesiones = [ses('o1', mas(LUNES, -14), 'r1'), ses('p1', P(0), 'r1'), ses('p3', P(4), 'r3'), ses('s1', L(0), 'r1'), ses('s2', L(4), 'r3')].filter(s => s.fecha <= HOY);
+  [-49, -42, -35].forEach((d, k) => sesiones.push({ ...ses(`c${k}`, mas(LUNES, d), 'r1'), rutina_id: 'r0', fase_id: 'f0', rutinas: { nombre: 'Full body' } }));
   const ejercicios = [
     { id: 'e1', nombre: 'Remo con barra', alias: 'Barbell Row', tipo: 'fuerza' }, { id: 'e2', nombre: 'Press banca', alias: 'Bench Press', tipo: 'fuerza' },
     { id: 'e3', nombre: 'Elevación lateral', alias: 'Dumbbell Lateral Raise', tipo: 'fuerza' }, { id: 'e4', nombre: 'Sentadilla con barra', alias: 'Barbell Back Squat', tipo: 'fuerza' },
@@ -87,7 +91,7 @@ function tablas() {
     metas_historial: [{ id: 'mh1', user_id: 'coach-1', cliente_id: 'c0', fecha: mas(HOY, -100), kcal: 2100, proteina_g: 140, carbos_g: 220, grasas_g: 65, peso_kg: 88, grasa_pct: 24, origen: 'calculo', created_at: mas(HOY, -100) + 'T10:00:00Z' }],
     settings: [{ user_id: 'coach-1', usd_cop_rate: 4000, nombre_coach: 'Mauro', mealtracker_app_url: 'https://mt.prueba', mealtracker_coach_password: 'x' }],
     nutricion_insights: [], ia_uso: [], push_pago_log: [],
-    fases: [fase], rutinas, rutina_bloques: [], sesiones, series_log, ejercicios,
+    fases: [fase0, fase], rutinas, rutina_bloques: [], sesiones, series_log, ejercicios,
     eventos: [], evento_registros: [], actividades: [],
     notas_entreno: [{ id: 'n1', user_id: 'coach-1', cliente_id: 'c0', fecha: L(0), rutina_id: 'r1', ejercicio_id: 'e2', texto: 'No tengo esta máquina en mi gym', leida_en: null, created_at: L(0) + 'T10:00:00Z', ejercicios: { nombre: 'Press banca', alias: 'Bench Press' } }],
     comentarios_coach: [],
@@ -165,42 +169,42 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   await p.locator('[data-sa-comp-card]').waitFor({ timeout: 15000 });
   await p.locator('[data-sa-comida-card]').waitFor({ timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(1200);
-  // ── Cumplimiento del mes ──
+  // ── Cumplimiento del ciclo ──
   {
-    const mes = HOY.slice(0, 7), ini = mes + '-01';
-    const faseIni = mas(LUNES, -21);
+    const pct = (a, b) => `${Math.round(a / b * 100)} %`;
+    // Ciclo 19 (actual): del lunes de hace 3 semanas, 8 semanas. Le tocan L, X, V, S.
+    const ini = mas(LUNES, -21);
     const fechas = []; for (let f = ini; f <= HOY; f = mas(f, 1)) fechas.push(f);
-    const plan = fechas.filter(f => f >= faseIni && [0, 2, 4, 5].includes(offset(f)) && f < HOY);
-    const sesMes = [mas(LUNES, -14), P(0), P(4), L(0), L(4)].filter(f => f >= ini && f <= HOY && plan.includes(f));
+    const plan = fechas.filter(f => [0, 2, 4, 5].includes(offset(f)) && f < HOY);
+    const ses = [mas(LUNES, -14), P(0), P(4), L(0), L(4)].filter(f => f >= ini && f <= HOY && plan.includes(f));
     const base = fechas.filter(f => f < HOY || MD[f]);
     const enMeta = base.filter(f => MD[f] && MD[f].kcal === 2050);
-    const pct = (a, b) => `${Math.round(a / b * 100)} %`;
+    // Ciclo 18 (anterior): 4 semanas, solo lunes; entrenó 3 de 4.
+    const iniA = mas(LUNES, -49), finA = mas(LUNES, -22);
+    const fA = []; for (let f = iniA; f <= finA; f = mas(f, 1)) fA.push(f);
+    const pA = Math.round(fA.filter(f => MD[f] && MD[f].kcal === 2050).length / fA.length * 100);
     const card = p.locator('[data-es-mes]');
     await card.locator('[data-sm="entreno"]').waitFor({ timeout: 15000 });
+    const cab = (await card.locator('.es-k').first().innerText()).replace(/\s+/g, ' ');
     const te = (await card.locator('[data-sm="entreno"]').innerText()).replace(/\s+/g, ' ');
     const tc = (await card.locator('[data-sm="comida"]').innerText()).replace(/\s+/g, ' ');
-    ok(`${tag} · mes: entrenamiento ${pct(sesMes.length, plan.length)} (${sesMes.length} de ${plan.length} rutinas)`, plan.length ? te.includes(pct(sesMes.length, plan.length)) && te.includes(`${sesMes.length} de ${plan.length} rutinas`) : /No tenía/.test(te), te);
-    ok(`${tag} · mes: alimentación ${pct(enMeta.length, base.length)} (${enMeta.length} de ${base.length} días en su meta)`, tc.includes(pct(enMeta.length, base.length)) && tc.includes(`${enMeta.length} de ${base.length} días en su meta`), tc);
-    // Contra el mes anterior: el de comida, calculado con los mismos días de ejemplo.
-    const ymAnt = (() => { const [y, m] = mes.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
-    const finAnt = mas(ini, -1), iniAnt = ymAnt + '-01';
-    const fAnt = []; for (let f = iniAnt; f <= finAnt; f = mas(f, 1)) fAnt.push(f);
-    const cubre = iniAnt >= mas(HOY, -93);
-    const pAnt = Math.round(fAnt.filter(f => MD[f] && MD[f].kcal === 2050).length / fAnt.length * 100);
-    const dK = Math.round(enMeta.length / base.length * 100) - pAnt;
-    ok(`${tag} · mes: la comida se compara con el mes anterior (${cubre ? `${pAnt} %` : 'no alcanza: sin comparar'})`,
-      cubre ? tc.includes(`(${pAnt} %)`) && tc.includes(dK > 0 ? `▲ +${dK}` : dK < 0 ? `▼ −${-dK}` : '= igual') : !/vs /.test(tc), tc);
-    ok(`${tag} · mes: el entrenamiento también trae su comparación`, /vs \w+ \(\d+ %\)/.test(te) || !/\d+ de \d+ rutinas/.test(te), te);
+    ok(`${tag} · ciclo: el 100 % es su ciclo (Ciclo 19, semana 4 de 8)`, /Ciclo 19/i.test(cab) && /semana 4 de 8/i.test(cab), cab);
+    ok(`${tag} · ciclo: entrenamiento ${pct(ses.length, plan.length)} (${ses.length} de ${plan.length} rutinas desde el inicio del ciclo)`, te.includes(pct(ses.length, plan.length)) && te.includes(`${ses.length} de ${plan.length} rutinas`), te);
+    const quedan = []; for (let f = HOY; f <= mas(ini, 55); f = mas(f, 1)) if ([0, 2, 4, 5].includes(offset(f))) quedan.push(f);
+    ok(`${tag} · ciclo: le quedan ${quedan.length} rutinas hasta el fin del ciclo`, te.includes(`le quedan ${quedan.length} en el ciclo`), te);
+    ok(`${tag} · ciclo: alimentación ${pct(enMeta.length, base.length)} (${enMeta.length} de ${base.length} días)`, tc.includes(pct(enMeta.length, base.length)) && tc.includes(`${enMeta.length} de ${base.length} días en su meta`), tc);
+    const dF = Math.round(ses.length / plan.length * 100) - 75;
+    ok(`${tag} · ciclo: comparado con el ciclo anterior (entreno 75 %, comida ${pA} %)`, te.includes('vs Ciclo 18 (75 %)') && te.includes(dF > 0 ? `▲ +${dF}` : `▼ −${-dF}`) && tc.includes(`vs Ciclo 18 (${pA} %)`), te + ' | ' + tc);
     const msj = await card.locator('[data-sm-mensaje]').innerText();
-    ok(`${tag} · mes: el mensaje para Ana trae sus dos números`, /^Ana, así vas en /m.test(msj) && msj.includes(`Alimentación: ${pct(enMeta.length, base.length)}`), msj);
-    if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-mes.png') });
-    // El mes pasado completo
-    await card.locator('[data-sm-mes]').first().click();
-    await p.waitForFunction(() => { const c = document.querySelector('[data-es-mes]'); return c && !/Calculando/.test(c.textContent) && /resumen de/.test(c.textContent); }, null, { timeout: 15000 }).catch(() => {});
+    ok(`${tag} · ciclo: el mensaje «Ana, así vas en tu Ciclo 19 (semana 4 de 8)» con el ciclo anterior`, /^Ana, así vas en tu Ciclo 19 \(semana 4 de 8\)/m.test(msj) && msj.includes('ciclo anterior 75 %'), msj);
+    if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-ciclo.png') });
+    // El ciclo anterior completo
+    await card.locator('[data-sm-ciclo="anterior"]').click();
+    await p.waitForFunction(() => { const c = document.querySelector('[data-es-mes]'); return c && !/Calculando/.test(c.textContent) && /resumen del/.test(c.textContent); }, null, { timeout: 15000 }).catch(() => {});
     const tp = (await card.innerText()).replace(/\s+/g, ' ');
-    ok(`${tag} · mes pasado: «tu resumen de …» con el mes completo`, /resumen de \w+/.test(tp) && !/al día/.test(tp), tp.slice(0, 200));
-    if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-mes-pasado.png') });
-    await card.locator('[data-sm-mes]').last().click(); await p.waitForTimeout(400);
+    ok(`${tag} · ciclo anterior: «tu resumen del Ciclo 18», 75 % (3 de 4 rutinas)`, /resumen del Ciclo 18/.test(tp) && /75 %/.test(tp) && /3 de 4 rutinas/.test(tp), tp.slice(0, 300));
+    if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-ciclo-anterior.png') });
+    await card.locator('[data-sm-ciclo="actual"]').click(); await p.waitForTimeout(400);
   }
   const areas = await p.locator('[data-sa-area]').evaluateAll(els => els.map(e => e.dataset.saArea));
   ok(`${tag} · las 6 áreas en orden (${areas})`, JSON.stringify(areas) === '["hoy","pedi","comida","fuerza","composicion","meta"]');

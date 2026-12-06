@@ -69,7 +69,7 @@ async function esLeerComida(c) {
     lista.forEach(u => {
       const k = normalizeName(u.name);
       const prev = porNombre[k];
-      // month_days (62 días): el % del mes (seguimiento-mes.js). Sin él, null.
+      // month_days (120 días): el % del ciclo (seguimiento-mes.js). Sin él, null.
       if (!prev) { porNombre[k] = { last_active: u.last_active, recent_days: { ...(u.recent_days || {}) }, month_days: u.month_days ? { ...u.month_days } : null }; return; }
       if ((u.last_active || '') > (prev.last_active || '')) prev.last_active = u.last_active;
       Object.entries(u.recent_days || {}).forEach(([f, v]) => { if (!prev.recent_days[f]) prev.recent_days[f] = v; });

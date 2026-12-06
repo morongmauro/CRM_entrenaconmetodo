@@ -1,65 +1,78 @@
 // =====================================================
-// SEGUIMIENTO · CUMPLIMIENTO DEL MES
+// SEGUIMIENTO · CUMPLIMIENTO DEL CICLO
 // =====================================================
-// En Seguimiento, debajo del calendario de la semana: el % del mes de cada
-// cliente, sobre el 100 % de lo que le tocaba, para poder decírselo.
+// En Seguimiento, debajo del calendario de la semana: el % de cumplimiento
+// del CICLO de cada cliente. El 100 % es su ciclo, de la fecha de inicio a la
+// de fin (fecha_inicio + semanas), para poder decírselo.
 //   · Entrenamiento: rutinas de fuerza hechas / rutinas que le tocaban en el
-//     mes hasta hoy (lo que hizo otro día sin moverlo cuenta, igual que en la
-//     semana). Lo que le toca todavía no cuenta en contra.
+//     ciclo hasta hoy (lo que hizo otro día sin moverlo cuenta, igual que en
+//     la semana). Lo que le toca todavía no cuenta en contra.
 //   · Alimentación: días en su meta (±10 % de calorías contra la meta de ESE
-//     día) / días del mes hasta hoy. El día sin registro cuenta como no
+//     día) / días del ciclo hasta hoy. El día sin registro cuenta como no
 //     cumplido (hoy solo cuenta si ya registró).
 //   · Cardio, si le pusiste: hecho / lo que le tocaba.
-//   · Debajo de cada %, la comparación con el mes anterior (en puntos).
-// «Este mes» va hasta hoy; «Mes pasado», el mes completo. Abajo, el mensaje
+//   · Debajo de cada %, la comparación con el ciclo anterior (en puntos).
+// «Ciclo actual» va hasta hoy; «Ciclo anterior», completo. Abajo, el mensaje
 // para el cliente con sus números, para copiar y pegar en WhatsApp.
 //
 // Usa lo mismo que la semana (seguimiento-semana.js: esLeer y esCalcular):
 // el reparto de rutinas de su ciclo, lo que se movió, los eventos del
-// calendario y la comida del Mealtracker (month_days, 93 días).
+// calendario y la comida del Mealtracker (month_days, 120 días).
 // Carga DESPUÉS de seguimiento-semana.js.
 // =====================================================
 
-const SM_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const _sm = { elegido: {}, cache: {}, ultimo: null };
+// Días de comida que manda la app (api/coach-data › month_days).
+const SM_DIAS_COMIDA = 120;
 
-const smMesDe = (f) => String(f).slice(0, 7);
-const smMesAnterior = (ym) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
-const smFinDe = (ym) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
-const smNombre = (ym) => SM_MESES[Number(ym.slice(5, 7)) - 1];
+const smFin = (f) => (f.fecha_inicio && Number(f.semanas) > 0 ? evtSumarDias(f.fecha_inicio, Number(f.semanas) * 7 - 1) : null);
+const smNombre = (f) => String((f && f.nombre) || 'el ciclo').trim();
 
-async function smLeer(c, ym) {
-  const k = `${c.id}|${ym}`;
+// Sus ciclos (los que ve en su app), del más viejo al más nuevo, hasta el
+// que corre hoy.
+async function smCiclos(c) {
+  const hoy = fmt.hoy();
+  let fases = [];
+  try { const { data, error } = await sb.from('fases').select('*').eq('cliente_id', c.id); if (!error) fases = data || []; } catch (e) { /* sin ciclos */ }
+  return fases.filter(f => f.fecha_inicio && f.estado !== 'archivada' && f.visible_cliente !== false && f.fecha_inicio <= hoy)
+    .sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
+}
+
+async function smLeer(c, fase) {
+  const k = `${c.id}|${fase.id}`;
   const x = _sm.cache[k];
   if (x && Date.now() - x.en < 120000) return x.p;
-  const p = smLeerYa(c, ym);
+  const p = smLeerYa(c, fase);
   _sm.cache[k] = { p, en: Date.now() };
   p.catch(() => { delete _sm.cache[k]; });
   return p;
 }
 
-async function smLeerYa(c, ym) {
+async function smLeerYa(c, fase) {
   const hoy = fmt.hoy();
-  const ini = `${ym}-01`, fin = smFinDe(ym);
+  const ini = fase.fecha_inicio, fin = smFin(fase) || hoy;
   const corte = fin < hoy ? fin : hoy;
-  // Una lectura, la de la última semana del mes: trae 6 semanas de sesiones
-  // y los ciclos de 5 semanas atrás, que cubren el mes entero.
+  // La lectura de la última semana del ciclo (sus planes, los eventos y la
+  // comida) y, aparte, las sesiones y el cardio del ciclo entero: la de la
+  // semana trae solo 6 semanas de sesiones y 2 de cardio.
   const D = await esLeer(c, esLunes(corte));
-  // El cardio del mes entero (la lectura de la semana trae solo 2 semanas).
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
-  const [regs, acts] = await Promise.all([
+  const [ses, regs, acts] = await Promise.all([
+    leer(sb.from('sesiones').select('id, fecha, estado, rpe, rutina_id, fase_id').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte)),
     typeof evtDb !== 'undefined' ? evtDb.registros(c.id, ini).catch(() => null) : null,
     leer(sb.from('actividades').select('*').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', fin)),
   ]);
-  const DM = { ...D, registros: regs || D.registros, actividades: acts || D.actividades };
+  const DM = { ...D, sesiones: ses || D.sesiones, registros: regs || D.registros, actividades: acts || D.actividades };
   const dias = [];
-  for (let l = esLunes(ini); l <= corte; l = evtSumarDias(l, 7)) {
+  // Hasta el fin del ciclo: lo que viene sale «pendiente» (no cuenta en
+  // contra; es lo que le queda).
+  for (let l = esLunes(ini); l <= fin; l = evtSumarDias(l, 7)) {
     esCalcular(DM, l, hoy).dias.forEach(d => { if (d.f >= ini && d.f <= fin) dias.push(d); });
   }
-  return smCalcular(DM, dias, { ym, ini, fin, hoy });
+  return smCalcular(DM, dias, { fase, ini, fin, hoy });
 }
 
-function smCalcular(D, dias, { ym, ini, fin, hoy }) {
+function smCalcular(D, dias, { fase, ini, fin, hoy }) {
   const dia10 = (x) => String(x || '').slice(0, 10);
   // Fuerza
   const tocaban = dias.filter(d => d.plan && d.fuerza !== 'pendiente');
@@ -67,9 +80,10 @@ function smCalcular(D, dias, { ym, ini, fin, hoy }) {
   const F = {
     plan: tocaban.length, hechas: hechas.length,
     faltaron: tocaban.filter(d => d.fuerza === 'falto').length,
-    quedan: dias.filter(d => d.fuerza === 'pendiente').length,
     pct: tocaban.length ? hechas.length / tocaban.length : null,
   };
+  // Lo que le queda del ciclo (de hoy al fin): las rutinas que le tocan.
+  F.quedan = dias.filter(d => d.fuerza === 'pendiente').length;
   // Cardio que le pusiste en el calendario
   const hechos = new Set([
     ...(D.registros || []).filter(r => r.estado === 'hecho').map(r => `${r.evento_id}:${dia10(r.fecha)}`),
@@ -82,10 +96,10 @@ function smCalcular(D, dias, { ym, ini, fin, hoy }) {
   }));
   C.pct = C.plan ? C.hechos / C.plan : null;
   // Comida
+  const corte = fin < hoy ? fin : hoy;
   let K = null;
   if (D.comida) {
     const md = D.comida.month_days || D.comida.recent_days || {};
-    const corte = fin < hoy ? fin : hoy;
     const fechas = [];
     for (let f = ini; f <= corte; f = evtSumarDias(f, 1)) fechas.push(f);
     const reg = (f) => md[f] && Number(md[f].kcal) > 0;
@@ -95,15 +109,17 @@ function smCalcular(D, dias, { ym, ini, fin, hoy }) {
       return reg(f) && Number(v.goal_kcal) > 0 && Math.abs(Number(v.kcal) - Number(v.goal_kcal)) <= Number(v.goal_kcal) * 0.1;
     });
     const conMeta = base.some(f => reg(f) && Number(md[f].goal_kcal) > 0);
-    // Sin month_days (la app todavía no lo manda) solo hay 14 días: se avisa.
-    const desdeDatos = evtSumarDias(hoy, D.comida.month_days ? -93 : -14);
+    // Lo que alcanza a mandar la app: sin month_days (versión vieja), 14 días.
+    const dias = D.comida.month_days ? SM_DIAS_COMIDA : 14;
     K = {
       base: base.length, dias: base.filter(reg).length, enMeta: enMeta.length, conMeta,
       pct: base.length && conMeta ? enMeta.length / base.length : null,
-      parcial: !!(desdeDatos && ini < desdeDatos),
+      parcial: ini < evtSumarDias(hoy, -dias), diasDatos: dias,
     };
   }
-  return { ym, ini, fin, hoy, cerrado: fin < hoy, alDia: Number((fin < hoy ? fin : hoy).slice(8)), F, C, K };
+  const semanas = Number(fase.semanas) > 0 ? Number(fase.semanas) : null;
+  const semana = Math.max(1, Math.floor((evtDia(corte) - evtDia(ini)) / 604800000) + 1);
+  return { fase, ini, fin, hoy, cerrado: fin < hoy, semana: semanas ? Math.min(semana, semanas) : semana, semanas, F, C, K };
 }
 
 // ── El mensaje para el cliente ──────────────────────────────────────────
@@ -111,7 +127,7 @@ function smMensaje(c, M, A = null) {
   const n = typeof dlgTrato === 'function' ? dlgTrato(c) : String(c.nombre || '').split(/\s+/)[0];
   const p = (x) => `${Math.round(x * 100)} %`;
   const lineas = [];
-  const antes = (x) => (x != null ? ` · en ${smNombre(A.ym)} ${p(x)}` : '');
+  const antes = (x) => (x != null ? ` · ciclo anterior ${p(x)}` : '');
   const cmp = smComparar(M, A);
   if (M.F.pct != null) lineas.push(`· Entrenamiento: ${p(M.F.pct)} (${M.F.hechas} de ${M.F.plan} rutinas)${antes(cmp.F)}`);
   if (M.C.pct != null) lineas.push(`· Cardio: ${p(M.C.pct)} (${M.C.hechos} de ${M.C.plan})${antes(cmp.C)}`);
@@ -120,18 +136,18 @@ function smMensaje(c, M, A = null) {
   const fz = M.F.pct, cm = M.K ? M.K.pct : null;
   const alto = (x) => x != null && x >= 0.85, bajo = (x) => x != null && x < 0.6;
   let cierre;
-  if (alto(fz) && (cm == null || alto(cm))) cierre = M.cerrado ? 'Un mes muy sólido. Así es como se construyen los resultados.' : 'Vas muy bien. Sigamos así hasta cerrar el mes.';
+  if (alto(fz) && (cm == null || alto(cm))) cierre = M.cerrado ? 'Un ciclo muy sólido. Así es como se construyen los resultados.' : 'Vas muy bien. Sigamos así hasta cerrar el ciclo.';
   else if (alto(fz) && cm != null) cierre = 'Los entrenos van muy bien. El siguiente paso está en la comida: sumemos más días en tu meta.';
   else if (alto(cm) && fz != null) cierre = 'La comida va muy bien. Ahora busquemos no saltarnos rutinas.';
-  else if (bajo(fz) || bajo(cm)) cierre = M.cerrado ? 'Este mes costó, y está bien decirlo. Ajustemos lo que haga falta para que el próximo sea más fácil de cumplir. ¿Qué fue lo que más te costó?' : 'Este mes viene costando. ¿Qué te lo está haciendo difícil? Lo ajustamos para que sea más fácil de cumplir.';
-  else cierre = M.cerrado ? 'Buen trabajo. Para el próximo mes, apuntemos a subir estos números un poco más.' : 'Vas bien. Todavía queda mes para subir estos números.';
-  const titulo = M.cerrado ? `tu resumen de ${smNombre(M.ym)}` : `así vas en ${smNombre(M.ym)}`;
+  else if (bajo(fz) || bajo(cm)) cierre = M.cerrado ? 'Este ciclo costó, y está bien decirlo. Ajustemos lo que haga falta para que el próximo sea más fácil de cumplir. ¿Qué fue lo que más te costó?' : 'Este ciclo viene costando. ¿Qué te lo está haciendo difícil? Lo ajustamos para que sea más fácil de cumplir.';
+  else cierre = M.cerrado ? 'Buen trabajo. Para el próximo ciclo, apuntemos a subir estos números un poco más.' : 'Vas bien. Todavía queda ciclo para subir estos números.';
+  const titulo = M.cerrado ? `tu resumen del ${smNombre(M.fase)}` : `así vas en tu ${smNombre(M.fase)}${M.semanas ? ` (semana ${M.semana} de ${M.semanas})` : ''}`;
   return `${n ? `${n}, ` : ''}${titulo}:\n${lineas.join('\n')}\n\n${cierre}`;
 }
 
 // ── La tarjeta ───────────────────────────────────────────────────────────
-// El % del mes anterior para comparar (null si no hay con qué: sin plan, sin
-// comida o con datos de comida que no alcanzan a cubrir ese mes).
+// El % del ciclo anterior para comparar (null si no hay con qué: sin plan,
+// sin comida o con datos de comida que no alcanzan a cubrir ese ciclo).
 function smComparar(M, A) {
   if (!M || !A) return { F: null, C: null, K: null };
   return {
@@ -140,20 +156,24 @@ function smComparar(M, A) {
     K: M.K && M.K.pct != null && A.K && !A.K.parcial ? A.K.pct : null,
   };
 }
-function smDeltaHTML(x, antes, ymAntes) {
+function smDeltaHTML(x, antes, A) {
   if (x == null || antes == null) return '';
   const d = Math.round(x * 100) - Math.round(antes * 100);
   const [txt, col] = d > 0 ? [`▲ +${d}`, '#2F7A45'] : d < 0 ? [`▼ −${-d}`, '#C9672B'] : ['= igual', '#6E6E73'];
-  return `<div data-sm-cambio style="font-size:12.5px;font-weight:700;color:${col};margin-top:2px">${txt}${d ? ' puntos' : ''} <span style="font-weight:500;color:#9A9AA0">vs ${smNombre(ymAntes)} (${Math.round(antes * 100)} %)</span></div>`;
+  return `<div data-sm-cambio style="font-size:12.5px;font-weight:700;color:${col};margin-top:2px">${txt}${d ? ' puntos' : ''} <span style="font-weight:500;color:#9A9AA0">vs ${escapeHtml(smNombre(A.fase))} (${Math.round(antes * 100)} %)</span></div>`;
 }
-function smTarjetaHTML(c, M, ym, actual, A = null) {
-  const pasado = smMesAnterior(actual);
-  const tog = `<div class="es-tog">
-      <button type="button" class="${ym === pasado ? 'active' : ''}" data-sm-mes="${pasado}" onclick="smVerMes('${pasado}')">${smNombre(pasado)[0].toUpperCase() + smNombre(pasado).slice(1)}</button>
-      <button type="button" class="${ym === actual ? 'active' : ''}" data-sm-mes="${actual}" onclick="smVerMes('${actual}')">Este mes</button>
-    </div>`;
+function smTarjetaHTML(c, M, ciclos, i, A = null) {
+  const actual = ciclos.length - 1;
+  const tog = ciclos.length > 1 ? `<div class="es-tog">
+      <button type="button" class="${i === actual - 1 ? 'active' : ''}" data-sm-ciclo="anterior" onclick="smVerCiclo(${actual - 1})">Ciclo anterior</button>
+      <button type="button" class="${i === actual ? 'active' : ''}" data-sm-ciclo="actual" onclick="smVerCiclo(${actual})">Ciclo actual</button>
+    </div>` : '';
+  const f = ciclos[i];
+  const finF = f ? smFin(f) : null;
+  const rango = f ? `${esFechaCorta(f.fecha_inicio)}${finF ? ` al ${esFechaCorta(finF)}` : ''}` : '';
   const cab = `<div class="flex items-center justify-between gap-3 flex-wrap" style="margin-bottom:12px">
-      <div class="es-k" style="margin:0">Cumplimiento del mes · ${smNombre(ym)}${M && !M.cerrado ? ` (al día ${M.alDia})` : ''}</div>${tog}</div>`;
+      <div class="es-k" style="margin:0">Cumplimiento del ciclo${f ? ` · ${escapeHtml(smNombre(f))} · ${rango}${M && !M.cerrado && M.semanas ? ` · semana ${M.semana} de ${M.semanas}` : ''}` : ''}</div>${tog}</div>`;
+  if (!f) return `${cab}<div class="es-vacio">No tiene un ciclo activo: el cumplimiento se mide sobre su ciclo.</div>`;
   if (!M) return `${cab}<div class="es-vacio">Calculando…</div>`;
   const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)} %`);
   const color = (x) => (x == null ? '#9A9AA0' : x >= 0.85 ? '#2F7A45' : x >= 0.6 ? '#B07A12' : '#C9672B');
@@ -164,22 +184,22 @@ function smTarjetaHTML(c, M, ym, actual, A = null) {
       <div style="font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:${color(x)}">${pct(x)}</div>
       ${typeof srBarra === 'function' ? srBarra(x == null ? null : Math.min(x, 1), col, 'sr-b-ad') : ''}
       <div style="font-size:12px;color:#6B6B70;margin-top:4px">${sub}</div>
-      ${A ? smDeltaHTML(x, antes, A.ym) : ''}
+      ${A ? smDeltaHTML(x, antes, A) : ''}
     </div>`;
   const F = M.F, C = M.C, K = M.K;
-  const fSub = F.plan ? `${F.hechas} de ${F.plan} rutinas${F.quedan ? ` · le ${F.quedan === 1 ? 'queda 1' : `quedan ${F.quedan}`} este mes` : ''}` : 'No tenía rutinas en este mes';
+  const fSub = F.plan ? `${F.hechas} de ${F.plan} rutinas${F.quedan ? ` · le ${F.quedan === 1 ? 'queda 1' : `quedan ${F.quedan}`} en el ciclo` : ''}` : 'Todavía no le tocaba ninguna rutina';
   const kSub = !K ? 'Sin datos de comida (no está conectada su app)'
     : !K.conMeta ? `Registró ${K.dias} de ${K.base} días · sin meta en su app`
-    : `${K.enMeta} de ${K.base} días en su meta · registró ${K.dias}${K.parcial ? ' · solo hay datos de 14 días' : ''}`;
+    : `${K.enMeta} de ${K.base} días en su meta · registró ${K.dias}${K.parcial ? ` · la app solo guarda ${K.diasDatos} días` : ''}`;
   const msj = smMensaje(c, M, A);
-  _sm.ultimo = { c, texto: msj, ym };
+  _sm.ultimo = { c, texto: msj, fase: M.fase };
   return `${cab}
     <div class="flex gap-2 flex-wrap">
       ${bloque('Entrenamiento', F.pct, fSub, '#3C7BD6', 'entreno', cmp.F)}
       ${C.plan ? bloque('Cardio', C.pct, `${C.hechos} de ${C.plan}`, '#46965A', 'cardio', cmp.C) : ''}
       ${bloque('Alimentación', K ? K.pct : null, kSub, '#EE8434', 'comida', cmp.K)}
     </div>
-    <div style="font-size:11.5px;color:#9A9AA0;margin-top:8px">Sobre el 100 % de lo que le tocaba${M.cerrado ? ' en el mes' : ' hasta hoy'}. Comida: días a ±10 % de sus calorías; el día sin registro cuenta como no cumplido.</div>
+    <div style="font-size:11.5px;color:#9A9AA0;margin-top:8px">El 100 % es su ciclo, del inicio al fin${M.cerrado ? '' : ' (va hasta hoy: lo que le queda no cuenta en contra)'}. Comida: días a ±10 % de sus calorías; el día sin registro cuenta como no cumplido.</div>
     ${msj ? `<div data-sm-mensaje style="margin-top:12px;border-radius:14px;background:#FBFAF7;border:1px solid #EEECE6;padding:12px 14px">
       <div class="flex items-center justify-between gap-2" style="margin-bottom:6px">
         <b style="font-size:12.5px;color:#1F1F1F">Para decírselo</b>
@@ -192,26 +212,29 @@ function smTarjetaHTML(c, M, ym, actual, A = null) {
 window.smPintar = async (c) => {
   const caja = document.querySelector('[data-es-mes]');
   if (!caja || !c) return;
-  const actual = smMesDe(fmt.hoy());
-  const ym = _sm.elegido[c.id] || actual;
-  caja.dataset.cliente = c.id; caja.dataset.mes = ym;
-  if (!caja.innerHTML.trim()) caja.innerHTML = smTarjetaHTML(c, null, ym, actual);
+  caja.dataset.cliente = c.id;
+  if (!caja.innerHTML.trim()) caja.innerHTML = '<div class="es-k">Cumplimiento del ciclo</div><div class="es-vacio">Calculando…</div>';
   try {
-    // El mes elegido y el anterior, para comparar (si el anterior falla, sin comparación).
-    const [M, A] = await Promise.all([smLeer(c, ym), smLeer(c, smMesAnterior(ym)).catch(() => null)]);
-    if (!caja.isConnected || caja.dataset.cliente !== String(c.id) || caja.dataset.mes !== ym) return;
-    caja.innerHTML = smTarjetaHTML(c, M, ym, actual, A);
+    const ciclos = await smCiclos(c);
+    if (!caja.isConnected || caja.dataset.cliente !== String(c.id)) return;
+    const el = _sm.elegido[c.id];
+    const i = el != null && el >= 0 && el < ciclos.length ? el : ciclos.length - 1;
+    caja.dataset.ciclo = i;
+    if (i < 0) { caja.innerHTML = smTarjetaHTML(c, null, ciclos, i); return; }
+    caja.innerHTML = smTarjetaHTML(c, null, ciclos, i);
+    // El ciclo elegido y el anterior, para comparar (si el anterior falla, sin comparación).
+    const [M, A] = await Promise.all([smLeer(c, ciclos[i]), i > 0 ? smLeer(c, ciclos[i - 1]).catch(() => null) : null]);
+    if (!caja.isConnected || caja.dataset.cliente !== String(c.id) || caja.dataset.ciclo !== String(i)) return;
+    caja.innerHTML = smTarjetaHTML(c, M, ciclos, i, A);
   } catch (e) {
-    if (caja.isConnected) caja.innerHTML = smTarjetaHTML(c, null, ym, actual).replace('Calculando…', `No pude calcular el mes (${escapeHtml(e.message || 'error')}).`);
+    if (caja.isConnected) caja.innerHTML = `<div class="es-k">Cumplimiento del ciclo</div><div class="es-vacio">No pude calcular el ciclo (${escapeHtml(e.message || 'error')}).</div>`;
   }
 };
 
-window.smVerMes = (ym) => {
+window.smVerCiclo = (i) => {
   const c = _es.cliente;
   if (!c) return;
-  _sm.elegido[c.id] = ym;
-  const caja = document.querySelector('[data-es-mes]');
-  if (caja) caja.innerHTML = smTarjetaHTML(c, null, ym, smMesDe(fmt.hoy()));
+  _sm.elegido[c.id] = i;
   smPintar(c);
 };
 
@@ -227,7 +250,7 @@ window.smCopiar = async () => {
   toast('Copiado. Pégalo en WhatsApp');
   const b = document.querySelector('[data-sm-copiar]');
   if (b) { b.textContent = 'Copiado'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar'; }, 1800); }
-  if (typeof segRegistrar === 'function' && await segRegistrar(u.c.id, { origen: 'mes', titulo: `Cumplimiento de ${smNombre(u.ym)}`, texto: u.texto })) {
+  if (typeof segRegistrar === 'function' && await segRegistrar(u.c.id, { origen: 'ciclo', titulo: `Cumplimiento del ${smNombre(u.fase)}`, texto: u.texto })) {
     if (typeof segPintarUltimo === 'function') segPintarUltimo(u.c);
   }
 };
