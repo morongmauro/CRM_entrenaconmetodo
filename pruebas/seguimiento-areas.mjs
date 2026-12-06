@@ -44,6 +44,18 @@ const L = (k) => mas(LUNES, k);            // esta semana: L(0)=lunes … L(6)=d
 const P = (k) => mas(LUNES, k - 7);        // semana pasada
 
 
+// La comida de los últimos 40 días para el % del mes: registra 5 de cada 7
+// días; los martes se pasa de su meta (más del 10 %).
+const MD = (() => {
+  const md = {};
+  for (let i = 0; i <= 40; i++) {
+    const f = mas(HOY, -i);
+    const o = offset(f);
+    if (o === 2 || o === 6) continue;              // miércoles y domingo sin registro
+    md[f] = { kcal: o === 1 ? 2600 : 2050, goal_kcal: 2100, s: 90 };
+  }
+  return md;
+})();
 function tablas() {
   const cliente = { id: 'c0', user_id: 'coach-1', nombre: 'Ana Pérez', estado: 'activo', objetivo: 'Ganar músculo', telefono: '+57 300 111 2233', mealtracker_id: 'u-ana', sexo: 'F', fecha_nacimiento: '1994-01-01', estatura_cm: 165, monto: 280000, moneda: 'COP', dia_pago: 5, fecha_inicio: '2026-01-05', created_at: '2026-01-01T00:00:00Z' };
   const bruno = { id: 'c1', user_id: 'coach-1', nombre: 'Bruno Díaz', estado: 'activo', telefono: '+57 300 999 0000', fecha_inicio: '2026-03-01', created_at: '2026-01-01T00:00:00Z' };
@@ -104,7 +116,7 @@ function app(accion) {
     ];
   });
   if (accion === 'detail') return { client: { user_id: 'u-ana', name: 'Ana Pérez', data: { history: hist, historyDetail: det, goals: { kcal: 2100, p: 140, c: 220, g: 65 }, favorites: [] } } };
-  return { clients: [{ user_id: 'u-ana', name: 'Ana Pérez', last_active: HOY, recent_days: rd }] };
+  return { clients: [{ user_id: 'u-ana', name: 'Ana Pérez', last_active: HOY, recent_days: rd, month_days: MD }] };
 }
 
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -153,6 +165,33 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   await p.locator('[data-sa-comp-card]').waitFor({ timeout: 15000 });
   await p.locator('[data-sa-comida-card]').waitFor({ timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(1200);
+  // ── Cumplimiento del mes ──
+  {
+    const mes = HOY.slice(0, 7), ini = mes + '-01';
+    const faseIni = mas(LUNES, -21);
+    const fechas = []; for (let f = ini; f <= HOY; f = mas(f, 1)) fechas.push(f);
+    const plan = fechas.filter(f => f >= faseIni && [0, 2, 4, 5].includes(offset(f)) && f < HOY);
+    const sesMes = [mas(LUNES, -14), P(0), P(4), L(0), L(4)].filter(f => f >= ini && f <= HOY && plan.includes(f));
+    const base = fechas.filter(f => f < HOY || MD[f]);
+    const enMeta = base.filter(f => MD[f] && MD[f].kcal === 2050);
+    const pct = (a, b) => `${Math.round(a / b * 100)} %`;
+    const card = p.locator('[data-es-mes]');
+    await card.locator('[data-sm="entreno"]').waitFor({ timeout: 15000 });
+    const te = (await card.locator('[data-sm="entreno"]').innerText()).replace(/\s+/g, ' ');
+    const tc = (await card.locator('[data-sm="comida"]').innerText()).replace(/\s+/g, ' ');
+    ok(`${tag} · mes: entrenamiento ${pct(sesMes.length, plan.length)} (${sesMes.length} de ${plan.length} rutinas)`, plan.length ? te.includes(pct(sesMes.length, plan.length)) && te.includes(`${sesMes.length} de ${plan.length} rutinas`) : /No tenía/.test(te), te);
+    ok(`${tag} · mes: alimentación ${pct(enMeta.length, base.length)} (${enMeta.length} de ${base.length} días en su meta)`, tc.includes(pct(enMeta.length, base.length)) && tc.includes(`${enMeta.length} de ${base.length} días en su meta`), tc);
+    const msj = await card.locator('[data-sm-mensaje]').innerText();
+    ok(`${tag} · mes: el mensaje para Ana trae sus dos números`, /^Ana, así vas en /m.test(msj) && msj.includes(`Alimentación: ${pct(enMeta.length, base.length)}`), msj);
+    if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-mes.png') });
+    // El mes pasado completo
+    await card.locator('[data-sm-mes]').first().click();
+    await p.waitForFunction(() => { const c = document.querySelector('[data-es-mes]'); return c && !/Calculando/.test(c.textContent) && /resumen de/.test(c.textContent); }, null, { timeout: 15000 }).catch(() => {});
+    const tp = (await card.innerText()).replace(/\s+/g, ' ');
+    ok(`${tag} · mes pasado: «tu resumen de …» con el mes completo`, /resumen de \w+/.test(tp) && !/al día/.test(tp), tp.slice(0, 200));
+    if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-mes-pasado.png') });
+    await card.locator('[data-sm-mes]').last().click(); await p.waitForTimeout(400);
+  }
   const areas = await p.locator('[data-sa-area]').evaluateAll(els => els.map(e => e.dataset.saArea));
   ok(`${tag} · las 6 áreas en orden (${areas})`, JSON.stringify(areas) === '["hoy","pedi","comida","fuerza","composicion","meta"]');
   const est = await p.locator('[data-sa-chip]').evaluateAll(els => Object.fromEntries(els.map(e => [e.dataset.saChip, e.dataset.saEstado])));

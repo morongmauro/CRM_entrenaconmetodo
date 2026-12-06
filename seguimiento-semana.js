@@ -69,9 +69,11 @@ async function esLeerComida(c) {
     lista.forEach(u => {
       const k = normalizeName(u.name);
       const prev = porNombre[k];
-      if (!prev) { porNombre[k] = { last_active: u.last_active, recent_days: { ...(u.recent_days || {}) } }; return; }
+      // month_days (62 días): el % del mes (seguimiento-mes.js). Sin él, null.
+      if (!prev) { porNombre[k] = { last_active: u.last_active, recent_days: { ...(u.recent_days || {}) }, month_days: u.month_days ? { ...u.month_days } : null }; return; }
       if ((u.last_active || '') > (prev.last_active || '')) prev.last_active = u.last_active;
       Object.entries(u.recent_days || {}).forEach(([f, v]) => { if (!prev.recent_days[f]) prev.recent_days[f] = v; });
+      if (u.month_days) { prev.month_days = prev.month_days || {}; Object.entries(u.month_days).forEach(([f, v]) => { if (!prev.month_days[f]) prev.month_days[f] = v; }); }
     });
     _es.comida = porNombre;
     _es.comidaEn = Date.now();
@@ -1103,6 +1105,7 @@ window.esPintar = async (c, lunes = null) => {
   const enFuerza = caja.querySelector('[data-sa-fuerza-sob]');
   const arriba = caja.querySelector('[data-sr-top]');
   if (arriba) arriba.innerHTML = srTopHTML(S);
+  if (typeof smPintar === 'function') smPintar(c);
   cuerpo.innerHTML = `
     ${arriba ? '' : `<div class="es-card" data-es-cumplimiento>${esCumplimientoHTML(S)}</div>`}
     <div class="es-card es-txt" data-es-resumen><div class="es-k">En pocas palabras</div>${esResumenHTML(c, S)}</div>
@@ -1223,6 +1226,7 @@ function esAreasHTML(c, sk, sinMensajes) {
   // contra su meta y qué decirle (Oportunidades de mejora). Después, lo que
   // ve en su app, por qué está en tu cola, lo que te ha dicho y las 6 áreas.
   return `<div class="sr-top" data-sr-top><div class="es-card es-sk"></div><div class="es-card es-sk"></div></div>
+    ${typeof smPintar === 'function' ? '<div class="es-card" data-es-mes style="margin-top:14px"></div>' : ''}
     ${typeof qtHTML === 'function' ? qtHTML() : ''}
     ${typeof opHTML === 'function' ? opHTML() : ''}
     ${typeof paTarjetaHTML === 'function' ? paTarjetaHTML() : ''}
