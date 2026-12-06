@@ -181,6 +181,16 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
     const tc = (await card.locator('[data-sm="comida"]').innerText()).replace(/\s+/g, ' ');
     ok(`${tag} · mes: entrenamiento ${pct(sesMes.length, plan.length)} (${sesMes.length} de ${plan.length} rutinas)`, plan.length ? te.includes(pct(sesMes.length, plan.length)) && te.includes(`${sesMes.length} de ${plan.length} rutinas`) : /No tenía/.test(te), te);
     ok(`${tag} · mes: alimentación ${pct(enMeta.length, base.length)} (${enMeta.length} de ${base.length} días en su meta)`, tc.includes(pct(enMeta.length, base.length)) && tc.includes(`${enMeta.length} de ${base.length} días en su meta`), tc);
+    // Contra el mes anterior: el de comida, calculado con los mismos días de ejemplo.
+    const ymAnt = (() => { const [y, m] = mes.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
+    const finAnt = mas(ini, -1), iniAnt = ymAnt + '-01';
+    const fAnt = []; for (let f = iniAnt; f <= finAnt; f = mas(f, 1)) fAnt.push(f);
+    const cubre = iniAnt >= mas(HOY, -93);
+    const pAnt = Math.round(fAnt.filter(f => MD[f] && MD[f].kcal === 2050).length / fAnt.length * 100);
+    const dK = Math.round(enMeta.length / base.length * 100) - pAnt;
+    ok(`${tag} · mes: la comida se compara con el mes anterior (${cubre ? `${pAnt} %` : 'no alcanza: sin comparar'})`,
+      cubre ? tc.includes(`(${pAnt} %)`) && tc.includes(dK > 0 ? `▲ +${dK}` : dK < 0 ? `▼ −${-dK}` : '= igual') : !/vs /.test(tc), tc);
+    ok(`${tag} · mes: el entrenamiento también trae su comparación`, /vs \w+ \(\d+ %\)/.test(te) || !/\d+ de \d+ rutinas/.test(te), te);
     const msj = await card.locator('[data-sm-mensaje]').innerText();
     ok(`${tag} · mes: el mensaje para Ana trae sus dos números`, /^Ana, así vas en /m.test(msj) && msj.includes(`Alimentación: ${pct(enMeta.length, base.length)}`), msj);
     if (tag === 'ancho') await card.screenshot({ path: path.join(CAPTURAS, 'seguimiento-mes.png') });

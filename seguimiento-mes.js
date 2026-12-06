@@ -10,12 +10,13 @@
 //     día) / días del mes hasta hoy. El día sin registro cuenta como no
 //     cumplido (hoy solo cuenta si ya registró).
 //   · Cardio, si le pusiste: hecho / lo que le tocaba.
+//   · Debajo de cada %, la comparación con el mes anterior (en puntos).
 // «Este mes» va hasta hoy; «Mes pasado», el mes completo. Abajo, el mensaje
 // para el cliente con sus números, para copiar y pegar en WhatsApp.
 //
 // Usa lo mismo que la semana (seguimiento-semana.js: esLeer y esCalcular):
 // el reparto de rutinas de su ciclo, lo que se movió, los eventos del
-// calendario y la comida del Mealtracker (month_days, 62 días).
+// calendario y la comida del Mealtracker (month_days, 93 días).
 // Carga DESPUÉS de seguimiento-semana.js.
 // =====================================================
 
@@ -95,7 +96,7 @@ function smCalcular(D, dias, { ym, ini, fin, hoy }) {
     });
     const conMeta = base.some(f => reg(f) && Number(md[f].goal_kcal) > 0);
     // Sin month_days (la app todavía no lo manda) solo hay 14 días: se avisa.
-    const desdeDatos = D.comida.month_days ? null : evtSumarDias(hoy, -14);
+    const desdeDatos = evtSumarDias(hoy, D.comida.month_days ? -93 : -14);
     K = {
       base: base.length, dias: base.filter(reg).length, enMeta: enMeta.length, conMeta,
       pct: base.length && conMeta ? enMeta.length / base.length : null,
@@ -106,13 +107,15 @@ function smCalcular(D, dias, { ym, ini, fin, hoy }) {
 }
 
 // ── El mensaje para el cliente ──────────────────────────────────────────
-function smMensaje(c, M) {
+function smMensaje(c, M, A = null) {
   const n = typeof dlgTrato === 'function' ? dlgTrato(c) : String(c.nombre || '').split(/\s+/)[0];
   const p = (x) => `${Math.round(x * 100)} %`;
   const lineas = [];
-  if (M.F.pct != null) lineas.push(`· Entrenamiento: ${p(M.F.pct)} (${M.F.hechas} de ${M.F.plan} rutinas)`);
-  if (M.C.pct != null) lineas.push(`· Cardio: ${p(M.C.pct)} (${M.C.hechos} de ${M.C.plan})`);
-  if (M.K && M.K.pct != null) lineas.push(`· Alimentación: ${p(M.K.pct)} (${M.K.enMeta} de ${M.K.base} días en tu meta)`);
+  const antes = (x) => (x != null ? ` · en ${smNombre(A.ym)} ${p(x)}` : '');
+  const cmp = smComparar(M, A);
+  if (M.F.pct != null) lineas.push(`· Entrenamiento: ${p(M.F.pct)} (${M.F.hechas} de ${M.F.plan} rutinas)${antes(cmp.F)}`);
+  if (M.C.pct != null) lineas.push(`· Cardio: ${p(M.C.pct)} (${M.C.hechos} de ${M.C.plan})${antes(cmp.C)}`);
+  if (M.K && M.K.pct != null) lineas.push(`· Alimentación: ${p(M.K.pct)} (${M.K.enMeta} de ${M.K.base} días en tu meta)${antes(cmp.K)}`);
   if (!lineas.length) return '';
   const fz = M.F.pct, cm = M.K ? M.K.pct : null;
   const alto = (x) => x != null && x >= 0.85, bajo = (x) => x != null && x < 0.6;
@@ -127,7 +130,23 @@ function smMensaje(c, M) {
 }
 
 // ── La tarjeta ───────────────────────────────────────────────────────────
-function smTarjetaHTML(c, M, ym, actual) {
+// El % del mes anterior para comparar (null si no hay con qué: sin plan, sin
+// comida o con datos de comida que no alcanzan a cubrir ese mes).
+function smComparar(M, A) {
+  if (!M || !A) return { F: null, C: null, K: null };
+  return {
+    F: M.F.pct != null ? A.F.pct : null,
+    C: M.C.pct != null ? A.C.pct : null,
+    K: M.K && M.K.pct != null && A.K && !A.K.parcial ? A.K.pct : null,
+  };
+}
+function smDeltaHTML(x, antes, ymAntes) {
+  if (x == null || antes == null) return '';
+  const d = Math.round(x * 100) - Math.round(antes * 100);
+  const [txt, col] = d > 0 ? [`▲ +${d}`, '#2F7A45'] : d < 0 ? [`▼ −${-d}`, '#C9672B'] : ['= igual', '#6E6E73'];
+  return `<div data-sm-cambio style="font-size:12.5px;font-weight:700;color:${col};margin-top:2px">${txt}${d ? ' puntos' : ''} <span style="font-weight:500;color:#9A9AA0">vs ${smNombre(ymAntes)} (${Math.round(antes * 100)} %)</span></div>`;
+}
+function smTarjetaHTML(c, M, ym, actual, A = null) {
   const pasado = smMesAnterior(actual);
   const tog = `<div class="es-tog">
       <button type="button" class="${ym === pasado ? 'active' : ''}" data-sm-mes="${pasado}" onclick="smVerMes('${pasado}')">${smNombre(pasado)[0].toUpperCase() + smNombre(pasado).slice(1)}</button>
@@ -138,25 +157,27 @@ function smTarjetaHTML(c, M, ym, actual) {
   if (!M) return `${cab}<div class="es-vacio">Calculando…</div>`;
   const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)} %`);
   const color = (x) => (x == null ? '#9A9AA0' : x >= 0.85 ? '#2F7A45' : x >= 0.6 ? '#B07A12' : '#C9672B');
-  const bloque = (lab, x, sub, col, attr) => `
+  const cmp = smComparar(M, A);
+  const bloque = (lab, x, sub, col, attr, antes) => `
     <div data-sm="${attr}" style="flex:1;min-width:150px;border-radius:14px;padding:12px 14px;background:#F4F3EF">
       <div class="es-t">${lab}</div>
       <div style="font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:${color(x)}">${pct(x)}</div>
       ${typeof srBarra === 'function' ? srBarra(x == null ? null : Math.min(x, 1), col, 'sr-b-ad') : ''}
       <div style="font-size:12px;color:#6B6B70;margin-top:4px">${sub}</div>
+      ${A ? smDeltaHTML(x, antes, A.ym) : ''}
     </div>`;
   const F = M.F, C = M.C, K = M.K;
   const fSub = F.plan ? `${F.hechas} de ${F.plan} rutinas${F.quedan ? ` · le ${F.quedan === 1 ? 'queda 1' : `quedan ${F.quedan}`} este mes` : ''}` : 'No tenía rutinas en este mes';
   const kSub = !K ? 'Sin datos de comida (no está conectada su app)'
     : !K.conMeta ? `Registró ${K.dias} de ${K.base} días · sin meta en su app`
     : `${K.enMeta} de ${K.base} días en su meta · registró ${K.dias}${K.parcial ? ' · solo hay datos de 14 días' : ''}`;
-  const msj = smMensaje(c, M);
+  const msj = smMensaje(c, M, A);
   _sm.ultimo = { c, texto: msj, ym };
   return `${cab}
     <div class="flex gap-2 flex-wrap">
-      ${bloque('Entrenamiento', F.pct, fSub, '#3C7BD6', 'entreno')}
-      ${C.plan ? bloque('Cardio', C.pct, `${C.hechos} de ${C.plan}`, '#46965A', 'cardio') : ''}
-      ${bloque('Alimentación', K ? K.pct : null, kSub, '#EE8434', 'comida')}
+      ${bloque('Entrenamiento', F.pct, fSub, '#3C7BD6', 'entreno', cmp.F)}
+      ${C.plan ? bloque('Cardio', C.pct, `${C.hechos} de ${C.plan}`, '#46965A', 'cardio', cmp.C) : ''}
+      ${bloque('Alimentación', K ? K.pct : null, kSub, '#EE8434', 'comida', cmp.K)}
     </div>
     <div style="font-size:11.5px;color:#9A9AA0;margin-top:8px">Sobre el 100 % de lo que le tocaba${M.cerrado ? ' en el mes' : ' hasta hoy'}. Comida: días a ±10 % de sus calorías; el día sin registro cuenta como no cumplido.</div>
     ${msj ? `<div data-sm-mensaje style="margin-top:12px;border-radius:14px;background:#FBFAF7;border:1px solid #EEECE6;padding:12px 14px">
@@ -176,9 +197,10 @@ window.smPintar = async (c) => {
   caja.dataset.cliente = c.id; caja.dataset.mes = ym;
   if (!caja.innerHTML.trim()) caja.innerHTML = smTarjetaHTML(c, null, ym, actual);
   try {
-    const M = await smLeer(c, ym);
+    // El mes elegido y el anterior, para comparar (si el anterior falla, sin comparación).
+    const [M, A] = await Promise.all([smLeer(c, ym), smLeer(c, smMesAnterior(ym)).catch(() => null)]);
     if (!caja.isConnected || caja.dataset.cliente !== String(c.id) || caja.dataset.mes !== ym) return;
-    caja.innerHTML = smTarjetaHTML(c, M, ym, actual);
+    caja.innerHTML = smTarjetaHTML(c, M, ym, actual, A);
   } catch (e) {
     if (caja.isConnected) caja.innerHTML = smTarjetaHTML(c, null, ym, actual).replace('Calculando…', `No pude calcular el mes (${escapeHtml(e.message || 'error')}).`);
   }
