@@ -74,7 +74,7 @@ function tablas() {
     comunidad_posts: [], comunidad_reacciones: [], comunidad_comentarios: [], comunidad_vistas: [],
     comentarios_coach: [],
     notas_entreno: [
-      { id: 'n1', user_id: 'coach-1', cliente_id: 'c0', fecha: hace(0), texto: 'No tengo esta máquina en mi gym', leida_en: null, created_at: hace(0) + 'T10:00:00Z', ejercicio_id: fixture.ejercicios[0].id, rutina_id: fixture.rutinas[0].id, ejercicios: { nombre: 'Prensa', alias: 'Leg Press' } },
+      { id: 'n1', user_id: 'coach-1', cliente_id: 'c0', fecha: hace(0), texto: 'No tengo esta máquina en mi gym', leida_en: null, created_at: hace(0) + 'T10:00:00Z', ejercicio_id: fixture.ejercicios[0].id, rutina_id: fixture.rutinas[0].id, ejercicios: { nombre: 'Prensa', alias: 'Leg Press', video_fuente: 'youtube', video_ref: 'vidPrensa01', video_inicio_seg: 0, poster_url: null } },
       { id: 'n2', user_id: 'coach-1', cliente_id: 'c0', fecha: hace(1), texto: 'Me molestó el hombro en el press', leida_en: null, created_at: hace(1) + 'T10:00:00Z', ejercicios: null },
       { id: 'n3', user_id: 'coach-1', cliente_id: 'c0', fecha: hace(4), texto: 'Esta semana viajo, entreno en el hotel', leida_en: hace(3) + 'T12:00:00Z', created_at: hace(4) + 'T10:00:00Z', ejercicios: null },
     ],
@@ -97,6 +97,8 @@ async function abrir(ancho, alto) {
     if (u.startsWith(BASE)) return ruta.continue();
     if (u.includes('cdn.tailwindcss.com')) return ruta.fulfill({ contentType: 'text/javascript', body: `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(tailwind)};document.head.prepend(s);window.tailwind={config:{}};})();` });
     if (u.includes('supabase-js')) return ruta.fulfill({ contentType: 'text/javascript', body: falso });
+    if (u.includes('youtube-nocookie.com/embed')) return ruta.fulfill({ contentType: 'text/html', body: '<body style="margin:0;background:#111"></body>' });
+    if ((u.includes('img.youtube.com') || u.includes('i.ytimg.com')) && process.env.PREV_IMG && fs.existsSync(process.env.PREV_IMG)) return ruta.fulfill({ contentType: 'image/jpeg', body: fs.readFileSync(process.env.PREV_IMG) });
     if (u.includes('img.youtube.com') || u.includes('i.ytimg.com')) return ruta.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#5F6670"/></svg>' });
     if (u.includes('fonts.googleapis.com') || u.includes('fonts.gstatic.com')) return ruta.continue().catch(() => ruta.abort());
     return ruta.fulfill({ status: 200, contentType: 'application/json', body: u.includes('/rest/v1/') ? '[]' : '{}' });
@@ -115,6 +117,17 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   const p = a.p;
   await p.evaluate(() => { try { localStorage.removeItem('bdj:vistos:v1'); } catch (e) {} navigate('bandeja'); });
   await p.waitForSelector('[data-bdj-mensajes]', { timeout: 15000 });
+  // El mensaje de un ejercicio trae el preview de su video; el que no es de
+  // un ejercicio, no. Al tocarlo se reproduce ahí mismo.
+  const vids = await p.evaluate(() => [...document.querySelectorAll('[data-bdj-mensajes] [data-bdj-video]')].map(v => v.closest('.flex.items-start').textContent));
+  ok(`${tag} · mensaje de un ejercicio: con el preview de su video (solo ese)`, vids.length === 1 && /máquina/.test(vids[0]), JSON.stringify(vids));
+  await p.waitForTimeout(400);
+  if (tag === 'ancho') await p.locator('[data-bdj-mensajes]').screenshot({ path: path.join(CAPTURAS, 'bandeja-video.png') });
+  const antes = await p.evaluate(() => location.hash + '|' + document.querySelectorAll('[data-bdj-mensajes]').length);
+  await p.locator('[data-bdj-video] button').first().click(); await p.waitForTimeout(500);
+  ok(`${tag} · al tocarlo se reproduce ahí mismo (sin abrir la ficha)`, (await p.locator('[data-bdj-video-play]').count()) === 1
+    && antes === await p.evaluate(() => location.hash + '|' + document.querySelectorAll('[data-bdj-mensajes]').length));
+  if (tag === 'ancho') await p.locator('[data-bdj-mensajes]').screenshot({ path: path.join(CAPTURAS, 'bandeja-video-play.png') });
   await p.evaluate(() => bdjFiltro('nota'));
   await p.waitForSelector('[data-notas-pendientes]', { timeout: 10000 });
   const cuenta = () => p.evaluate(() => ({

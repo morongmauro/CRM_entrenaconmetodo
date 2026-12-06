@@ -33,6 +33,41 @@ const BDJ_DIAS_NOTAS = 30;         // notas: pendientes y listas de un mes      
 const BDJ_CLAVE_VISTOS = 'bdj:vistos:v1';
 
 const _bdj = { filtro: 'todo', datos: null, cargando: null, cargadoEn: 0 };
+
+// ── El video del ejercicio del que te escribió ──────────────────────────
+// En «Mensajes por responder», si el mensaje es de un ejercicio, su preview
+// (la misma foto que ve el cliente en la app). Al tocarla se reproduce ahí
+// mismo, sin salir de la Bandeja.
+function bdjVideoDe(e) {
+  if (!e) return null;
+  const yt = e.video_fuente === 'youtube' && e.video_ref ? String(e.video_ref) : null;
+  const mini = typeof entMiniatura === 'function' ? entMiniatura(e) : (yt ? `https://i.ytimg.com/vi/${yt}/mqdefault.jpg` : null);
+  if (!yt && !mini) return null;
+  return { yt, mini, inicio: Number(e.video_inicio_seg) > 0 ? Math.round(Number(e.video_inicio_seg)) : 0 };
+}
+function bdjVideoHTML(a) {
+  const v = a.video;
+  const play = v.yt ? `bdjVerVideo(this, '${escapeHtml(v.yt)}', ${v.inicio})`
+    : (a.ejercicio_id && typeof entVideoRapido === 'function' ? `entVideoRapido('${a.ejercicio_id}')` : '');
+  return `
+    <div class="mt-2" data-bdj-video onclick="event.stopPropagation()" style="cursor:default">
+      <button type="button" class="relative block rounded-lg overflow-hidden" style="width:168px;aspect-ratio:16/9;background:#E9E7E1" ${play ? `onclick="${play}"` : ''}
+              title="Ver el video${a.ejercicio ? ` de ${escapeHtml(a.ejercicio)}` : ''}" aria-label="Ver el video del ejercicio">
+        ${v.mini ? `<img src="${escapeHtml(v.mini)}" class="w-full h-full object-cover" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        <span class="absolute inset-0 flex items-center justify-center">
+          <span class="flex items-center justify-center" style="width:34px;height:34px;border-radius:99px;background:rgba(31,31,31,.72)">
+            <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1.2v11.6c0 .6.7 1 1.2.6l9-5.8c.5-.3.5-1 0-1.3l-9-5.8C1.7.2 1 .6 1 1.2z" fill="#fff"/></svg>
+          </span>
+        </span>
+      </button>
+    </div>`;
+}
+window.bdjVerVideo = (btn, ref, inicio) => {
+  const caja = btn.closest('[data-bdj-video]');
+  if (!caja) return;
+  caja.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ref)}?autoplay=1&rel=0&playsinline=1${inicio ? `&start=${inicio}` : ''}"
+    class="rounded-lg" style="width:min(360px,100%);aspect-ratio:16/9;border:0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen data-bdj-video-play></iframe>`;
+};
 // Mensaje = lo que el cliente te ESCRIBIÓ (una nota en la app o al terminar un
 // entreno). Solo eso cuenta como pendiente en el número de la Bandeja: los
 // avisos (medidas, entrenos saltados, comida, estancados…) y las victorias
@@ -100,6 +135,7 @@ function bdjArmar(d) {
       id: `nota:${n.id}`, tipo: 'nota', cliente_id: n.cliente_id, fecha: n.fecha || String(n.created_at || '').slice(0, 10),
       icono: '💬', titulo: `Te escribió${n.rutina_id && rutinaDe[n.rutina_id] ? ` sobre ${rutinaDe[n.rutina_id]}` : ''}`,
       detalle: n.texto, nota_id: n.id, ejercicio: n.ejercicio_nombre || null, listo_en: n.leida_en || null,
+      video: n.ejercicio_video || null, ejercicio_id: n.ejercicio_id || null,
       // Para responder desde aquí, en la conversación de ese ejercicio.
       responder: n.ejercicio_id ? { cliente_id: n.cliente_id, ejercicio_id: n.ejercicio_id, rutina_id: n.rutina_id || '', rutina_ejercicio_id: n.rutina_ejercicio_id || '' } : null,
     });
@@ -457,7 +493,7 @@ async function bdjCargar(forzar = false) {
       db.clientes.list(),
       leer('fases', sb.from('fases').select('id,cliente_id,fecha_inicio,semanas,dias_semana,estado,visible_cliente').eq('estado', 'activa').eq('visible_cliente', true)),
       leerTodo('sesiones', () => sb.from('sesiones').select('*').gte('fecha', desdeSeries).order('fecha', { ascending: false }).order('id')),
-      leer('notas_entreno', sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').gte('fecha', desdeNotas).order('created_at', { ascending: false }).limit(500)),
+      leer('notas_entreno', sb.from('notas_entreno').select('*, ejercicios(nombre, alias, video_fuente, video_ref, video_inicio_seg, poster_url)').gte('fecha', desdeNotas).order('created_at', { ascending: false }).limit(500)),
       leerTodo('mediciones', () => sb.from('mediciones_corporales').select('*').gte('fecha', bdjSumarDias(hoy, -120)).order('fecha').order('id')),
       leerTodo('actividades', () => sb.from('actividades').select('*').gte('fecha', desde).order('fecha').order('id')),
       leer('evento_registros', sb.from('evento_registros').select('*, eventos(tipo,titulo)').gte('fecha', desde).order('fecha')),
@@ -505,7 +541,7 @@ async function bdjCargar(forzar = false) {
     try { if (typeof ausCargar === 'function') aus = await ausCargar(forzar); } catch (e) { /* sin tabla */ }
     _bdj.datos = bdjArmar({
       hoy, clientes, fases, rutinas, sesiones, series, ausencias: aus.lista || [], bienestar: aus.bien || [],
-      notas: notas.map(n => ({ ...n, ejercicio_nombre: n.ejercicios ? entNombres(n.ejercicios).grande : null })),
+      notas: notas.map(n => ({ ...n, ejercicio_nombre: n.ejercicios ? entNombres(n.ejercicios).grande : null, ejercicio_video: bdjVideoDe(n.ejercicios) })),
       mediciones, actividades, comida, registros, fotos,
       lecturas: typeof entLecturasDatos === 'function' ? entLecturasDatos : null,
     });
@@ -567,6 +603,7 @@ routes.bandeja = async () => {
         <div class="text-sm"><strong class="text-slate-900">${escapeHtml(a.cliente)}</strong>
           <span class="text-slate-700"> · ${escapeHtml(a.titulo)}</span></div>
         ${a.detalle ? `<div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(a.detalle)}${a.ejercicio ? ` — <em>${escapeHtml(a.ejercicio)}</em>` : ''}</div>` : ''}
+        ${a.video ? bdjVideoHTML(a) : ''}
         ${a.pausa_id ? `<div data-pausa-impacto="${a.pausa_id}" onclick="event.stopPropagation()" style="cursor:default"><div class="text-xs text-slate-400">Calculando qué cambiaría…</div></div>` : ''}
         <div class="text-[11px] text-slate-400 mt-0.5">${a.fecha === fmt.hoy() ? 'hoy' : fmt.fechaCorta(a.fecha)}${deshacer && a.listo_en ? ` · listo el ${fmt.fechaCorta(String(a.listo_en).slice(0, 10))}` : ''}</div>
       </div>
