@@ -520,7 +520,7 @@ window.compCalcVivo = () => {
 
   const meta = calcMetaNutricional({
     peso: i.peso, altura: i.estatura, edad: i.edad, sexo: i.sexo, grasa_pct: i.grasa,
-    pal: i.pal, objetivo_pct: objData.pct, proteina_g_kg: i.gkg, grasa_pct_kcal: i.fatPct,
+    pal: i.pal, objetivo_pct: objData.pct, proteina_g_kg: i.gkg, grasa_pct_kcal: i.fatPct, ajuste_kcal: i.ajuste,
   });
   window._compMetaCalc = { meta, objetivo: objData, peso: i.peso, grasa: i.grasa, gkg: i.gkg, pal: i.pal };
 
@@ -540,6 +540,7 @@ window.compCalcVivo = () => {
     ${gasto}
     <div class="mt-2 flex items-baseline gap-3 flex-wrap">
       <span class="text-lg font-bold text-emerald-700">Meta: ${rd.kcal} kcal</span>
+      ${typeof metaAjusteHTML === 'function' ? metaAjusteHTML('cmp-ajuste', i.ajuste, 'compCalcVivo') : ''}
       <span class="text-xs text-slate-400">(exacta: ${meta.kcal})</span>
       <span class="text-xs text-slate-500">= TDEE ${objData.pct >= 0 ? '+' : ''}${Math.round(objData.pct * 100)}% (${meta.kcal - meta.tdee >= 0 ? '+' : ''}${meta.kcal - meta.tdee} kcal/día)</span>
       <span class="text-xs font-semibold ${meta.cambioSemanalKg <= 0 ? 'text-blue-700' : 'text-orange-700'}">ritmo ≈ ${meta.cambioSemanalKg > 0 ? '+' : ''}${meta.cambioSemanalKg} kg/semana</span>
@@ -580,6 +581,7 @@ function compLeerInputs() {
     objetivoK: val('cmp-objk') || '',
     gkg: val('cmp-gkg'),
     fatPct: val('cmp-fatpct'),
+    ajuste: Number(document.getElementById('cmp-ajuste')?.value) || 0,
   };
 }
 
@@ -673,7 +675,7 @@ function compCalculadoraHTML(cliente, meds, av) {
 
         <div>
           <label>Objetivo calórico</label>
-          <select id="cmp-objk" onchange="compCalcVivo()">
+          <select id="cmp-objk" onchange="metaAjusteCero('cmp-ajuste'); compCalcVivo()">
             <option value="">—</option>
             ${OBJETIVOS_KCAL.map(o => `<option value="${o.key}" ${cliente.objetivo_calorico === o.key ? 'selected' : ''}>${o.label}</option>`).join('')}
           </select>
@@ -693,12 +695,15 @@ function compCalculadoraHTML(cliente, meds, av) {
           <p class="text-xs text-slate-500">El carbohidrato no se configura: es el <strong>resto</strong> de las kcal tras proteína y grasa.</p>
         </div>
 
+        <input type="hidden" id="cmp-ajuste" value="0">
         <div class="col-span-2 bg-white rounded-xl p-3 ring-1 ring-emerald-200" id="cmp-live"></div>
 
         <div class="col-span-2 flex flex-wrap items-center gap-2">
           <button class="btn btn-primary" onclick="compFijarMeta()">📌 Fijar esta meta y guardarla</button>
           <span class="text-xs text-slate-500">Pide confirmación mostrando la meta vigente y la nueva. Después te ofrece enviarla a su app.</span>
         </div>
+
+        ${typeof metaAgenteHTML === 'function' ? `<div class="col-span-2">${metaAgenteHTML(cliente.id, 'directo')}</div>` : ''}
 
         <div class="col-span-2 bg-slate-50 rounded-xl px-3 py-2.5">
           <div class="text-xs font-bold text-slate-600 uppercase mb-1">Meta vigente en la ficha</div>

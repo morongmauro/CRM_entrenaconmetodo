@@ -1850,7 +1850,7 @@ function nivelDesdeEncuesta(respuestas) {
 //  · Grasa como % de las kcal (configurable; AMDR 20-35%, IOM 2005), con piso
 //    de 0.5 g/kg para no comprometer función hormonal (Helms 2014).
 //  · Carbohidrato = el resto de las kcal (combustible flexible del entreno).
-function calcMetaNutricional({ peso, altura, edad, sexo, grasa_pct, pal, objetivo_pct, proteina_g_kg, grasa_pct_kcal }) {
+function calcMetaNutricional({ peso, altura, edad, sexo, grasa_pct, pal, objetivo_pct, proteina_g_kg, grasa_pct_kcal, ajuste_kcal = 0 }) {
   const w = Number(peso), h = Number(altura), a = Number(edad), g = grasa_pct != null && grasa_pct !== '' ? Number(grasa_pct) : null;
   const gkg = Number(proteina_g_kg) || 1.8;
   const fatPct = Math.min(45, Math.max(10, Number(grasa_pct_kcal) || 25));
@@ -1919,14 +1919,17 @@ Carbos: resto = ${carbos} g (${detalle.carbos.pct}% kcal · ${detalle.carbos.gkg
   //    internamente consistente (suma ≈ kcal redondeadas).
   const floor50 = (n) => Math.floor(n / 50) * 50;
   const ceil50 = (n) => Math.ceil(n / 50) * 50;
-  const kcalRed = objetivo_pct < 0 ? floor50(kcal) : objetivo_pct > 0 ? ceil50(kcal) : Math.round(kcal / 50) * 50;
+  // Ajuste fino del coach, de 50 en 50 (cada escalón de objetivo es 5 % ≈ 100
+  // kcal; con esto queda 1350 · 1400 · 1450). Lo absorbe el carbo.
+  const ajuste = Math.max(-500, Math.min(500, Math.round((Number(ajuste_kcal) || 0) / 50) * 50));
+  const kcalRed = Math.max(800, (objetivo_pct < 0 ? floor50(kcal) : objetivo_pct > 0 ? ceil50(kcal) : Math.round(kcal / 50) * 50) + ajuste);
   const proteRed = Math.ceil(proteina / 5) * 5;
   let grasaRed = Math.floor(grasas / 5) * 5;
   if (grasas / w >= 0.5 && grasaRed / w < 0.5) grasaRed = Math.ceil(grasas / 5) * 5; // el redondeo no rompe el piso
   const carbosRed = Math.max(0, Math.round(((kcalRed - proteRed * 4 - grasaRed * 9) / 4) / 5) * 5);
   const redondeo = { kcal: kcalRed, proteina: proteRed, carbos: carbosRed, grasas: grasaRed };
 
-  return { kcal, proteina, grasas, carbos, redondeo, metodo, argumento: argumento + `\nRedondeo para el cliente (direccional): ${redondeo.kcal} kcal · P${redondeo.proteina} / C${redondeo.carbos} / G${redondeo.grasas} — kcal ${objetivo_pct < 0 ? 'hacia abajo (colchón anti-subreporte en déficit)' : objetivo_pct > 0 ? 'hacia arriba (no quedarse corto en superávit)' : 'al más cercano'}, proteína hacia arriba, grasa hacia abajo, carbo = resto. (Exacto: ${kcal} · P${proteina}/C${carbos}/G${grasas})`, bmr: Math.round(bmr), tdee: Math.round(tdee), detalle, cambioSemanalKg, avisos, grasa_pct_kcal: fatPct };
+  return { kcal, proteina, grasas, carbos, redondeo, metodo, argumento: argumento + `\nRedondeo para el cliente (direccional): ${redondeo.kcal} kcal${ajuste ? ` (con ajuste fino del coach de ${ajuste > 0 ? '+' : ''}${ajuste} kcal)` : ''} · P${redondeo.proteina} / C${redondeo.carbos} / G${redondeo.grasas} — kcal ${objetivo_pct < 0 ? 'hacia abajo (colchón anti-subreporte en déficit)' : objetivo_pct > 0 ? 'hacia arriba (no quedarse corto en superávit)' : 'al más cercano'}, proteína hacia arriba, grasa hacia abajo, carbo = resto. (Exacto: ${kcal} · P${proteina}/C${carbos}/G${grasas})`, bmr: Math.round(bmr), tdee: Math.round(tdee), detalle, cambioSemanalKg, avisos, grasa_pct_kcal: fatPct };
 }
 
 // Guía de rangos por objetivo — respaldo para configurar proteína y grasa.
@@ -7258,7 +7261,7 @@ function clienteForm(c = {}) {
             ${tablaGrasaHtml()}
           </div>
           <div><label>Objetivo calórico</label>
-            <select id="cl-objk" onchange="actualizarCalcVivo()">
+            <select id="cl-objk" onchange="metaAjusteCero('cl-ajuste-kcal'); actualizarCalcVivo()">
               <option value="">—</option>
               ${OBJETIVOS_KCAL.map(o => `<option value="${o.key}" ${c.objetivo_calorico === o.key ? 'selected' : ''}>${o.label}</option>`).join('')}
             </select>
@@ -7275,7 +7278,7 @@ function clienteForm(c = {}) {
           <div class="flex items-end pb-1">
             <p class="text-xs text-slate-500">El carbohidrato no se configura: es el <strong>resto</strong> de las kcal tras proteína y grasa (es el combustible flexible del entreno).</p>
           </div>
-          <div id="calc-live" class="col-span-2 bg-white rounded-xl p-3 ring-1 ring-emerald-200"></div>
+          <input type="hidden" id="cl-ajuste-kcal" value="0"><div id="calc-live" class="col-span-2 bg-white rounded-xl p-3 ring-1 ring-emerald-200"></div>
           <details class="col-span-2 bg-emerald-50/60 rounded-xl px-3 py-2 ring-1 ring-emerald-100">
             <summary class="text-xs font-bold text-emerald-800 cursor-pointer">📚 Guía de rangos por objetivo (respaldo científico)</summary>
             <div class="mt-2 space-y-3 text-xs">
@@ -7953,6 +7956,23 @@ window.cerrarEncuesta = () => {
   actualizarCalcVivo();
 };
 
+// ===== Ajuste fino de la meta: de 50 en 50 kcal =====
+// Cada escalón de objetivo (5 %) mueve ~100 kcal: 1400 → 1500. Con esto el
+// coach la deja en 1350 · 1400 · 1450 sin cambiar el objetivo. El ajuste vive
+// en un campo escondido junto al panel en vivo; al cambiar el objetivo
+// vuelve a 0.
+function metaAjusteHTML(id, valor, repintar) {
+  const v = Number(valor) || 0;
+  const b = (d, t) => `<button type="button" class="btn btn-secondary btn-sm" style="padding:2px 10px;min-height:0;height:26px" data-meta-ajuste-btn="${d}" onclick="metaAjustar('${id}', ${d}, '${repintar}')">${t}</button>`;
+  return `<span class="inline-flex items-center gap-1.5" data-meta-ajuste>${b(-50, '−50')}<span class="text-xs text-slate-500" data-meta-ajuste-valor>${v ? `ajuste <b class="text-slate-800">${v > 0 ? '+' : ''}${v}</b>` : 'ajuste fino'}</span>${b(50, '+50')}</span>`;
+}
+window.metaAjustar = (id, d, repintar) => {
+  const el = document.getElementById(id); if (!el) return;
+  el.value = Math.max(-500, Math.min(500, (Number(el.value) || 0) + d));
+  if (typeof window[repintar] === 'function') window[repintar]();
+};
+window.metaAjusteCero = (id) => { const el = document.getElementById(id); if (el) el.value = 0; };
+
 // ===== Calculadora de meta EN VIVO =====
 // Lee del formulario todo lo que alimenta el cálculo. El peso y el %grasa
 // viven en campos visibles de la sección 5 (precargados de la última
@@ -7980,6 +8000,7 @@ function leerInputsCalc() {
     objetivoK: $('#cl-objk')?.value || '',
     gkg: $('#cl-prote-gkg')?.value,
     fatPct: $('#cl-grasa-pct')?.value,
+    ajuste: Number($('#cl-ajuste-kcal')?.value) || 0,
   };
 }
 
@@ -8020,7 +8041,7 @@ window.actualizarCalcVivo = () => {
 
   const meta = calcMetaNutricional({
     peso: i.peso, altura: i.estatura, edad: i.edad, sexo: i.sexo, grasa_pct: i.grasa,
-    pal: i.pal, objetivo_pct: objData.pct, proteina_g_kg: i.gkg, grasa_pct_kcal: i.fatPct,
+    pal: i.pal, objetivo_pct: objData.pct, proteina_g_kg: i.gkg, grasa_pct_kcal: i.fatPct, ajuste_kcal: i.ajuste,
   });
   const d = meta.detalle;
   const rd = meta.redondeo;
@@ -8037,6 +8058,7 @@ window.actualizarCalcVivo = () => {
     ${gastoHtml}
     <div class="mt-2 flex items-baseline gap-3 flex-wrap">
       <span class="text-lg font-bold text-emerald-700">Meta: ${rd.kcal} kcal</span>
+      ${metaAjusteHTML('cl-ajuste-kcal', i.ajuste, 'actualizarCalcVivo')}
       <span class="text-xs text-slate-400">(exacta: ${meta.kcal})</span>
       <span class="text-xs text-slate-500">= TDEE ${objData.pct >= 0 ? '+' : ''}${Math.round(objData.pct * 100)}% (${meta.kcal - meta.tdee >= 0 ? '+' : ''}${meta.kcal - meta.tdee} kcal/día)</span>
       <span class="text-xs font-semibold ${meta.cambioSemanalKg <= 0 ? 'text-blue-700' : 'text-orange-700'}">ritmo ≈ ${meta.cambioSemanalKg > 0 ? '+' : ''}${meta.cambioSemanalKg} kg/semana</span>
@@ -8070,6 +8092,7 @@ window.recalcularMeta = async () => {
     pal: i.pal, objetivo_pct: objData.pct,
     proteina_g_kg: i.gkg,
     grasa_pct_kcal: i.fatPct,
+    ajuste_kcal: i.ajuste,
   });
   if (!meta) { toast('Datos insuficientes'); return; }
 
