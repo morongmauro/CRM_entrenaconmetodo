@@ -93,10 +93,43 @@ await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-tota
 const filaBeto = () => p.locator('.pay-table tbody tr', { hasText: 'Beto USD' });
 ok('estado: la etiqueta es un selector (Activo · En pausa · Finalizado)', (await filaBeto().locator('select[data-pagos-estado]').count()) === 1
   && (await filaBeto().locator('select[data-pagos-estado] option').allTextContents()).join(',') === 'Activo,En pausa,Finalizado');
+const hoyISO = MES + '-' + String(new Date().getDate()).padStart(2, '0');
+const sumar = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const cli = (txt) => p.evaluate(async (t) => { invalidarCache('clientes'); return (await db.clientes.list()).find(c => c.nombre.includes(t)); }, txt);
+// 1. Pausa sin fecha: guarda los días que le faltaban para su corte.
 await filaBeto().locator('select[data-pagos-estado]').selectOption('pausa');
-await p.waitForFunction(() => { const s = [...document.querySelectorAll('.pay-table tbody tr')].find(tr => tr.textContent.includes('Beto USD'))?.querySelector('select[data-pagos-estado]'); return s && s.value === 'pausa' && s.classList.contains('status-hold'); }, null, { timeout: 8000 }).catch(() => {});
-const guardado = await p.evaluate(async () => { invalidarCache('clientes'); return (await db.clientes.list()).find(c => c.nombre.includes('Beto'))?.estado; });
-ok('estado: «En pausa» queda guardado en el cliente', guardado === 'pausa', String(guardado));
+await p.locator('[data-pp]').waitFor({ timeout: 5000 });
+ok('pausa: pregunta qué pausa es (vacaciones con fechas o sin fecha)', (await p.locator('[data-pp-tipo]').count()) === 2);
+await p.locator('[data-pp-tipo="sin_fecha"]').click();
+const beto0 = await cli('Beto');
+const corte0 = (() => { const dia = Number(beto0.dia_pago); const [y, m] = MES.split('-').map(Number); const ult = (yy, mm) => new Date(yy, mm, 0).getDate(); let c = `${MES}-${String(Math.min(dia, ult(y, m))).padStart(2, '0')}`; if (c < hoyISO) { const d = new Date(y, m, 1); const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; c = `${ym}-${String(Math.min(dia, ult(d.getFullYear(), d.getMonth() + 1))).padStart(2, '0')}`; } return c; })();
+const rem0 = Math.round((Date.parse(corte0 + 'T12:00:00Z') - Date.parse(hoyISO + 'T12:00:00Z')) / 864e5);
+const txtSF = (await p.locator('[data-pp-res]').innerText()).replace(/\s+/g, ' ');
+ok(`pausa sin fecha: le faltan ${rem0} días para su corte`, txtSF.includes(`${rem0} día`), txtSF);
+if (process.env.FOTOS) await p.screenshot({ path: path.join(CAPTURAS, 'pagos-pausa-sinfecha.png') });
+await p.locator('[data-pp-confirmar]').click(); await p.waitForTimeout(800);
+const beto1 = await cli('Beto');
+ok('pausa sin fecha: queda «En pausa» con sus días guardados', beto1.estado === 'pausa' && beto1.pausa_info && beto1.pausa_info.remanentes === rem0 && beto1.pausa_info.desde === hoyISO, JSON.stringify(beto1.pausa_info));
+// 2. Reactivar: corte = hoy + días que le faltaban.
+await filaBeto().locator('select[data-pagos-estado]').selectOption('activo');
+await p.locator('[data-pp-reactivar]').waitFor({ timeout: 5000 });
+const txtR = (await p.locator('[data-pp-reactivar]').innerText()).replace(/\s+/g, ' ');
+ok('reactivar: dice su nuevo corte (hoy + los días que le faltaban)', /nuevo corte/.test(txtR) && txtR.includes(`${rem0} días`), txtR);
+await p.locator('[data-pp-reactivar-ok]').click(); await p.waitForTimeout(800);
+const beto2 = await cli('Beto');
+ok('reactivar: activo, sin pausa guardada y con su día de pago', beto2.estado === 'activo' && !beto2.pausa_info && Number(beto2.dia_pago) === Number(sumar(hoyISO, rem0).slice(8, 10)), JSON.stringify({ e: beto2.estado, d: beto2.dia_pago, i: beto2.pausa_info }));
+// 3. Vacaciones con fechas: queda como pausa aprobada (la de la Bandeja).
+const filaCarla = () => p.locator('.pay-table tbody tr', { hasText: 'Carla USD' });
+await filaCarla().locator('select[data-pagos-estado]').selectOption('pausa');
+await p.locator('[data-pp]').waitFor({ timeout: 5000 });
+for (let k = 0; k < 9; k++) await p.locator('[data-pp] .pp-dias button[aria-label="Un día más"]').click();
+const txtV = (await p.locator('[data-pp-res]').innerText()).replace(/\s+/g, ' ');
+ok('vacaciones: 16 días, dice cuándo retoma', (await p.locator('[data-pp-dias]').innerText()) === '16' && /retoma/.test(txtV), txtV);
+if (process.env.FOTOS) await p.screenshot({ path: path.join(CAPTURAS, 'pagos-pausa-vacaciones.png') });
+await p.locator('[data-pp-confirmar]').click(); await p.waitForTimeout(1500);
+const aus = await p.evaluate(async () => { const { data } = await sb.from('ausencias').select('*'); return data; });
+const av = (aus || []).find(a => a.motivo === 'vacaciones');
+ok('vacaciones: queda como pausa aprobada de 16 días, y Carla sigue activa', av && av.pausa === 'aprobada' && av.origen === 'coach' && av.hasta === sumar(av.desde, 15) && (await cli('Carla')).estado === 'activo', JSON.stringify(av));
 await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-estado.png') });
 // Correr los meses
 const primero = () => p.locator('.pay-table thead th[data-pagos-mes]').first().getAttribute('data-pagos-mes');

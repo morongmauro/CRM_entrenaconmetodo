@@ -19,7 +19,7 @@
 // =====================================================
 
 const _aus = { lista: [], bien: [], leido: 0, cargando: null, sinTabla: false };
-const AUS_MOTIVOS = [['viaje', 'Viaje'], ['enfermedad', 'Enfermedad'], ['lesion', 'Lesión'], ['trabajo', 'Trabajo'], ['otro', 'Otro']];
+const AUS_MOTIVOS = [['vacaciones', 'Vacaciones'], ['viaje', 'Viaje'], ['enfermedad', 'Enfermedad'], ['lesion', 'Lesión'], ['trabajo', 'Trabajo'], ['otro', 'Otro']];
 const ausMotivo = (k) => ((AUS_MOTIVOS.find(m => m[0] === k) || [null, 'Fuera'])[1]).replace(/^Otro$/, 'Fuera');
 const AUS_MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const ausCorta = (f) => `${Number(String(f).slice(8, 10))} ${AUS_MESES[Number(String(f).slice(5, 7)) - 1]}`;
