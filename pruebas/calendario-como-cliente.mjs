@@ -102,6 +102,10 @@ await p.evaluate((fid) => {
   ];
   TABLAS_FALSAS.evento_registros = [{ id: 'r1', evento_id: 'ev-peso', cliente_id: 'c0', fecha: '2026-09-10', estado: 'hecho', valor: 82.4 }];
   TABLAS_FALSAS.actividades = [{ id: 'a1', cliente_id: 'c0', fecha: '2026-09-09', tipo: 'caminata', titulo: null, duracion_min: 30, evento_id: null }];
+  TABLAS_FALSAS.ausencias = [
+    { id: 'au1', cliente_id: 'c0', motivo: 'vacaciones', desde: '2026-09-17', hasta: '2026-09-23', pausa: 'aprobada', origen: 'cliente', anulada_en: null },
+    { id: 'au2', cliente_id: 'c0', motivo: 'viaje', desde: '2026-09-03', hasta: '2026-09-03', pausa: null, origen: 'cliente', anulada_en: '2026-09-01T00:00:00Z' },
+  ];
 }, c18.id);
 await p.evaluate(() => { fmt.hoy = () => '2026-09-10'; return verEntrenamientoCliente('c0'); });
 await p.waitForSelector('[data-cal-lote]', { timeout: 15000 });
@@ -114,6 +118,10 @@ ok('el peso que puso al marcar sale en el evento', /✓[\s\S]*Pesarse en ayunas 
 ok('el inicio del ciclo se ve', /Empieza Ciclo 18/.test(await txt('2026-09-07')));
 ok('lo del cierre de ciclo dice que lo puso el sistema', /Registro fotográfico ·auto/.test(await txt('2026-09-28')), await txt('2026-09-28'));
 ok('la leyenda explica lo nuevo', /por su cuenta/.test(await p.locator('.ent-leyenda').innerText()) && /fecha de corte/.test(await p.locator('.ent-leyenda').innerText()));
+ok('sus vacaciones salen en su calendario (rayado + motivo)', await p.locator('.ent-celda-aus').count() === 7 && /Vacaciones/.test(await txt('2026-09-20')), await p.locator('.ent-celda-aus').count());
+ok('el primer día dice que está en pausa', /Vacaciones\s*· en pausa/.test(await txt('2026-09-17')), await txt('2026-09-17'));
+ok('una ausencia anulada no sale', await p.locator('.ent-celda[data-fecha="2026-09-03"] [data-cal-ausencia]').count() === 0);
+ok('la leyenda explica la pausa', /en pausa/.test(await p.locator('.ent-leyenda').innerText()));
 await p.locator('.ent-mes').screenshot({ path: path.join(CAPTURAS, 'calendario-como-cliente.png') }).catch(() => {});
 // En tiempo real: un cardio nuevo aparece solo, sin recargar.
 await p.evaluate(() => { TABLAS_FALSAS.actividades.push({ id: 'a2', cliente_id: 'c0', fecha: '2026-09-11', tipo: 'running', titulo: 'Running en calle', duracion_min: 25, evento_id: null }); _ent.calTick(); });

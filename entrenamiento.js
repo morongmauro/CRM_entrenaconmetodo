@@ -4246,6 +4246,8 @@ function entCeldaDia(f, ctx) {
   if (!dentroFase) clases.push('ent-celda-off');
   if (otra) clases.push('ent-celda-otro');
   if (esHoy) clases.push('ent-celda-hoy');
+  const aus = (_ent.ausPorFecha || {})[f] || null;
+  if (aus) clases.push('ent-celda-aus');
 
   // Semana 1..N dentro de la fase — es como se habla de la planificación.
   let semana = null;
@@ -4284,8 +4286,8 @@ function entCeldaDia(f, ctx) {
     // Plan B: ese día hizo su rutina de respaldo en lugar de esta.
     const plan = !hechaEl && !(ses && ses.estado === 'completada') && typeof rpHechaEl === 'function' ? rpHechaEl(f, sesionesPorFecha) : null;
     const estado = hechaEl || plan ? 'paso' : ses ? (ses.estado === 'completada' ? 'hecha' : ses.estado === 'saltada' ? 'falto' : '')
-      : dentroFase && f < hoy ? 'falto' : 'porhacer';
-    const marca = hechaEl || plan || (ses && ses.estado === 'completada') ? '' : entMarcaSesion(ses, f, hoy, dentroFase).replace(/<span class="ent-marca ent-marca-vacia"[^>]*>·<\/span>/, '');
+      : aus ? 'paso' : dentroFase && f < hoy ? 'falto' : 'porhacer';
+    const marca = hechaEl || plan || (aus && !ses) || (ses && ses.estado === 'completada') ? '' : entMarcaSesion(ses, f, hoy, dentroFase).replace(/<span class="ent-marca ent-marca-vacia"[^>]*>·<\/span>/, '');
     trozos.push(`
       <div class="ent-chip ent-chip-rutina ${estado ? 'ent-chip-' + estado : ''} ${slot.fijada ? '' : 'ent-chip-sugerida'} ${quien ? 'ent-chip-un-dia' : ''}"
            draggable="true" data-rutina="${r.id}" data-dia="${codigo}" ${quien ? `data-cambio="${quien}"` : ''} ${hechaEl ? `data-hecha-el="${hechaEl}"` : ''} ${plan ? 'data-reemplazada' : ''}
@@ -4338,6 +4340,16 @@ function entCeldaDia(f, ctx) {
       <div class="ent-chip ent-chip-suya" data-actividad-suya="${a.id || ''}" title="La registró él por su cuenta">
         <span class="ent-chip-txt">+ ${escapeHtml(a.titulo || (((typeof _evtCatalogo !== 'undefined' && _evtCatalogo) || (typeof EVT_CATALOGO_MINIMO !== 'undefined' ? EVT_CATALOGO_MINIMO : [])).find(c => c.slug === a.tipo)?.nombre || a.tipo) || 'Actividad')}${a.duracion_min ? ` · ${a.duracion_min} min` : ''}</span>
       </div>`));
+  // Fuera (vacaciones, viaje…): el primer día dice qué es y si es pausa; los
+  // demás, solo el motivo. Igual que en su app.
+  if (aus) {
+    const ini = f === String(aus.desde).slice(0, 10) || f === arranque || codigo === 'L';
+    const pausa = aus.pausa === 'aprobada' ? 'en pausa' : aus.pausa === 'pendiente' ? 'pausa por aprobar' : '';
+    const vuelve = typeof ausCorta === 'function' ? ausCorta(evtSumarDias(String(aus.hasta).slice(0, 10), 1)) : '';
+    trozos.unshift(`<div class="ent-chip ent-chip-aus" data-cal-ausencia="${escapeHtml(aus.motivo || 'otro')}" ${aus.pausa ? `data-pausa="${escapeHtml(aus.pausa)}"` : ''}
+      title="${escapeHtml(typeof ausMotivo === 'function' ? ausMotivo(aus.motivo) : 'Fuera')}${typeof ausRango === 'function' ? ' · ' + ausRango(aus) : ''}${pausa ? ' · ' + pausa : ''}${vuelve ? ' · retoma el ' + vuelve : ''}">
+      ${escapeHtml(typeof ausMotivo === 'function' ? ausMotivo(aus.motivo) : 'Fuera')}${ini && pausa ? `<span class="ent-chip-del"> · ${pausa}</span>` : ''}</div>`);
+  }
   // Su fecha de corte (lo mismo que ve en su app).
   if (corte) trozos.push('<div class="ent-chip ent-chip-pago" data-cal-corte title="Fecha de corte de su mensualidad">$ Corte de su mensualidad</div>');
 
@@ -4437,6 +4449,7 @@ function entCalendarioPie(fase, sinDia, rutinas, faltaTabla) {
       <span><span class="ent-chip-quien">↔</span> lo movió o añadió él</span>
       <span><span style="color:#2F7F45;font-weight:800">+</span> cardio o deporte por su cuenta</span>
       <span><span style="color:#B8901C;font-weight:800">$</span> su fecha de corte</span>
+      <span><span class="ent-leyenda-aus" aria-hidden="true"></span> fuera o en pausa (vacaciones, viaje…)</span>
       <span class="ent-leyenda-nota">
         Toca un día para poner, mover o quitar su fuerza y su cardio: <b>solo ese día</b> o <b>todos los lunes</b> (o el día que sea) del ciclo.
         Al arrastrar o tocar la ✕ también te pregunta. Para muchos días a la vez, «☰ En lote».
@@ -4726,7 +4739,7 @@ async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) 
   const iniMes = evtSumarDias(`${mesVis}-01`, -7);
   const finMes = evtSumarDias(evtISO(new Date(anioV, mesV, 0)), 7);
   const desde = fase.fecha_inicio ? (iniMes < fase.fecha_inicio ? iniMes : fase.fecha_inicio) : null;
-  const [sesiones, eventos, registros, hechasAct, otras] = await Promise.all([
+  const [sesiones, eventos, registros, hechasAct, otras, ausencias] = await Promise.all([
     entDb.sesiones(cliente.id, { desde, limite: 400 }),
     evtDb.lista(cliente.id),
     evtDb.registros(cliente.id, desde),
@@ -4745,7 +4758,19 @@ async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) 
       catch (e) { try { return await leer('id, fecha, tipo, titulo, duracion_min'); } catch (e2) { return []; } }
     })(),
     entOtrosCiclos(fase, iniMes, finMes),
+    // Sus vacaciones, viajes y pausas: esos días se ven rayados, como en su app.
+    (async () => {
+      try {
+        const { data, error } = await sb.from('ausencias').select('*').eq('cliente_id', cliente.id)
+          .is('anulada_en', null).lte('desde', finMes).gte('hasta', iniMes);
+        return error ? [] : (data || []);
+      } catch (e) { return []; }
+    })(),
   ]);
+  _ent.ausPorFecha = {};
+  (ausencias || []).forEach(a => {
+    for (let f = String(a.desde).slice(0, 10), i = 0; f <= String(a.hasta).slice(0, 10) && i < 400; f = evtSumarDias(f, 1), i++) _ent.ausPorFecha[f] = a;
+  });
 
   _ent.eventosCache = eventos || [];
   // Lo que ya marcó de lo que le pusiste: «evento:fecha».

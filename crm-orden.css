@@ -121,3 +121,9 @@ body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .uppercase {
 body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-emerald-300 { color: #2F7A45 !important; }
 body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-amber-300 { color: #B5611A !important; }
 body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-3xl { font-weight: 800 !important; letter-spacing: -0.02em; }
+
+/* Días fuera / en pausa en el calendario del cliente (como en su app). */
+.ent-celda.ent-celda-aus { background: repeating-linear-gradient(135deg, rgba(60,123,214,.10) 0 6px, rgba(60,123,214,.03) 6px 12px) !important; }
+.ent-chip.ent-chip-aus { background: #fff !important; color: #2F6CC4 !important; font-weight: 800; font-size: 11px; border: 1px solid #D6E3F7 !important; }
+.ent-chip.ent-chip-aus .ent-chip-del { color: #5F6670; font-weight: 600; }
+.ent-leyenda-aus { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; background: repeating-linear-gradient(135deg, rgba(60,123,214,.35) 0 3px, rgba(60,123,214,.08) 3px 6px); }
