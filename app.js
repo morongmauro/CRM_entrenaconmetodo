@@ -6407,7 +6407,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                     <td class="px-2"><select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">
                       ${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}
                     </select></td>
-                    <td class="px-2 text-center text-slate-600">${c.dia_pago || '—'}</td>
+                    <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.dia_pago || '—'}</td>
                     ${celdaAvisoApp(c)}
                     ${celdas}
                     <td class="total-cell">${fmt.moneyCop(totalFila).replace('COP ', '')}</td>

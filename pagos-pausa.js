@@ -149,6 +149,17 @@ window.pzConfirmarReactivar = async () => {
     const fila = { estado: 'activo', pausa_info: null };
     if (r.dia_nuevo) fila.dia_pago = r.dia_nuevo;
     err(await sb.from('clientes').update(fila).eq('id', c.id));
+    // Queda la pausa en su historial (y en su calendario): días fuera y su
+    // corte viejo → nuevo. Si la tabla no tiene esas columnas, no frena nada.
+    if (info.desde && r.fuera > 0) {
+      const ahora = new Date().toISOString();
+      const pago = r.corte_nuevo && info.corte_antes ? { corte_antes: info.corte_antes, corte_nuevo: r.corte_nuevo, dia_antes: info.dia_antes, dia_nuevo: r.dia_nuevo } : null;
+      try {
+        await sb.from('ausencias').insert({ cliente_id: c.id, desde: info.desde, hasta: AUS_SUMAR(hoy, -1), motivo: 'otro', nota: 'Pausa sin fecha (desde Pagos)',
+          origen: 'coach', vista_en: ahora, pausa: 'aprobada', pausa_dias: r.fuera, pausa_resuelta_en: ahora,
+          pausa_cambios: { sin_fecha: true, aprobada_en: ahora, dias: r.fuera, pago } });
+      } catch (e) { /* sin columnas de pausa: sigue igual */ }
+    }
     closeModal();
     toast(r.corte_nuevo ? `${c.nombre}: activo · su corte pasa al ${pzCorta(r.corte_nuevo)}` : `${c.nombre}: activo`);
     if (typeof invalidarCache === 'function') invalidarCache('clientes', 'pagos', 'fases');
@@ -190,4 +201,37 @@ window.pzConfirmarReactivar = async () => {
   @media (max-width:520px){ .pp-ops{grid-template-columns:1fr} }
   `;
   document.head.appendChild(s);
+})();
+
+
+// ── En la tabla de Pagos: si una pausa movió su corte, el viejo y el nuevo ──
+// Debajo del día de pago: «27 dic → 12 ene». Lee las pausas aprobadas.
+async function pzCortesPagos() {
+  const celdas = document.querySelectorAll('[data-pagos-dia]');
+  if (!celdas.length) return;
+  let filas = [];
+  try {
+    const { data, error } = await sb.from('ausencias').select('id,cliente_id,desde,hasta,motivo,pausa,pausa_cambios,anulada_en').eq('pausa', 'aprobada').is('anulada_en', null);
+    if (error) return;
+    filas = data || [];
+  } catch (e) { return; }
+  const ult = {};
+  filas.forEach(a => {
+    const p = a.pausa_cambios && a.pausa_cambios.pago;
+    if (!p || !p.corte_antes || !p.corte_nuevo) return;
+    if (!ult[a.cliente_id] || String(p.corte_nuevo) > String(ult[a.cliente_id].p.corte_nuevo)) ult[a.cliente_id] = { a, p };
+  });
+  const f = (x) => (typeof ausCorta === 'function' ? ausCorta(x) : x);
+  celdas.forEach(td => {
+    const u = ult[td.dataset.pagosDia];
+    td.querySelector('.pz-corte')?.remove();
+    if (!u) return;
+    const por = u.a.pausa_cambios.sin_fecha ? 'pausa sin fecha' : `${typeof ausMotivo === 'function' ? ausMotivo(u.a.motivo).toLowerCase() : 'pausa'} (${typeof ausRango === 'function' ? ausRango(u.a) : ''})`;
+    td.insertAdjacentHTML('beforeend', `<div class="pz-corte" data-pagos-corte-cambio title="Su corte se movió por ${escapeHtml(por)}: era el ${f(u.p.corte_antes)} (día ${u.p.dia_antes}) y pasó al ${f(u.p.corte_nuevo)} (día ${u.p.dia_nuevo})"><span>antes <s>${f(u.p.corte_antes)}</s></span><span>nuevo <b>${f(u.p.corte_nuevo)}</b></span></div>`);
+  });
+}
+(() => {
+  if (typeof routes === 'undefined' || typeof routes.pagos !== 'function') return;
+  const original = routes.pagos;
+  routes.pagos = async (...args) => { const r = await original(...args); pzCortesPagos().catch(() => {}); return r; };
 })();

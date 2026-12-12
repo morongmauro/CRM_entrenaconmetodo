@@ -4109,19 +4109,30 @@ function entCalendarioArmazon(cliente, fase, rutinas, ejerciciosPorRutina, sesio
 
   // Su fecha de corte, igual que se la muestra su app: el día de pago de su
   // ficha (si el mes es más corto, el último día). Solo clientes activos.
-  const cortes = new Set();
+  // Si una pausa movió su corte: antes del cambio, con su día de antes; el
+  // corte viejo queda tachado («pasó al …») y el nuevo dice «nuevo».
+  const cortes = new Map();
   const diaPago = Number(cliente?.dia_pago);
+  const cambios = (_ent.cortesCambios || []).slice().sort((a, b) => String(a.corte_antes).localeCompare(String(b.corte_antes)));
   if (String(cliente?.estado || 'activo').toLowerCase() === 'activo' && diaPago >= 1 && diaPago <= 31) {
-    for (let k = -1; k <= 1; k++) {
-      const t = new Date(anio, mesNum - 1 + k, 1);
-      const ultimoDia = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-      cortes.add(evtISO(new Date(t.getFullYear(), t.getMonth(), Math.min(diaPago, ultimoDia))));
+    for (let i = 0; i <= cambios.length; i++) {
+      const dia = i === cambios.length ? diaPago : Number(cambios[i].dia_antes) || diaPago;
+      const ini = i === 0 ? '' : cambios[i - 1].corte_nuevo;
+      const fin = i < cambios.length ? cambios[i].corte_antes : '9999-12-31';
+      for (let k = -1; k <= 1; k++) {
+        const t = new Date(anio, mesNum - 1 + k, 1);
+        const ultimoDia = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+        const f = evtISO(new Date(t.getFullYear(), t.getMonth(), Math.min(dia, ultimoDia)));
+        if (f >= ini && f < fin) cortes.set(f, { tipo: 'normal' });
+      }
     }
+    cambios.forEach(c => cortes.set(c.corte_nuevo, { tipo: 'nuevo', de: c.corte_antes, sin_fecha: c.sin_fecha }));
   }
+  cambios.forEach(c => { if (!cortes.has(c.corte_antes)) cortes.set(c.corte_antes, { tipo: 'movido', a: c.corte_nuevo, sin_fecha: c.sin_fecha }); });
   const celdas = [];
   for (let f = arranque; f <= cierre; f = evtSumarDias(f, 1)) {
     celdas.push(entCeldaDia(f, { fase, finFase, hoy, mesNum, porDia, ejerciciosPorRutina,
-                                 sesionesPorFecha, eventosPorFecha, rutinaDe, corte: cortes.has(f), otras, arranque }));
+                                 sesionesPorFecha, eventosPorFecha, rutinaDe, corte: cortes.get(f) || null, otras, arranque }));
   }
 
   const cabecera = `
@@ -4222,7 +4233,7 @@ function entParesSemana(f, ctx) {
 // Una casilla del mes.
 function entCeldaDia(f, ctx) {
   const { fase, finFase, hoy, mesNum, porDia, ejerciciosPorRutina,
-          sesionesPorFecha, eventosPorFecha, rutinaDe, corte = false, otras = [], arranque = null } = ctx;
+          sesionesPorFecha, eventosPorFecha, rutinaDe, corte = null, otras = [], arranque = null } = ctx;
   const dia = Number(f.slice(8, 10));
   const deOtroMes = Number(f.slice(5, 7)) !== mesNum;
   const dentroFase = !!fase.fecha_inicio && f >= fase.fecha_inicio && (!finFase || f <= finFase);
@@ -4348,10 +4359,18 @@ function entCeldaDia(f, ctx) {
     const vuelve = typeof ausCorta === 'function' ? ausCorta(evtSumarDias(String(aus.hasta).slice(0, 10), 1)) : '';
     trozos.unshift(`<div class="ent-chip ent-chip-aus" data-cal-ausencia="${escapeHtml(aus.motivo || 'otro')}" ${aus.pausa ? `data-pausa="${escapeHtml(aus.pausa)}"` : ''}
       title="${escapeHtml(typeof ausMotivo === 'function' ? ausMotivo(aus.motivo) : 'Fuera')}${typeof ausRango === 'function' ? ' · ' + ausRango(aus) : ''}${pausa ? ' · ' + pausa : ''}${vuelve ? ' · retoma el ' + vuelve : ''}">
-      ${escapeHtml(typeof ausMotivo === 'function' ? ausMotivo(aus.motivo) : 'Fuera')}${ini && pausa ? `<span class="ent-chip-del"> · ${pausa}</span>` : ''}</div>`);
+      ${escapeHtml(aus.pausa_cambios && aus.pausa_cambios.sin_fecha ? 'Pausa' : typeof ausMotivo === 'function' ? ausMotivo(aus.motivo) : 'Fuera')}${ini && pausa ? `<span class="ent-chip-del"> · ${pausa}</span>` : ''}</div>`);
   }
   // Su fecha de corte (lo mismo que ve en su app).
-  if (corte) trozos.push('<div class="ent-chip ent-chip-pago" data-cal-corte title="Fecha de corte de su mensualidad">$ Corte de su mensualidad</div>');
+  if (corte) {
+    const fc = (x) => (typeof ausCorta === 'function' ? ausCorta(x) : x);
+    const por = corte.sin_fecha ? 'una pausa' : 'su pausa';
+    trozos.push(corte.tipo === 'movido'
+      ? `<div class="ent-chip ent-chip-pago ent-chip-corte-viejo" data-cal-corte-viejo title="Este era su corte. Se movió al ${fc(corte.a)} por ${por}."><s>$ Corte</s> · pasó al ${fc(corte.a)}</div>`
+      : corte.tipo === 'nuevo'
+        ? `<div class="ent-chip ent-chip-pago" data-cal-corte data-cal-corte-nuevo title="Nuevo corte por ${por}: antes era el ${fc(corte.de)}">$ Corte nuevo · antes ${fc(corte.de)}</div>`
+        : '<div class="ent-chip ent-chip-pago" data-cal-corte title="Fecha de corte de su mensualidad">$ Corte de su mensualidad</div>');
+  }
 
   // Una sesión sin rutina asignada (el cliente entrenó por su cuenta) no
   // tendría dónde pintarse y se perdería. Se muestra igual.
@@ -4448,7 +4467,7 @@ function entCalendarioPie(fase, sinDia, rutinas, faltaTabla) {
       <span><span class="ent-marca ent-marca-vacia">·</span> no registró nada</span>
       <span><span class="ent-chip-quien">↔</span> lo movió o añadió él</span>
       <span><span style="color:#2F7F45;font-weight:800">+</span> cardio o deporte por su cuenta</span>
-      <span><span style="color:#B8901C;font-weight:800">$</span> su fecha de corte</span>
+      <span><span style="color:#B8901C;font-weight:800">$</span> su fecha de corte (tachado: la de antes de una pausa)</span>
       <span><span class="ent-leyenda-aus" aria-hidden="true"></span> fuera o en pausa (vacaciones, viaje…)</span>
       <span class="ent-leyenda-nota">
         Toca un día para poner, mover o quitar su fuerza y su cardio: <b>solo ese día</b> o <b>todos los lunes</b> (o el día que sea) del ciclo.
@@ -4761,14 +4780,16 @@ async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) 
     // Sus vacaciones, viajes y pausas: esos días se ven rayados, como en su app.
     (async () => {
       try {
-        const { data, error } = await sb.from('ausencias').select('*').eq('cliente_id', cliente.id)
-          .is('anulada_en', null).lte('desde', finMes).gte('hasta', iniMes);
+        const { data, error } = await sb.from('ausencias').select('*').eq('cliente_id', cliente.id).is('anulada_en', null);
         return error ? [] : (data || []);
       } catch (e) { return []; }
     })(),
   ]);
   _ent.ausPorFecha = {};
-  (ausencias || []).forEach(a => {
+  // Los cortes que movió una pausa: el viejo queda a la vista (tachado) por trazabilidad.
+  _ent.cortesCambios = (ausencias || []).filter(a => a.pausa === 'aprobada' && a.pausa_cambios && a.pausa_cambios.pago && a.pausa_cambios.pago.corte_antes && a.pausa_cambios.pago.corte_nuevo)
+    .map(a => ({ ...a.pausa_cambios.pago, motivo: a.motivo, sin_fecha: !!a.pausa_cambios.sin_fecha }));
+  (ausencias || []).filter(a => String(a.hasta).slice(0, 10) >= iniMes && String(a.desde).slice(0, 10) <= finMes).forEach(a => {
     for (let f = String(a.desde).slice(0, 10), i = 0; f <= String(a.hasta).slice(0, 10) && i < 400; f = evtSumarDias(f, 1), i++) _ent.ausPorFecha[f] = a;
   });
 

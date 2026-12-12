@@ -127,6 +127,20 @@ await p.locator('.ent-mes').screenshot({ path: path.join(CAPTURAS, 'calendario-c
 await p.evaluate(() => { TABLAS_FALSAS.actividades.push({ id: 'a2', cliente_id: 'c0', fecha: '2026-09-11', tipo: 'running', titulo: 'Running en calle', duracion_min: 25, evento_id: null }); _ent.calTick(); });
 await p.waitForTimeout(1200);
 ok('en tiempo real: lo que registra ahora aparece solo (sin recargar)', /Running en calle · 25 min/.test(await txt('2026-09-11')), await txt('2026-09-11'));
+// Una pausa que movió su corte del 5 al 12: el viejo queda tachado y el nuevo dice «antes».
+await p.evaluate(async (fid) => {
+  TABLAS_FALSAS.clientes.find(c => c.id === 'c0').dia_pago = 12;
+  TABLAS_FALSAS.ausencias.push({ id: 'au3', cliente_id: 'c0', motivo: 'viaje', desde: '2026-08-29', hasta: '2026-09-04', pausa: 'aprobada', origen: 'cliente', anulada_en: null,
+    pausa_cambios: { pago: { corte_antes: '2026-09-05', corte_nuevo: '2026-09-12', dia_antes: 5, dia_nuevo: 12 } } });
+  if (typeof invalidarCache === 'function') invalidarCache('clientes');
+  await verEntrenamientoCliente('c0');
+}, c18.id);
+await p.waitForSelector('[data-cal-lote]', { timeout: 15000 });
+await p.evaluate((id) => entVerFase(id), c18.id);
+await p.waitForSelector('[data-cal-corte-viejo]', { timeout: 8000 }).catch(() => {});
+ok('corte viejo: queda tachado en su fecha («pasó al 12 sep»)', /Corte\s*· pasó al 12 sep/.test(await txt('2026-09-05')) && await p.locator('.ent-celda[data-fecha="2026-09-05"] [data-cal-corte-viejo] s').count() === 1, await txt('2026-09-05'));
+ok('corte nuevo: dice cuál era el de antes', /Corte nuevo · antes 5 sep/.test(await txt('2026-09-12')), await txt('2026-09-12'));
+await p.locator('.ent-mes').screenshot({ path: path.join(CAPTURAS, 'calendario-cortes.png') }).catch(() => {});
 ok('sin errores en la página', errores.length === 0, errores.join(' | '));
 await ctx.close();
 

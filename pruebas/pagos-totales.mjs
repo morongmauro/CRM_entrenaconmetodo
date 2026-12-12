@@ -130,6 +130,9 @@ await p.locator('[data-pp-confirmar]').click(); await p.waitForTimeout(1500);
 const aus = await p.evaluate(async () => { const { data } = await sb.from('ausencias').select('*'); return data; });
 const av = (aus || []).find(a => a.motivo === 'vacaciones');
 ok('vacaciones: queda como pausa aprobada de 16 días, y Carla sigue activa', av && av.pausa === 'aprobada' && av.origen === 'coach' && av.hasta === sumar(av.desde, 15) && (await cli('Carla')).estado === 'activo', JSON.stringify(av));
+await p.waitForSelector('[data-pagos-corte-cambio]', { timeout: 6000 }).catch(() => {});
+const diaCarla = await filaCarla().locator('[data-pagos-dia]').innerText();
+ok('pagos: debajo del día sale su corte viejo → nuevo', (await filaCarla().locator('[data-pagos-corte-cambio] s').count()) === 1 && /antes[\s\S]*nuevo/.test(diaCarla), diaCarla);
 await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-estado.png') });
 // Correr los meses
 const primero = () => p.locator('.pay-table thead th[data-pagos-mes]').first().getAttribute('data-pagos-mes');

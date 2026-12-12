@@ -127,3 +127,8 @@ body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-3xl { 
 .ent-chip.ent-chip-aus { background: #fff !important; color: #2F6CC4 !important; font-weight: 800; font-size: 11px; border: 1px solid #D6E3F7 !important; }
 .ent-chip.ent-chip-aus .ent-chip-del { color: #5F6670; font-weight: 600; }
 .ent-leyenda-aus { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; background: repeating-linear-gradient(135deg, rgba(60,123,214,.35) 0 3px, rgba(60,123,214,.08) 3px 6px); }
+
+.ent-chip.ent-chip-corte-viejo { color: #9A9AA0 !important; font-weight: 600; }
+.pz-corte { display: flex; flex-direction: column; font-size: 11px; line-height: 1.3; color: #8A8F98; margin-top: 3px; white-space: nowrap; }
+.pz-corte s { color: #B0B3B9; }
+.pz-corte b { color: #C9672B; font-weight: 700; }
