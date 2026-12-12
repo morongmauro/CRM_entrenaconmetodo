@@ -6056,7 +6056,7 @@ routes.pagos = async () => {
 
   // En el teléfono la tabla anual no cabe: van las tarjetas del mes.
   const vistaPag = enMovil() ? 'cards' : _pagosView;
-  if (vistaPag === 'table') renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT, faltaMesT);
+  if (vistaPag === 'table') renderPagosTabla(clientesTodos, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT, faltaMesT);
   else renderPagosCards(clientes, map, mesActual);
 
   // Lo que ve el cliente en su app se pide DESPUÉS de pintar, no antes: la
@@ -6067,7 +6067,7 @@ routes.pagos = async () => {
     await cargarAvisosApp(clientes.filter(c => c.estado !== 'finalizado'));
     if (_currentView === 'pagos' && enMovil()) renderPagosCards(clientes, map, mesActual);
     else if (_currentView === 'pagos' && _pagosView === 'table') {
-      renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT, faltaMesT);
+      renderPagosTabla(clientesTodos, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT, faltaMesT);
     }
   }
 };
@@ -6314,7 +6314,8 @@ function sortByEstado(a, b) {
 }
 
 function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT = {}, faltaMesT = {}) {
-  const activos = clientes.filter(c => c.estado !== 'finalizado').sort(sortByEstado);
+  // Los que no generan pagos van al final, con una raya: se ven, pero no cuentan.
+  const activos = clientes.filter(c => c.estado !== 'finalizado').sort((a, b) => (a.sin_cobro ? 1 : 0) - (b.sin_cobro ? 1 : 0) || sortByEstado(a, b));
   const diaHoy = new Date().getDate();
   const mesHoy = fmt.mesActual();
   $('#pagos-content').innerHTML = `
@@ -6354,6 +6355,10 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                     cls = 'pay-paid';
                     val = fmtVal(p.monto);
                     totalFila += copConv(p.monto, monedaCel);
+                  } else if (c.sin_cobro) {
+                    cls = 'pay-nopaga';
+                    val = '';
+                    titleExtra = ' · no genera pagos';
                   } else if (c.estado === 'pausa') {
                     // Cliente en pausa: rayita neutra salvo que el mes esté
                     // pagado (arriba). Nada de amarillos/rojos que ensucien.
@@ -6402,18 +6407,18 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                   return `<td class="pay-cell ${cls}" onclick="abrirPago('${c.id}', '${m}')" title="${fmt.mesEsLargo(m)}${titleExtra}">${val}</td>`;
                 }).join('');
                 return `
-                  <tr>
+                  <tr class="${c.sin_cobro ? 'pay-row-nopaga' : ''}" ${c.sin_cobro ? 'data-pagos-nopaga' : ''}>
                     <td class="name-cell" style="position:sticky; left:0; background:white; z-index:2;">
                       <a class="text-emerald-700 cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</a>
-                      <div class="text-xs text-slate-400 font-normal">${c.moneda}</div>
+                      <div class="text-xs text-slate-400 font-normal">${c.sin_cobro ? '<span class="pay-nopaga-tag" title="No genera pagos: no cuenta en los totales ni se le cobra">No paga</span>' : c.moneda}</div>
                     </td>
                     <td class="px-2"><select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">
                       ${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}
                     </select></td>
-                    <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.dia_pago || '—'}</td>
+                    <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.sin_cobro ? '—' : c.dia_pago || '—'}</td>
                     ${celdaAvisoApp(c)}
                     ${celdas}
-                    <td class="total-cell">${fmt.moneyCop(totalFila).replace('COP ', '')}</td>
+                    <td class="total-cell">${c.sin_cobro && !totalFila ? '—' : fmt.moneyCop(totalFila).replace('COP ', '')}</td>
                   </tr>
                 `;
               }).join('')}

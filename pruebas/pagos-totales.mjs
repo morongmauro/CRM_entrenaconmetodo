@@ -154,15 +154,18 @@ await p.locator('[data-sc-fila="beto usd"] input').check();
 await p.locator('[data-sc-guardar]').click();
 await p.waitForTimeout(1500);
 await p.waitForSelector('[data-sin-cobro]', { timeout: 6000 }).catch(() => {});
-ok('no generan pagos: Beto queda marcado y sale de la tabla', (await cli('Beto')).sin_cobro === true && (await p.locator('.pay-table tbody tr', { hasText: 'Beto USD' }).count()) === 0 && /Beto USD/.test(await p.locator('[data-sin-cobro]').innerText()));
-await p.locator('[data-sin-cobro]').screenshot({ path: path.join(CAPTURAS, 'pagos-sin-cobro.png') }).catch(() => {});
+const filaB = p.locator('.pay-table tbody tr[data-pagos-nopaga]', { hasText: 'Beto USD' });
+ok('no generan pagos: Beto queda marcado y sigue en la tabla, al final, con la raya y «No paga»', (await cli('Beto')).sin_cobro === true && (await filaB.count()) === 1
+  && (await filaB.locator('td.pay-nopaga').count()) >= 10 && /No paga/.test(await filaB.innerText())
+  && (await p.locator('.pay-table tbody tr[data-pagos-nopaga]').evaluate(tr => !tr.nextElementSibling || !tr.nextElementSibling.querySelector('[data-pagos-estado]'))), await filaB.innerText().catch(() => ''));
+await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-sin-cobro.png') }).catch(() => {});
 await p.locator('[data-sin-cobro-elegir]').click();
 await p.locator('[data-sc-lista]').waitFor({ timeout: 5000 });
 if (process.env.FOTOS) await p.screenshot({ path: path.join(CAPTURAS, 'pagos-sin-cobro-elegir.png') });
 await p.locator('[data-sc-fila="beto usd"] input').uncheck();
 await p.locator('[data-sc-guardar]').click();
 await p.waitForTimeout(1500);
-ok('no generan pagos: al quitarlo vuelve a la tabla', (await cli('Beto')).sin_cobro === false && (await p.locator('.pay-table tbody tr', { hasText: 'Beto USD' }).count()) === 1);
+ok('no generan pagos: al quitarlo vuelve normal (sin raya)', (await cli('Beto')).sin_cobro === false && (await p.locator('.pay-table tbody tr[data-pagos-nopaga]').count()) === 0 && (await p.locator('.pay-table tbody tr', { hasText: 'Beto USD' }).count()) === 1);
 // Correr los meses
 const primero = () => p.locator('.pay-table thead th[data-pagos-mes]').first().getAttribute('data-pagos-mes');
 const antes = await primero();

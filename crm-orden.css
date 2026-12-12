@@ -134,3 +134,8 @@ body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-3xl { 
 .pz-corte b { color: #C9672B; font-weight: 700; }
 .pz-pausa-ir { display: block; font-size: 11px; color: #C9672B; font-weight: 700; margin-top: 3px; cursor: pointer; text-decoration: underline; }
 body.crm-orden select.status-pill.pay-estado { padding: 3px 26px 3px 10px !important; background-position: right 9px center !important; max-width: none !important; }
+/* No genera pagos: en la tabla, con una raya de punta a punta. */
+.pay-table td.pay-cell.pay-nopaga { background: linear-gradient(#A9A6A0, #A9A6A0) center / 100% 2px no-repeat, #FAF9F6 !important; color: transparent; }
+body .pay-table tr.pay-row-nopaga td.name-cell a { color: #8A8F98 !important; }
+.pay-table tr.pay-row-nopaga .total-cell { color: #B0B3B9; }
+.pay-nopaga-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #5F6670; background: #F0EEE8; border-radius: 99px; padding: 1px 8px; }
