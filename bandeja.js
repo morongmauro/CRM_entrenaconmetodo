@@ -563,6 +563,7 @@ const BDJ_FILTROS = [
   ['comida', '🍽 Comida'],
   ['medida', '📏 Medidas'],
   ['nota', '💬 Notas'],
+  ['historial', 'Historial'],
 ];
 const BDJ_TONO = {
   ok: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -571,6 +572,22 @@ const BDJ_TONO = {
 };
 
 routes.bandeja = async () => {
+  // «Historial»: todo lo que te escribieron y lo que respondiste (bandeja-historial.js).
+  if (_bdj.filtro === 'historial' && typeof bdhPintar === 'function') {
+    view.innerHTML = `
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Bandeja</h2>
+          <p class="text-sm text-slate-500">Historial: todo lo que te escribieron en su app y lo que les respondiste.</p>
+        </div>
+      </div>
+      <div class="flex gap-2 mb-5 overflow-x-auto pb-1">
+        ${BDJ_FILTROS.map(([id, lab]) => `<button class="chip ${_bdj.filtro === id ? 'active' : ''}" onclick="bdjFiltro('${id}')">${lab}</button>`).join('')}
+      </div>
+      <div data-bdh></div>`;
+    bdhPintar(view.querySelector('[data-bdh]'));
+    return;
+  }
   cargando('Leyendo lo que hicieron tus clientes…');
   const d = await bdjCargar();
   const vistos = bdjVistos();
