@@ -1,0 +1,123 @@
+/* =====================================================
+   CRM · ORDEN Y LECTURA (dic 2026)
+   =====================================================
+   Una capa encima de marca-app.css y del look de crm-prueba.js, solo
+   visual (ningún id, clase ni comportamiento cambia). Lo que busca:
+     · leer cómodo: letra Figtree a 14,5 px, texto en gris carbón, lo
+       secundario en gris medio, interlineado amplio;
+     · jerarquía clara: título de página grande y negro, títulos de tarjeta
+       en 15 px semibold, etiquetas de tabla pequeñas en gris (sin mayúsculas
+       gritadas);
+     · que se sepa qué es qué: botón = relleno grafito o borde; etiqueta =
+       pastilla de color suave sin borde; filtro = pastilla con borde;
+     · blancos y fondo liso (sin los degradados de colores), colores solo
+       donde significan algo (pagado, vencido, en pausa…).
+   Se activa con body.crm-orden (lo pone marca-app.js).
+   ===================================================== */
+
+:root {
+  --o-fondo: #F6F6F4;
+  --o-superficie: #FFFFFF;
+  --o-tinta: #1F1F1F;
+  --o-texto: #2E2E31;
+  --o-suave: #6E6E73;
+  --o-tenue: #9A9AA0;
+  --o-linea: #ECECEE;
+  --o-linea-fuerte: #E2E2E5;
+  --o-cabecera: #F7F7F8;
+}
+
+/* ── Fondo liso y letra cómoda ── */
+html:has(body.crm-prueba.crm-orden), body.crm-prueba.crm-orden {
+  background: var(--o-fondo) !important;
+}
+body.crm-orden {
+  color: var(--o-texto);
+  font-size: 14.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+body.crm-orden #app-screen > header, body.crm-orden header.glass {
+  background: rgba(246,246,244,.86) !important;
+  border-bottom: 1px solid var(--o-linea) !important;
+}
+
+/* ── Títulos ── */
+body.crm-orden #view h2.text-2xl, body.crm-orden #view h1 {
+  font-size: 26px !important; font-weight: 800 !important; letter-spacing: -0.025em !important; color: var(--o-tinta) !important; line-height: 1.15 !important;
+}
+body.crm-orden #view h2.text-2xl + p, body.crm-orden #view h1 + p { color: var(--o-suave) !important; font-size: 14px !important; margin-top: 2px; }
+body.crm-orden #view h3 { font-size: 15px; font-weight: 700; color: var(--o-tinta); letter-spacing: -0.01em; }
+body.crm-orden #view .sec-title { font-size: 15px !important; font-weight: 700 !important; color: var(--o-tinta) !important; letter-spacing: -0.01em; }
+body.crm-orden #view .text-slate-500 { color: var(--o-suave) !important; }
+body.crm-orden #view .text-slate-400 { color: var(--o-tenue) !important; }
+body.crm-orden #view .text-slate-900, body.crm-orden #view .text-slate-800 { color: var(--o-tinta) !important; }
+body.crm-orden #view .text-slate-700, body.crm-orden #view .text-slate-600 { color: var(--o-texto) !important; }
+
+/* ── Tarjetas: blancas, borde fino, sombra mínima ── */
+body.crm-prueba.crm-orden .card, body.crm-prueba.crm-orden .cp-card, body.crm-prueba.crm-orden .es-card,
+body.crm-prueba.crm-orden #view .bg-white.rounded-2xl, body.crm-prueba.crm-orden #view .bg-white.rounded-xl {
+  background: var(--o-superficie) !important;
+  border: 1px solid var(--o-linea) !important;
+  box-shadow: 0 1px 2px rgba(20,20,30,.03) !important;
+}
+
+/* ── Botones: relleno grafito (principal) o borde (secundario) ── */
+body.crm-orden .btn { height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; letter-spacing: -0.005em; gap: 6px; line-height: 1; }
+body.crm-orden .btn-sm { height: 30px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
+body.crm-orden .btn-primary { background: var(--o-tinta) !important; color: #fff !important; box-shadow: none !important; }
+body.crm-orden .btn-primary:hover { background: #000 !important; }
+body.crm-orden .btn-secondary { background: #fff !important; color: var(--o-tinta) !important; border: 1px solid var(--o-linea-fuerte) !important; box-shadow: none !important; }
+body.crm-orden .btn-secondary:hover { background: #F4F4F5 !important; }
+body.crm-orden .btn-ghost { color: var(--o-suave) !important; }
+body.crm-orden .btn-ghost:hover { background: #EFEFF0 !important; color: var(--o-tinta) !important; }
+
+/* ── Etiquetas (información, no se tocan): pastilla suave, sin borde ── */
+body.crm-orden .tag, body.crm-orden .status-pill, body.crm-orden .tag-pill {
+  font-size: 12px !important; font-weight: 600 !important; padding: 3px 9px !important; border-radius: 999px !important; letter-spacing: 0;
+}
+
+/* ── Filtros (se tocan): pastilla con borde; la elegida en grafito ── */
+body.crm-orden .chip { height: 32px; padding: 0 13px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; border: 1px solid var(--o-linea-fuerte); color: var(--o-texto); background: #fff; }
+body.crm-orden .chip.active { background: var(--o-tinta); border-color: var(--o-tinta); color: #fff; }
+body.crm-orden .toggle-btn { font-size: 13px !important; font-weight: 600 !important; }
+
+/* ── Tablas: cabecera gris clara, filas altas con divisor fino ── */
+body.crm-orden #view table thead th {
+  background: var(--o-cabecera) !important; color: var(--o-suave) !important; font-size: 12px !important; font-weight: 600 !important;
+  text-transform: none !important; letter-spacing: 0 !important; border-bottom: 1px solid var(--o-linea) !important; padding-top: 11px !important; padding-bottom: 11px !important;
+}
+body.crm-orden #view table tbody td { border-bottom: 1px solid var(--o-linea); font-size: 14px; color: var(--o-texto); }
+body.crm-orden #view table tbody tr:hover > td { background-color: #FAFAFB; }
+body.crm-orden .pay-table td.name-cell a { color: var(--o-tinta) !important; font-weight: 600; }
+
+/* ── Campos ── */
+body.crm-orden #view input:not([type=checkbox]):not([type=radio]):not([type=range]), body.crm-orden #view select:not(.pay-estado), body.crm-orden #view textarea {
+  border: 1px solid var(--o-linea-fuerte); border-radius: 10px; font-size: 14px; background: #fff;
+}
+
+/* ── Menú lateral: grupos claros, texto que se lee ── */
+@media (min-width:1024px) {
+  body.crm-prueba.crm-orden .em-side { background: #1B1E23 !important; }
+  body.crm-prueba.crm-orden .em-nav .nav-item { font-size: 14.5px !important; font-weight: 500 !important; color: rgba(255,255,255,.8) !important; height: 42px; border-radius: 12px !important; }
+  body.crm-prueba.crm-orden .em-nav .nav-item.active { font-weight: 700 !important; background: #fff !important; color: #1B1E23 !important; }
+  body.crm-prueba.crm-orden .em-nav .em-nav-grupo { font-size: 11px !important; font-weight: 700 !important; letter-spacing: .1em !important; text-transform: uppercase; color: rgba(255,255,255,.42) !important; margin: 18px 12px 6px !important; }
+  body.crm-prueba.crm-orden .em-nav .em-nav-grupo:first-child { margin-top: 6px !important; }
+  body.crm-prueba.crm-orden .em-nav .em-nav-grupo[data-grupo="Principal"] { color: #F2C94C !important; }
+}
+
+/* ── «Más» plegable: cerrado muestra solo su título (y lo que esté abierto) ── */
+.em-nav.nav-mas-cerrado .nav-item[data-nav-mas]:not(.active) { display: none !important; }
+.em-nav [data-nav-mas-boton] { cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+.em-nav [data-nav-mas-boton]::after { content: ''; width: 7px; height: 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; transform: rotate(45deg); margin: -3px 4px 0 0; transition: transform .2s; }
+.em-nav.nav-mas-cerrado [data-nav-mas-boton]::after { transform: rotate(-45deg); margin-top: 0; }
+
+/* ── Pagos: los totales en una tarjeta clara (antes un bloque negro pesado) ── */
+body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 {
+  background: var(--o-superficie) !important; color: var(--o-tinta) !important; border: 1px solid var(--o-linea) !important; box-shadow: 0 1px 2px rgba(20,20,30,.03) !important;
+}
+body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-slate-300 { color: var(--o-suave) !important; }
+body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .uppercase { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 600 !important; }
+body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-emerald-300 { color: #2F7A45 !important; }
+body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-amber-300 { color: #B5611A !important; }
+body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-3xl { font-weight: 800 !important; letter-spacing: -0.02em; }

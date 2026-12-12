@@ -2880,8 +2880,8 @@ async function volverDondeEstaba() {
     await navigate(verPedido);
     return;
   }
-  // El CRM abre en «Hoy» (la cola del día, crm-prueba.js).
-  const vista = g && routes[g.vista] ? g.vista : (routes.hoy ? 'hoy' : (enMovil() ? 'seguimiento' : 'dashboard'));
+  // El CRM abre en Toques (dic 2026: es donde se entra cada día).
+  const vista = g && routes[g.vista] ? g.vista : (routes.toques ? 'toques' : routes.hoy ? 'hoy' : (enMovil() ? 'seguimiento' : 'dashboard'));
   await navigate(vista);
   // La página se pinta en dos pasadas (lo que tarda llega después): se
   // vuelve a la misma altura cuando ya hay dónde.

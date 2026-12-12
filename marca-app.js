@@ -57,12 +57,17 @@
   // El menú en grupos: lo de hoy, lo de cada cliente y lo del negocio, con
   // Ajustes al final. Los módulos añaden sus botones cuando cargan; aquí solo
   // se ordenan y se les pone el título del grupo (no cambia lo que hacen).
+  // Dic 2026: por lo que de verdad se usa. Arriba lo de todos los días
+  // (Toques primero: es donde se entra); luego los tableros y tablas globales
+  // (la vista de todos, y desde ahí uno a uno); y lo demás.
   const GRUPOS = [
-    ['Hoy', ['hoy', 'toques', 'bandeja', 'asistente', 'dashboard', 'cartera']],
-    ['Clientes', ['equipo', 'clientes', 'seguimiento', 'listado', 'enganche', 'dialogos', 'entrenamiento', 'nutricion', 'composicion', 'aprendizaje']],
-    ['Negocio', ['pagos', 'pendientes', 'negocio', 'comunidad']],
-    ['', ['ajustes', 'ia']],
+    ['Principal', ['toques', 'seguimiento', 'bandeja', 'entrenamiento', 'pagos']],
+    ['Tableros y tablas', ['equipo', 'clientes', 'nutricion', 'composicion', 'aprendizaje', 'dashboard', 'cartera', 'listado', 'enganche']],
+    ['Más', ['hoy', 'asistente', 'ia', 'dialogos', 'pendientes', 'negocio', 'comunidad']],
+    ['', ['ajustes']],
   ];
+  // Nombres en el menú (la pantalla conserva su título).
+  const NOMBRE_MENU = { nutricion: 'Alimentación', entrenamiento: 'Rutinas', ia: 'IA' };
   let ordenando = false;
   function agruparMenu() {
     const nav = document.getElementById('main-nav');
@@ -82,6 +87,8 @@
     GRUPOS.forEach(([titulo, vistas], i) => {
       const deEste = vistas.map(v => botones.find(b => b.dataset.view === v)).filter(Boolean);
       if (i === 2) botones.filter(b => !conocidos.has(b.dataset.view)).forEach(b => deEste.push(b));
+      // «Más» se pliega (lo que casi no se usa no ocupa el menú).
+      deEste.forEach(b => { if (i === 2) b.dataset.navMas = '1'; else delete b.dataset.navMas; });
       if (!deEste.length) return;
       // Lo que se despliega debajo de un botón (la lista de clientes de
       // Seguimiento) va pegado a su botón.
@@ -101,11 +108,35 @@
       g.className = 'em-nav-grupo' + (o.fin ? ' em-nav-fin' : '');
       g.dataset.grupo = o.titulo || 'fin';
       g.textContent = o.titulo;
+      if (o.titulo === 'Más') {
+        g.setAttribute('role', 'button'); g.tabIndex = 0; g.dataset.navMasBoton = '1';
+        g.title = 'Mostrar u ocultar';
+        const alternar = () => { const cerrado = !nav.classList.contains('nav-mas-cerrado'); nav.classList.toggle('nav-mas-cerrado', cerrado); try { localStorage.setItem('crm:navMas', cerrado ? '0' : '1'); } catch (e) { /* nada */ } };
+        g.addEventListener('click', alternar);
+        g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alternar(); } });
+      }
       nav.appendChild(g);
     });
     ordenando = false;
   }
-  function revisarMenu() { document.querySelectorAll('#main-nav .nav-item[data-view]').forEach(iconoNav); agruparMenu(); }
+  function nombreMenu(btn) {
+    const n = NOMBRE_MENU[btn.dataset.view]; if (!n) return;
+    for (const t of btn.childNodes) {
+      if (t.nodeType === 3 && t.textContent.trim()) { if (t.textContent.trim() !== n) t.textContent = n; return; }
+    }
+  }
+  function revisarMenu() { document.querySelectorAll('#main-nav .nav-item[data-view]').forEach(b => { iconoNav(b); nombreMenu(b); }); agruparMenu(); }
+
+  // Los botones de las pantallas sin emoji al comienzo (📅 Generar mes →
+  // Generar mes): se lee más limpio y se distingue mejor botón de etiqueta.
+  function limpiarBotones(raiz) {
+    (raiz || document).querySelectorAll('#view .btn, #view .toggle-btn').forEach(b => {
+      for (const n of b.childNodes) {
+        if (n.nodeType === 3 && n.textContent.trim()) { if (EMOJI_INICIAL.test(n.textContent)) n.textContent = n.textContent.replace(EMOJI_INICIAL, ''); break; }
+        if (n.nodeType === 1) break;
+      }
+    });
+  }
 
   // Tarjetas del inicio: el emoji grande de la esquina por su ícono.
   const KPI = { '👥': 'k_activos', '💰': 'k_cobrado', '⏳': 'k_porcobrar', '⚠️': 'k_riesgo', '⚠': 'k_riesgo' };
@@ -117,11 +148,13 @@
   }
 
   function empezar() {
-    revisarMenu(); revisarKpis();
+    document.body.classList.add('crm-orden');
+    { const nav = document.getElementById('main-nav'); let abierto = false; try { abierto = localStorage.getItem('crm:navMas') === '1'; } catch (e) { /* nada */ } if (nav && !abierto) nav.classList.add('nav-mas-cerrado'); }
+    revisarMenu(); revisarKpis(); limpiarBotones();
     const nav = document.getElementById('main-nav');
     if (nav) new MutationObserver(revisarMenu).observe(nav, { childList: true, subtree: true, characterData: true });
     const vista = document.getElementById('view');
-    if (vista) new MutationObserver(revisarKpis).observe(vista, { childList: true, subtree: true });
+    if (vista) new MutationObserver(() => { revisarKpis(); limpiarBotones(); }).observe(vista, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', empezar); else empezar();
 })();
