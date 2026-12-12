@@ -146,6 +146,23 @@ await p.waitForSelector('[data-pausa-ir]', { timeout: 6000 }).catch(() => {});
 const filaAna = () => p.locator('.pay-table tbody tr', { hasText: 'Ana COP' });
 ok('pausa pedida: dice «Pausa por aprobar» y lleva a la Bandeja', (await filaAna().locator('select[data-pagos-estado]').evaluate(s => s.options[s.selectedIndex].text)) === 'Pausa por aprobar' && (await filaAna().locator('[data-pausa-ir]').count()) === 1);
 await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-estado.png') });
+// «No generan pagos»: se marcan abajo y salen de la tabla y de los totales.
+ok('no generan pagos: la tarjeta sale debajo de la tabla', (await p.locator('[data-sin-cobro]').count()) === 1);
+await p.locator('[data-sin-cobro-elegir]').click();
+await p.locator('[data-sc-lista]').waitFor({ timeout: 5000 });
+await p.locator('[data-sc-fila="beto usd"] input').check();
+await p.locator('[data-sc-guardar]').click();
+await p.waitForTimeout(1500);
+await p.waitForSelector('[data-sin-cobro]', { timeout: 6000 }).catch(() => {});
+ok('no generan pagos: Beto queda marcado y sale de la tabla', (await cli('Beto')).sin_cobro === true && (await p.locator('.pay-table tbody tr', { hasText: 'Beto USD' }).count()) === 0 && /Beto USD/.test(await p.locator('[data-sin-cobro]').innerText()));
+await p.locator('[data-sin-cobro]').screenshot({ path: path.join(CAPTURAS, 'pagos-sin-cobro.png') }).catch(() => {});
+await p.locator('[data-sin-cobro-elegir]').click();
+await p.locator('[data-sc-lista]').waitFor({ timeout: 5000 });
+if (process.env.FOTOS) await p.screenshot({ path: path.join(CAPTURAS, 'pagos-sin-cobro-elegir.png') });
+await p.locator('[data-sc-fila="beto usd"] input').uncheck();
+await p.locator('[data-sc-guardar]').click();
+await p.waitForTimeout(1500);
+ok('no generan pagos: al quitarlo vuelve a la tabla', (await cli('Beto')).sin_cobro === false && (await p.locator('.pay-table tbody tr', { hasText: 'Beto USD' }).count()) === 1);
 // Correr los meses
 const primero = () => p.locator('.pay-table thead th[data-pagos-mes]').first().getAttribute('data-pagos-mes');
 const antes = await primero();

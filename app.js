@@ -3490,7 +3490,7 @@ routes.dashboard = async () => {
   // desde el día siguiente, sin gracia).
   const diaHoy = new Date().getDate();
   const vencidos = activos.filter(c => {
-    if (!c.dia_pago || c.dia_pago >= diaHoy) return false;
+    if (c.sin_cobro || !c.dia_pago || c.dia_pago >= diaHoy) return false;
     const p = pagosMes.find(pp => pp.cliente_id === c.id);
     if (p && (p.pagado || Number(p.monto) === 0)) return false; // pagado o mes sin cobro
     return true;
@@ -3499,7 +3499,7 @@ routes.dashboard = async () => {
 
   // Próximos 7 días (incluye el que vence HOY)
   const proximos = activos.filter(c => {
-    if (!c.dia_pago) return false;
+    if (c.sin_cobro || !c.dia_pago) return false;
     const p = pagosMes.find(pp => pp.cliente_id === c.id);
     if (p && (p.pagado || Number(p.monto) === 0)) return false; // pagado o mes sin cobro
     const diff = c.dia_pago - diaHoy;
@@ -5932,7 +5932,10 @@ routes.pagos = async () => {
   cargando();
   if (!_pagosDesde) _pagosDesde = pagSumarMes(fmt.mesActual(), -2);
   const meses = Array.from({ length: 12 }, (_, i) => pagSumarMes(_pagosDesde, i));
-  const [clientes, pagos] = await Promise.all([db.clientes.list(), db.pagos.listRango(meses[0], meses[11])]);
+  const [clientesTodos, pagos] = await Promise.all([db.clientes.list(), db.pagos.listRango(meses[0], meses[11])]);
+  // Los que no generan pagos (familia, cuentas de prueba…) no van en la tabla
+  // ni en los totales; se ven aparte, abajo (pagos-sin-cobro.js).
+  const clientes = clientesTodos.filter(c => !c.sin_cobro);
   const mesActual = fmt.mesActual();
 
   // Mapa cliente_id -> { mes -> pago }
@@ -6080,7 +6083,7 @@ async function pagPintarCobrar() {
   if (!caja.isConnected) return;
   const diaHoy = new Date().getDate();
   const pagado = (c) => { const p = pagosMes.find(pp => pp.cliente_id === c.id); return !!(p && (p.pagado || Number(p.monto) === 0)); };
-  const activos = clientes.filter(c => c.estado === 'activo' && c.dia_pago && !pagado(c));
+  const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro && c.dia_pago && !pagado(c));
   const vencidos = activos.filter(c => c.dia_pago < diaHoy && (diaHoy - c.dia_pago) > (c.dias_gracia || 0));
   const hoy = activos.filter(c => c.dia_pago === diaHoy);
   if (!vencidos.length && !hoy.length) { caja.innerHTML = ''; return; }
@@ -6278,7 +6281,7 @@ window.generarMesActual = async () => {
   if (!confirm(`¿Generar pagos pendientes para ${fmt.mesEsLargo(mesActual)}?\n\nSe creará un pago pendiente por cada cliente activo, usando el monto del último mes que pagó (o el monto de su ficha si no tiene historial).`)) return;
 
   const clientes = await db.clientes.list();
-  const activos = clientes.filter(c => c.estado === 'activo');
+  const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro);
 
   // Último pago > 0 por cliente
   const { data: ultimos } = await sb.from('pagos').select('cliente_id, monto, moneda, mes').gt('monto', 0).order('mes', { ascending: false });
@@ -6450,7 +6453,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
 }
 
 function renderPagosCards(clientes, map, mesActual) {
-  const activos = clientes.filter(c => c.estado === 'activo');
+  const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro);
   const diaHoy = new Date().getDate();
 
   const cards = activos.map(c => {
@@ -6597,7 +6600,7 @@ routes.pendientes = async () => {
   // Pagos vencidos (día de pago pasado + días de gracia, sin pago marcado).
   // Misma convención de todo el CRM: vencido desde el día SIGUIENTE al de pago.
   activos.forEach(c => {
-    if (!c.dia_pago || c.dia_pago >= diaHoy) return;
+    if (c.sin_cobro || !c.dia_pago || c.dia_pago >= diaHoy) return;
     const p = pagosMes.find(pp => pp.cliente_id === c.id);
     if (p && (p.pagado || Number(p.monto) === 0)) return; // pagado o mes sin cobro
     if ((diaHoy - c.dia_pago) <= (c.dias_gracia || 0)) return;
@@ -6625,7 +6628,7 @@ routes.pendientes = async () => {
 
   // Pagos que vencen en los próximos 7 días
   activos.forEach(c => {
-    if (!c.dia_pago) return;
+    if (c.sin_cobro || !c.dia_pago) return;
     const diff = c.dia_pago - diaHoy;
     if (diff <= 0 || diff > 7) return;
     const p = pagosMes.find(pp => pp.cliente_id === c.id);
@@ -7405,6 +7408,7 @@ function clienteForm(c = {}) {
             </select>
           </div>
           <div><label>Día de pago (1-31)</label><input id="cl-dia" type="number" min="1" max="31" value="${c.dia_pago || ''}"></div>
+          <div class="sm:col-span-2"><label class="flex items-center gap-2 cursor-pointer" style="font-weight:600;text-transform:none;letter-spacing:0;font-size:14px"><input id="cl-sin-cobro" type="checkbox" ${c.sin_cobro ? 'checked' : ''} style="width:auto"> No genera pagos <span class="text-xs text-slate-500" style="font-weight:400">(familia, cuentas de prueba: no sale en Pagos ni le llegan cobros)</span></label></div>
           <div><label>Fecha inicio</label><input id="cl-inicio" type="date" value="${c.fecha_inicio || fmt.hoy()}"></div>
           <div><label>Estado</label>
             <select id="cl-estado">
@@ -7558,6 +7562,7 @@ window.guardarCliente = async (id = null) => {
     canal_adquisicion: $('#cl-canal').value || null,
     metodo_pago_preferido: $('#cl-mpago').value || null,
     dias_gracia: $('#cl-gracia').value ? Number($('#cl-gracia').value) : 3,
+    sin_cobro: !!$('#cl-sin-cobro')?.checked,
     tags,
     notas: $('#cl-notas').value.trim() || null,
   };
@@ -7590,7 +7595,7 @@ window.guardarCliente = async (id = null) => {
 
 // Guarda un cliente tolerando que la BD aún no tenga las columnas nuevas
 // (email/telefono): si Supabase las rechaza, reintenta sin ellas y avisa.
-const COLS_NUEVAS_CLIENTE = ['email', 'telefono', 'suplementos', 'actividades_complementarias', 'grasa_pct_kcal', 'nombres_alternos', 'trato'];
+const COLS_NUEVAS_CLIENTE = ['email', 'telefono', 'suplementos', 'actividades_complementarias', 'grasa_pct_kcal', 'nombres_alternos', 'trato', 'sin_cobro'];
 async function guardarClienteSeguro(id, row) {
   // ── RENOMBRAR SIN ROMPER NADA ─────────────────────────────────────────
   // El nombre del cliente NO es solo una etiqueta: es la llave con la que
@@ -8886,7 +8891,7 @@ routes.negocio = async () => {
   // Próximos a renovar (próximos 7 días)
   const diaHoy = new Date().getDate();
   const proxRenovar = activos.filter(c => {
-    if (!c.dia_pago) return false;
+    if (c.sin_cobro || !c.dia_pago) return false;
     const diff = c.dia_pago - diaHoy;
     return diff > 0 && diff <= 7;
   });

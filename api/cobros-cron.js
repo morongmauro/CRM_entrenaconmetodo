@@ -76,8 +76,11 @@ export default async function handler(req, res) {
       return r.json();
     };
 
-    const clientes = await traer('clientes?select=id,user_id,nombre,estado,monto,moneda,fecha_inicio');
-    const activos = (clientes || []).filter(c => String(c.estado || '').toLowerCase() === 'activo');
+    // `sin_cobro` («No genera pagos») llega con migraciones/sin-cobro.sql;
+    // sin esa columna se lee como antes.
+    const clientes = await traer('clientes?select=id,user_id,nombre,estado,monto,moneda,fecha_inicio,sin_cobro')
+      .catch(() => traer('clientes?select=id,user_id,nombre,estado,monto,moneda,fecha_inicio'));
+    const activos = (clientes || []).filter(c => String(c.estado || '').toLowerCase() === 'activo' && !c.sin_cobro);
 
     const yaTiene = new Set(
       (await traer(`pagos?select=cliente_id&mes=eq.${mesObjetivo}`) || []).map(p => p.cliente_id)
