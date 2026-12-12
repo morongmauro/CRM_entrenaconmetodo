@@ -132,28 +132,25 @@ const FOTO = process.env.FOTO || '';
   await p.locator('#seg-semana').waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
   if (FOTO) { await p.screenshot({ path: path.join(CAPTURAS, `seg-barra-${FOTO}.png`) }); }
-  const enBarra = await p.evaluate(() => !!document.querySelector('#main-nav [data-nav-sub="seguimiento"] #seg-list'));
-  ok('la lista de clientes va en la barra lateral, debajo de «Seguimiento»', enBarra && await p.evaluate(() => {
-    const sub = document.querySelector('[data-nav-sub="seguimiento"]'); const prev = sub && sub.previousElementSibling;
-    return !!prev && prev.dataset.view === 'seguimiento';
-  }));
-  ok('…con cuándo fue el último seguimiento, la tarea de hoy y «Marcar»', /Sin seguimiento|Hace|Hoy/.test(await p.locator('[data-nav-sub="seguimiento"] [data-seg-li="c0"]').innerText().catch(() => ''))
-    && /1 tarea hoy/.test(await p.locator('[data-nav-sub="seguimiento"] [data-seg-li="c0"]').innerText().catch(() => ''))
-    && (await p.locator('[data-nav-sub="seguimiento"] [data-seg-li-marcar="c0"]').count()) === 1);
-  ok('pantalla 1: el seguimiento del cliente a todo el ancho (sin la columna de la lista)', await p.evaluate(() => !document.querySelector('#seg-content #seg-list')));
+  const S = '[data-st-sel] ';
+  ok('la lista de clientes va DENTRO de la página (botón «Cambiar cliente»), no en la barra lateral', await p.evaluate(() => !document.querySelector('#main-nav #seg-list') && !!document.querySelector('#seg-content [data-st-sel] #seg-list')));
+  await p.locator('[data-st-sel-btn]').click(); await p.waitForTimeout(200);
+  ok('…se abre con cuándo fue el último seguimiento, la tarea de hoy y «Marcar»', /Sin seguimiento|Hace|Hoy/.test(await p.locator(S + '[data-seg-li="c0"]').innerText().catch(() => ''))
+    && /1 tarea hoy/.test(await p.locator(S + '[data-seg-li="c0"]').innerText().catch(() => ''))
+    && (await p.locator(S + '[data-seg-li-marcar="c0"]').count()) === 1);
+  ok('pantalla 1: el seguimiento del cliente a todo el ancho (sin la columna de la lista)', await p.evaluate(() => !document.querySelector('#seg-content aside #seg-list')));
   ok('pantalla 1: trae sus tareas («Mis tareas con Ana»), y ya no la lista de todas', (await p.locator('[data-seg-tareas]').count()) === 1 && (await p.locator('[data-tc-global]').count()) === 0);
-  // Buscar en la barra.
-  await p.locator('[data-nav-sub="seguimiento"] #seg-buscar').fill('zzz');
-  ok('el buscador de la barra filtra', await p.locator('[data-nav-sub="seguimiento"] [data-seg-li="c0"]').isHidden());
-  await p.locator('[data-nav-sub="seguimiento"] #seg-buscar').fill('');
-  // Doble pantalla: Seguimiento a la izquierda y otra sección a la derecha.
+  await p.locator(S + '#seg-buscar').fill('zzz');
+  ok('el buscador filtra', await p.locator(S + '[data-seg-li="c0"]').isHidden());
+  await p.locator(S + '#seg-buscar').fill('');
+  await p.keyboard.press('Escape');
   await p.evaluate(() => splitToggle()); await p.waitForTimeout(1500);
-  ok('doble pantalla: la lista sigue en la barra y quedan dos pantallas', await p.evaluate(() => !!document.querySelector('[data-nav-sub="seguimiento"] #seg-list') && !document.querySelector('#seg-content #seg-list')));
-  await p.screenshot({ path: path.join(CAPTURAS, `seg-barra-doble${FOTO ? '-' + FOTO : ''}.png`) });
+  ok('doble pantalla: el selector sigue en la página y quedan dos pantallas', await p.evaluate(() => !!document.querySelector('[data-st-sel] #seg-list') && !document.querySelector('#main-nav #seg-list')));
+  ok('doble pantalla · Entrenamiento: sin el constructor, con «Ver / editar rutinas»', await p.evaluate(() => { const b = document.querySelector('#split-b'); return !b || _split.panel !== 'entrenamiento' || !!b.querySelector('[data-st-rutinas-panel]'); }));
   await p.evaluate(() => splitToggle()); await p.waitForTimeout(500);
   // Al salir de Seguimiento, la lista de la barra se esconde.
   await p.evaluate(() => navigate('pagos')); await p.waitForTimeout(600);
-  ok('fuera de Seguimiento la lista de la barra no se ve', !(await p.locator('[data-nav-sub="seguimiento"]').isVisible().catch(() => false)));
+  ok('fuera de Seguimiento no queda lista en la barra', !(await p.locator('[data-nav-sub="seguimiento"]').isVisible().catch(() => false)));
   ok('sin errores de JavaScript', errores.length === 0, errores.join(' | '));
   await ctx.close();
 }

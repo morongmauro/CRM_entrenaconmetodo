@@ -160,6 +160,9 @@ export default async function handler(req, res) {
   // pide al cliente, en una lista corta para confirmar (no hay streaming: es
   // una extracción breve y se contesta en JSON).
   if (req.body && req.body.modo === 'pedidos') return extraerPedidos(req, res);
+  // Modo «clave»: de lo que el coach anotó de un cliente (Anotar), lo que
+  // importa para el próximo toque: acciones pendientes y cosas por recordar.
+  if (req.body && req.body.modo === 'clave') return extraerClave(req, res);
 
   try {
     const { analisis, extra, guia, nivel } = req.body || {};
@@ -297,5 +300,52 @@ async function extraerPedidos(req, res) {
     return res.status(200).json({ pedidos, modelo: N.modelo, uso: data.usage || null });
   } catch (e) {
     return res.status(500).json({ error: 'No pude leer el mensaje' });
+  }
+}
+
+
+// ── Lo clave de lo anotado ───────────────────────────────────────────────
+const SYSTEM_CLAVE = `Eres el asistente de un coach de entrenamiento y nutrición. Recibes lo que el coach
+anotó de UN cliente (lo que el cliente le contó por WhatsApp o en persona), con fecha, y sus tareas abiertas.
+Devuelve lo CLAVE para su próximo toque, en español, frases cortas (máx. 14 palabras), sin inventar nada:
+- "accion": algo concreto que el coach quedó en hacer o debe hacer (ajustar, enviar, revisar, preguntar).
+- "salud": molestia, dolor, lesión o enfermedad que hay que preguntar cómo sigue.
+- "recordar": dato de contexto que conviene tener presente al escribirle (viaje, trabajo, evento, gusto).
+Máximo 5 puntos, lo más reciente y accionable primero. Si algo ya se cerró o resolvió, no lo pongas.
+Responde SOLO JSON: {"clave":[{"tipo":"accion|salud|recordar","texto":"..."}]}`;
+
+async function extraerClave(req, res) {
+  const notas = Array.isArray(req.body && req.body.notas) ? req.body.notas.slice(0, 30) : [];
+  const tareas = Array.isArray(req.body && req.body.tareas) ? req.body.tareas.slice(0, 15) : [];
+  if (!notas.length && !tareas.length) return res.status(200).json({ clave: [] });
+  const lineas = [
+    ...notas.map(n => `- ${String(n.fecha || '').slice(0, 10)} [${String(n.tipo || 'nota').slice(0, 20)}${n.estado === 'cerrado' && n.tipo !== 'conversacion' ? ', cerrado' : ''}] ${String(n.texto || '').slice(0, 400)}`),
+    ...(tareas.length ? ['', 'Tareas abiertas del coach:', ...tareas.map(t => `- ${String(t.descripcion || '').slice(0, 200)}${t.fecha_limite ? ` (para ${String(t.fecha_limite).slice(0, 10)})` : ''}`)] : []),
+  ].join('\n');
+  const N = resolverNivel('rapido');
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: N.modelo,
+        max_tokens: 500,
+        ...(N.modelo === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}),
+        system: SYSTEM_CLAVE,
+        messages: [{ role: 'user', content: `Hoy: ${String((req.body && req.body.hoy) || '').slice(0, 10)}\n\nLo anotado:\n${lineas}` }],
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return res.status(r.status).json({ error: data.error?.message || 'Anthropic API error' });
+    const out = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    const m = out.match(/\{[\s\S]*\}/);
+    const j = m ? JSON.parse(m[0]) : { clave: [] };
+    const clave = (Array.isArray(j.clave) ? j.clave : []).slice(0, 5).map(x => ({
+      tipo: ['accion', 'salud', 'recordar'].includes(x.tipo) ? x.tipo : 'recordar',
+      texto: String(x.texto || '').slice(0, 160),
+    })).filter(x => x.texto);
+    return res.status(200).json({ clave, modelo: N.modelo });
+  } catch (e) {
+    return res.status(500).json({ error: 'No pude leer las notas' });
   }
 }

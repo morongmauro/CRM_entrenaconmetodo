@@ -133,10 +133,13 @@ const nombreAbierto = (p) => p.evaluate(() => {
   const li = document.querySelector('[data-seg-li].activo, #seg-list .ring-1');
   return li ? (li.dataset.segLi || li.dataset.segCli) : null;
 });
+// La lista va en el selector de la página: se abre con «Cambiar cliente».
+const abrirLista = async (p) => p.evaluate(() => { const pan = document.querySelector('[data-st-sel-pan]'); if (pan && pan.hidden) stSelToggle(true); });
 const ir = async (p) => {
   await p.evaluate(() => { try { localStorage.setItem('crm:segModo', 'semana'); } catch (e) {} navigate('seguimiento'); });
-  await p.locator('[data-seg-li]').first().waitFor({ timeout: 15000 });
+  await p.locator('[data-seg-li]').first().waitFor({ state: 'attached', timeout: 15000 });
   await p.waitForTimeout(600);
+  await abrirLista(p);
 };
 {
   console.log('\ndos pestañas');
@@ -153,10 +156,11 @@ const ir = async (p) => {
 
   // Ctrl+clic en Carla: se abre en otra pestaña; la primera sigue en Beto
   const nueva = ctx.waitForEvent('page');
+  await abrirLista(p);
   await p.locator('[data-seg-li="c2"]').first().click({ modifiers: ['Control'] });
   const p2 = await nueva;
   await p2.locator('#app-screen').waitFor({ state: 'visible', timeout: 20000 });
-  await p2.locator('[data-seg-li]').first().waitFor({ timeout: 15000 });
+  await p2.locator('[data-seg-li]').first().waitFor({ state: 'attached', timeout: 15000 });
   await p2.waitForTimeout(1000);
   ok('Ctrl+clic abre a Carla en otra pestaña', await nombreAbierto(p2) === 'c2', await nombreAbierto(p2));
   ok('…y la primera pestaña sigue en Beto', await nombreAbierto(p) === 'c1', await nombreAbierto(p));

@@ -4222,10 +4222,14 @@ async function renderSegFocus(clientes, allSegs, ultPorCliente) {
   // doble pantalla, la otra sección). En el teléfono, en la mesa de trabajo
   // o con la barra escondida, sigue aquí.
   const mesaYa = _segMesa && !enMovil();
-  const enBarra = segListaEnBarra(mesaYa);
+  // En el computador la lista va DENTRO de la página: un botón con el
+  // cliente y una pestaña que se abre con el buscador (seguimiento-tabs.js).
+  // En el teléfono y en la mesa de trabajo, la lista de siempre.
+  const conSelector = !mesaYa && !enMovil() && typeof stSelectorHTML === 'function';
+  const enBarra = !conSelector && segListaEnBarra(mesaYa);
   const listaHTML = U ? segListaHTML(clientes, U, _selectedClienteId) : ordenados.map(c => clienteSidebarItem(c, ultPorCliente[c.id])).join('');
   segPintarBarra(enBarra ? listaHTML : null);
-  const sidebar = enBarra ? '' : `
+  const sidebar = enBarra || conSelector ? '' : `
     <aside class="col-span-12 lg:col-span-4 card h-fit">
       <div class="relative mb-3">
         <input id="seg-buscar" class="pl-9" placeholder="Buscar cliente…" oninput="filtrarClientesSidebar(this.value)">
@@ -4236,10 +4240,11 @@ async function renderSegFocus(clientes, allSegs, ultPorCliente) {
       </div>
     </aside>
   `;
-  const anchoCliente = enBarra ? 'col-span-12' : 'col-span-12 lg:col-span-8';
+  const anchoCliente = enBarra || conSelector ? 'col-span-12' : 'col-span-12 lg:col-span-8';
+  const selector = conSelector ? stSelectorHTML(cliente, listaHTML) : '';
 
   if (!cliente) {
-    $('#seg-content').innerHTML = `<div class="grid grid-cols-12 gap-4" data-seg-grid data-seg-movil="lista">${sidebar}<div class="${anchoCliente} card text-slate-500">Selecciona un cliente${enBarra ? ' en la barra de la izquierda' : ''}.</div></div>`;
+    $('#seg-content').innerHTML = `<div class="grid grid-cols-12 gap-4" data-seg-grid data-seg-movil="lista">${sidebar}${selector ? `<div class="col-span-12">${selector}</div>` : ''}<div class="${anchoCliente} card text-slate-500">Selecciona un cliente${enBarra ? ' en la barra de la izquierda' : ''}.</div></div>`;
     const sl0 = $('#seg-list'); if (sl0 && prevScroll) sl0.scrollTop = prevScroll;
     return;
   }
@@ -4264,6 +4269,7 @@ async function renderSegFocus(clientes, allSegs, ultPorCliente) {
   const points = segs.slice(0, 8).reverse().map(helpers.promedioAdh).filter(v => v !== null);
   const sparkPoints = points.length >= 2 ? points.map((v, i) => `${(i / (points.length - 1)) * 100},${24 - v * 2.4}`).join(' ') : '';
 
+  window._stSegs = { id: cliente.id, segs };
   const mesa = _segMesa && !enMovil();
   document.body.classList.toggle('seg-mesa-on', mesa);
   $('#seg-content').innerHTML = `${mesa ? `
@@ -4274,8 +4280,10 @@ async function renderSegFocus(clientes, allSegs, ultPorCliente) {
       </div>` : ''}
     <div class="grid grid-cols-12 gap-4 ${mesa ? 'seg-mesa-grid' : ''}" data-seg-grid data-seg-movil="${_segMovil}">
       ${mesa ? `<section class="seg-mesa-col">${sidebar}</section>` : sidebar}
-      <div class="${anchoCliente} space-y-4 ${mesa ? 'seg-mesa-col' : ''}">
+      <div class="${anchoCliente} space-y-4 ${mesa ? 'seg-mesa-col' : ''}" data-st-col>
+        ${selector}
         ${segCabeceraHTML(cliente)}
+        ${_segModo !== 'dialogo' && typeof stTabsHTML === 'function' ? stTabsHTML() : ''}
         <div class="seg-modo" data-seg-modo>
           <button type="button" class="${_segModo === 'semana' ? 'active' : ''}" data-seg-modo-btn="semana" onclick="segModo('semana')">Semana</button>
           <button type="button" class="${_segModo === 'dialogo' ? 'active' : ''}" data-seg-modo-btn="dialogo" onclick="segModo('dialogo')">Diálogo</button>
@@ -4283,31 +4291,31 @@ async function renderSegFocus(clientes, allSegs, ultPorCliente) {
         ${_segModo === 'dialogo' ? '<div class="card" id="seg-dialogo"><div class="es-vacio">Armando su diálogo…</div></div>' : `
         ${esArmazonHTML(cliente, { sinMensajes: mesa })}
 
-        <div class="text-xs font-bold text-slate-500 uppercase tracking-wider px-1 pt-2">Más de ${escapeHtml(String(cliente.nombre || '').split(/\s+/)[0])}</div>
-        <details class="card" data-seg-adherencia>
+        <div class="text-xs font-bold text-slate-500 uppercase tracking-wider px-1 pt-2" data-st-de="entreno comida composicion">Más de ${escapeHtml(String(cliente.nombre || '').split(/\s+/)[0])}</div>
+        <details class="card" data-seg-adherencia data-st-de="entreno">
           <summary class="cursor-pointer text-xs font-bold text-slate-500 uppercase tracking-wider">Adherencia y alineación · últimas semanas</summary>
           <div class="mt-3">${clienteHeaderCard(cliente, segs, promAdh, tend, tendColor, sparkPoints)}</div>
         </details>
 
-        <details class="card">
+        <details class="card" data-st-de="comida">
           <summary class="cursor-pointer text-xs font-bold text-slate-500 uppercase tracking-wider">🥗 Historial de meta nutricional y macros</summary>
           <div class="mt-3">${historialMetasHTML(cliente, metasCliente, { max: 12 })}</div>
         </details>
 
-        <details class="card">
+        <details class="card" data-st-de="composicion">
           <summary class="cursor-pointer text-xs font-bold text-slate-500 uppercase tracking-wider">📏 Historial de peso y composición corporal</summary>
           <div class="mt-3">${historialCorporalHTML(cliente, medsCliente, {})}</div>
         </details>
 
-        ${typeof pfPanel === 'function' ? `<details class="card" data-seg-progreso>
+        ${typeof pfPanel === 'function' ? `<details class="card" data-seg-progreso data-st-de="entreno">
           <summary class="cursor-pointer text-xs font-bold text-slate-500 uppercase tracking-wider">📈 Progreso de fuerza · gráficas por ejercicio y por patrón</summary>
           <div class="mt-3" id="seg-pf"></div>
         </details>` : ''}
 
-        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider px-1 pt-2">Timeline · ${segs.length} semana(s)</h4>
+        ${typeof stTabsHTML === 'function' ? '' : `<h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider px-1 pt-2">Timeline · ${segs.length} semana(s)</h4>
         <div class="space-y-3 em-timeline">
-          ${segs.length === 0 ? '<div class="card text-sm text-slate-500 text-center py-8">Sin registros aún. <button class="text-emerald-600 font-semibold" onclick="abrirNuevoSeguimiento(\''+cliente.id+'\')">+ Crear el primero</button></div>' : segs.map(s => seguimientoCard(s, coachPorSeg[s.id] || [])).join('')}
-        </div>`}
+          ${segs.length === 0 ? '<div class="card text-sm text-slate-500 text-center py-8">Sin registros aún.</div>' : segs.map(s => seguimientoCard(s, coachPorSeg[s.id] || [])).join('')}
+        </div>`}`}
       </div>
       ${mesa ? '<section class="seg-mesa-col"><div class="es-card" data-es-mensajes><div class="es-k">Mensajes</div></div></section>' : ''}
     </div>${mesa ? '</div>' : ''}

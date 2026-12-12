@@ -1237,8 +1237,6 @@ function esAreasHTML(c, sk, sinMensajes) {
     ${saAreaHTML('fuerza', 4, `<div class="sa-card" data-sa-fuerza></div><div data-sa-fuerza-sob style="margin-top:12px"></div>`)}
     ${saAreaHTML('composicion', 5, `<div data-sa-composicion><div class="es-card es-sk"></div></div>`)}
     ${saAreaHTML('meta', 6, `<div data-sa-meta><div class="es-card es-sk"></div></div>`)}
-    ${saCajaHTML(c)}
-    ${sinMensajes ? '' : `<div class="es-card" data-es-mensajes style="margin-top:14px"><div class="es-k">Mensajes</div>${sk}</div>`}
     ${saCerrarHTML()}`;
 }
 

@@ -91,6 +91,8 @@ function saSemanaISO(lunes) {
 
 // ── El armazón: la barra y las 6 áreas (lo pone esArmazonHTML) ───────────
 function saBarraHTML() {
+  // Las pestañas (seguimiento-tabs.js) reemplazan esta barra.
+  if (typeof stTabsHTML === 'function') return '<div data-sa-barra hidden></div>';
   return `<div class="sa-barra" data-sa-barra>
     <b data-sa-revisado>Revisado 0 de 6</b>
     ${SA_AREAS.map(([k, t]) => `<button type="button" class="sa-chip" data-sa-chip="${k}" onclick="saIr('${k}')" style="background:${SA_TONO.gris[0]};color:${SA_TONO.gris[1]}">${t}</button>`).join('')}
@@ -562,9 +564,22 @@ window.saFijarMeta = async () => {
 // ── La caja para escribirle ──────────────────────────────────────────────
 // Lo que pidas se detecta en tu texto (IA, al dejar de escribir) y lo
 // confirmas o corriges antes de enviar.
-window.saUsar = (texto, pedidos = []) => {
+window.saUsar = async (texto, pedidos = []) => {
   const t = document.getElementById('sa-texto');
-  if (!t) return;
+  // Sin la caja para escribirle: se copia para pegarlo en WhatsApp y queda
+  // en su historial con lo que le pediste (para revisarlo la próxima vez).
+  if (!t) {
+    const c = _sa.cliente;
+    try { await navigator.clipboard.writeText(texto); } catch (e) { /* sin portapapeles */ }
+    if (c && typeof segRegistrar === 'function') await segRegistrar(c.id, { origen: 'escrito', titulo: 'Mensaje copiado', texto });
+    const peds = (pedidos || []).filter(p => String(p.texto || '').trim());
+    if (c && peds.length && !_sa.sinTablaPed) {
+      const { error } = await sb.from('seguimiento_pedidos').insert(peds.map(p => ({ cliente_id: c.id, fecha: fmt.hoy(), tipo: p.tipo, texto: String(p.texto).trim().slice(0, 160), objetivo: p.objetivo || {}, estado: 'pendiente' })));
+      if (error) _sa.sinTablaPed = true;
+    }
+    toast('Copiado. Pégalo en WhatsApp: queda en su historial');
+    return;
+  }
   t.value = (t.value.trim() ? t.value.trim() + '\n\n' : '') + texto;
   // Los que vienen de un botón (pedir video, medición…) se quedan aunque se vuelva a detectar.
   _sa.detectado = [...(_sa.detectado || []), ...pedidos.map(p => ({ ...p, manual: true }))];
