@@ -75,7 +75,10 @@ const r = await p.evaluate(() => ({
   falta: document.querySelector('[data-pagos-falta] .text-3xl').textContent,
   filas: Object.fromEntries([...document.querySelectorAll('[data-pagos-fila]')].map(f => [f.dataset.pagosFila, [...f.querySelectorAll('td')].map(td => td.textContent.trim())])),
 }));
-const col = new Date().getMonth() + 1; // la columna del mes (después del título)
+// La tabla muestra 12 meses seguidos desde 2 meses atrás: el mes en curso es
+// la 3.ª columna de meses (después del título).
+const col = await p.evaluate((mes) => [...document.querySelectorAll('.pay-table thead th[data-pagos-mes]')].findIndex(th => th.dataset.pagosMes === mes) + 1, MES);
+ok('tabla: 12 meses seguidos, con el mes en curso en la 3.ª columna', col === 3 && (await p.locator('.pay-table thead th[data-pagos-mes]').count()) === 12, String(col));
 ok('Ya pagaron: 280.000', num(r.cobrado) === 280000, r.cobrado);
 ok('Falta por pagar: Beto 100 USD × 4.000 + Carla 50 USD (sin cobro generado) × 4.000 = 600.000', num(r.falta) === 600000, r.falta);
 ok('Total a recibir del mes: 880.000', num(r.total) === 880000, r.total);
@@ -86,6 +89,21 @@ const fila = await p.evaluate(() => [...document.querySelectorAll('.pay-table tb
 ok('total año de Beto (USD) en pesos: 400.000', num(fila) === 400000, fila);
 await p.screenshot({ path: path.join(CAPTURAS, 'pagos-totales.png') });
 await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-totales-tabla.png') });
+// El estado se cambia desde su etiqueta.
+const filaBeto = () => p.locator('.pay-table tbody tr', { hasText: 'Beto USD' });
+ok('estado: la etiqueta es un selector (Activo · En pausa · Finalizado)', (await filaBeto().locator('select[data-pagos-estado]').count()) === 1
+  && (await filaBeto().locator('select[data-pagos-estado] option').allTextContents()).join(',') === 'Activo,En pausa,Finalizado');
+await filaBeto().locator('select[data-pagos-estado]').selectOption('pausa');
+await p.waitForFunction(() => { const s = [...document.querySelectorAll('.pay-table tbody tr')].find(tr => tr.textContent.includes('Beto USD'))?.querySelector('select[data-pagos-estado]'); return s && s.value === 'pausa' && s.classList.contains('status-hold'); }, null, { timeout: 8000 }).catch(() => {});
+const guardado = await p.evaluate(async () => { invalidarCache('clientes'); return (await db.clientes.list()).find(c => c.nombre.includes('Beto'))?.estado; });
+ok('estado: «En pausa» queda guardado en el cliente', guardado === 'pausa', String(guardado));
+await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-estado.png') });
+// Correr los meses
+const primero = () => p.locator('.pay-table thead th[data-pagos-mes]').first().getAttribute('data-pagos-mes');
+const antes = await primero();
+await p.locator('[data-pagos-rango] button[title="3 meses adelante"]').click(); await p.waitForTimeout(500);
+const despues = await primero();
+ok('meses: › corre la tabla 3 meses (y cruza de año)', despues > antes && (await p.locator('[data-pagos-rango] button', { hasText: 'Hoy' }).count()) === 1, `${antes} → ${despues}`);
 ok('sin errores', errores.length === 0, errores.join(' | '));
 await b.close(); servidor.close();
 console.log(mal ? `\n${mal} MAL` : '\ntodo bien');

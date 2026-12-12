@@ -1562,6 +1562,12 @@ let _pagosView = 'table';
 let _avisosApp = null;      // { [nombre]: {due, motivo, meses, visto, …} }
 let _avisosAppError = null;
 let _pagosYear = new Date().getFullYear();
+// La tabla de Pagos muestra 12 meses seguidos que cruzan de año: desde 2 meses
+// atrás hasta 9 adelante (en diciembre: oct, nov, dic y ya el año siguiente).
+// Las flechas la corren de 3 en 3 meses; «Hoy» la vuelve a poner.
+const pagSumarMes = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+let _pagosDesde = null;
+const pagDesdeInicial = () => pagSumarMes(new Date().toISOString().slice(0, 7), -2);
 let _pendientesFilter = 'todos';
 
 // =====================================================
@@ -3055,6 +3061,13 @@ const db = {
     async remove(id) { await sb.from('clientes').delete().eq('id', id); invalidarCache('clientes', 'seguimientos', 'pagos', 'pendientes', 'mediciones', 'metas'); },
   },
   pagos: {
+    // Un rango de meses ('2026-10' a '2027-09'): la tabla de Pagos cruza de año.
+    async listRango(desde, hasta) {
+      return cacheDatos(`pagos:rango:${desde}:${hasta}`, async () => {
+        const { data } = await sb.from('pagos').select('*').gte('mes', desde).lte('mes', hasta);
+        return data || [];
+      });
+    },
     async listAnio(anio) {
       return cacheDatos(`pagos:anio:${anio}`, async () => {
         const { data } = await sb.from('pagos').select('*').gte('mes', `${anio}-01`).lte('mes', `${anio}-12`);
@@ -5917,8 +5930,9 @@ window.togglePendienteCtx = async (id, estado, clienteId, semana) => {
 // =====================================================
 routes.pagos = async () => {
   cargando();
-  const [clientes, pagos] = await Promise.all([db.clientes.list(), db.pagos.listAnio(_pagosYear)]);
-  const meses = Array.from({ length: 12 }, (_, i) => `${_pagosYear}-${String(i + 1).padStart(2, '0')}`);
+  if (!_pagosDesde) _pagosDesde = pagSumarMes(fmt.mesActual(), -2);
+  const meses = Array.from({ length: 12 }, (_, i) => pagSumarMes(_pagosDesde, i));
+  const [clientes, pagos] = await Promise.all([db.clientes.list(), db.pagos.listRango(meses[0], meses[11])]);
   const mesActual = fmt.mesActual();
 
   // Mapa cliente_id -> { mes -> pago }
@@ -5966,7 +5980,7 @@ routes.pagos = async () => {
   // el cron solo; esto es por si el cron no está configurado todavía, o falló,
   // o alguien entró antes de que corriera. Solo aparece cuando de verdad
   // faltan, y solo en el año en curso.
-  const anioActual = String(new Date().getFullYear()) === String(_pagosYear);
+  const anioActual = meses.includes(mesActual);
   const sinCobro = anioActual
     ? clientes.filter(c => c.estado === 'activo' && !map[c.id]?.[mesActual]
         && !(String(c.fecha_inicio || '').slice(0, 7) > mesActual))
@@ -5980,16 +5994,17 @@ routes.pagos = async () => {
       </div>
       <div class="flex items-center gap-3 flex-wrap">
         <div class="bg-slate-200 rounded-xl p-1 flex gap-1" data-pagos-vistas>
-          <button class="toggle-btn ${_pagosView === 'table' ? 'active' : ''}" onclick="switchPagView('table')">Tabla anual</button>
+          <button class="toggle-btn ${_pagosView === 'table' ? 'active' : ''}" onclick="switchPagView('table')">Tabla 12 meses</button>
           <button class="toggle-btn ${_pagosView === 'cards' ? 'active' : ''}" onclick="switchPagView('cards')">Cards del mes</button>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="generarMesActual()" title="Crea pagos pendientes del mes actual basado en el último monto de cada cliente">📅 Generar mes</button>
         <button class="btn btn-secondary btn-sm" onclick="enviarRecordatoriosPago()" title="Envía un push de recordatorio de pago a TODOS los clientes en deuda (con push activo). Te muestra la lista antes de enviar.">🔔 Recordatorio de pago</button>
         <button class="btn btn-ghost btn-sm" onclick="verHistorialPago()" title="Ver a quiénes y qué día se enviaron recordatorios de pago">🗒️ Historial</button>
-        <div class="flex items-center gap-1">
-          <button class="btn btn-ghost" onclick="cambiarAnio(-1)">‹</button>
-          <span class="font-semibold px-2">${_pagosYear}</span>
-          <button class="btn btn-ghost" onclick="cambiarAnio(1)">›</button>
+        <div class="flex items-center gap-1" data-pagos-rango>
+          <button class="btn btn-ghost" onclick="pagMoverMeses(-3)" title="3 meses atrás">‹</button>
+          <span class="font-semibold px-2" data-pagos-rango-texto>${fmt.mesEs(meses[0])} ${meses[0].slice(0, 4)} – ${fmt.mesEs(meses[11])} ${meses[11].slice(0, 4)}</span>
+          <button class="btn btn-ghost" onclick="pagMoverMeses(3)" title="3 meses adelante">›</button>
+          ${meses[0] !== pagSumarMes(mesActual, -2) ? '<button class="btn btn-secondary btn-sm" onclick="pagMoverMeses(0)">Hoy</button>' : ''}
         </div>
       </div>
     </div>
@@ -6024,7 +6039,7 @@ routes.pagos = async () => {
           ${sinCobroMonto > 0 ? `<div class="text-xs text-slate-300 mt-1">incluye ${fmt.moneyCop(sinCobroMonto)} de cobros aún sin generar</div>` : ''}
         </div>
         <div>
-          <div class="text-xs uppercase tracking-wide text-slate-300 font-semibold">Acumulado año</div>
+          <div class="text-xs uppercase tracking-wide text-slate-300 font-semibold">Total de estos 12 meses</div>
           <div class="text-3xl font-bold mt-1">${fmt.moneyCop(totalAnio)}</div>
         </div>
       </div>
@@ -6246,6 +6261,17 @@ window.guardarProrroga = async (clienteId, hasta) => {
 
 window.switchPagView = (which) => { _pagosView = which; routes.pagos(); };
 window.cambiarAnio = (d) => { _pagosYear += d; routes.pagos(); };
+window.pagMoverMeses = (n) => { _pagosDesde = n === 0 ? pagSumarMes(fmt.mesActual(), -2) : pagSumarMes(_pagosDesde || pagSumarMes(fmt.mesActual(), -2), n); routes.pagos(); };
+// Estado del cliente desde la etiqueta de la tabla de Pagos.
+window.pagCambiarEstado = async (id, estado, sel) => {
+  const c = (await db.clientes.list()).find(x => String(x.id) === String(id));
+  if (!c || c.estado === estado) return;
+  const nombre = { activo: 'Activo', pausa: 'En pausa', finalizado: 'Finalizado' }[estado] || estado;
+  if (estado === 'finalizado' && !confirm(`¿Finalizar a ${c.nombre}?\n\nDeja de salir en Pagos y en las listas de clientes activos. Puedes volver a activarlo desde su ficha.`)) { if (sel) sel.value = c.estado; return; }
+  await db.clientes.update(id, { estado });
+  toast(`${c.nombre}: ${nombre}`);
+  routes.pagos();
+};
 
 window.generarMesActual = async () => {
   const mesActual = fmt.mesActual();
@@ -6287,10 +6313,11 @@ function sortByEstado(a, b) {
 function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT = {}, faltaMesT = {}) {
   const activos = clientes.filter(c => c.estado !== 'finalizado').sort(sortByEstado);
   const diaHoy = new Date().getDate();
+  const mesHoy = fmt.mesActual();
   $('#pagos-content').innerHTML = `
     <div class="card overflow-hidden p-0">
       <div class="flex items-center justify-between px-5 py-3 border-b border-slate-100 flex-wrap gap-2">
-        <h3 class="font-semibold text-slate-900">Tabla anual · ${_pagosYear}</h3>
+        <h3 class="font-semibold text-slate-900">Tabla de pagos · ${fmt.mesEsLargo(meses[0])} a ${fmt.mesEsLargo(meses[11])}</h3>
         <div class="flex gap-2 text-xs">
           <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-100"></span><span class="text-slate-500">Pagado</span></span>
           <span class="flex items-center gap-1.5" title="Aún no llega su día de pago (o es hoy)"><span class="w-3 h-3 rounded bg-amber-100"></span><span class="text-slate-500">Pendiente (no llega su día)</span></span>
@@ -6306,8 +6333,8 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
               <th>Estado</th>
               <th>Día</th>
               <th title="Lo que la app del cliente le está mostrando AHORA sobre su pago, y si ya lo vio">En su app</th>
-              ${meses.map(m => `<th>${fmt.mesEs(m)}</th>`).join('')}
-              <th>Total año</th>
+              ${meses.map((m, i) => `<th class="${m === mesHoy ? 'pay-th-hoy' : ''}" data-pagos-mes="${m}">${fmt.mesEs(m)}${i === 0 || m.endsWith('-01') ? `<div class="text-[10px] font-normal text-slate-400">${m.slice(0, 4)}</div>` : ''}</th>`).join('')}
+              <th>Total</th>
             </tr>
           </thead>
           <tbody>
@@ -6344,13 +6371,13 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                     // se marcaba vencido aunque la fecha hubiera pasado —
                     // misma convención que las cards y que el recordatorio
                     // que le llega al cliente en su Mealtracker.
-                    const vencido = monthNum < mesActualNum ||
-                      (monthNum === mesActualNum && c.dia_pago && diaHoy > c.dia_pago);
+                    const vencido = m < mesHoy ||
+                      (m === mesHoy && c.dia_pago && diaHoy > c.dia_pago);
                     cls = vencido ? 'pay-overdue' : 'pay-pending';
                     val = fmtVal(p.monto);
                     // Solo sumar pendientes al total anual si el cliente está activo
                     if (c.estado === 'activo') totalFila += copConv(p.monto, monedaCel);
-                  } else if (monthNum < mesActualNum) {
+                  } else if (m < mesHoy) {
                     // Mes pasado SIN cobro registrado. No es deuda: es un mes
                     // en el que esta persona no tuvo coaching. Antes se pintaba
                     // rojo como si debiera, y eso era lo que hacía que una
@@ -6358,7 +6385,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                     cls = 'pay-future';
                     val = '—';
                     titleExtra = ' · sin cobro registrado (no tuvo coaching ese mes)';
-                  } else if (monthNum === mesActualNum) {
+                  } else if (m === mesHoy) {
                     // Este mes todavía sin cobro generado. Tampoco es deuda —
                     // ámbar de recordatorio, nunca rojo, y sin inventar el
                     // monto: el que manda es el que tú registres.
@@ -6377,7 +6404,9 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                       <a class="text-emerald-700 cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</a>
                       <div class="text-xs text-slate-400 font-normal">${c.moneda}</div>
                     </td>
-                    <td class="px-2"><span class="status-pill ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}"><span class="w-1.5 h-1.5 rounded-full ${c.estado === 'activo' ? 'bg-emerald-500' : c.estado === 'pausa' ? 'bg-orange-500' : 'bg-slate-500'}"></span>${c.estado}</span></td>
+                    <td class="px-2"><select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">
+                      ${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select></td>
                     <td class="px-2 text-center text-slate-600">${c.dia_pago || '—'}</td>
                     ${celdaAvisoApp(c)}
                     ${celdas}

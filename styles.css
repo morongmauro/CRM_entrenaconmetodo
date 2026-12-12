@@ -907,3 +907,13 @@ summary.list-none { list-style: none; }
 .ns-fila-tag { margin: 3px 0 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ns-fila-tag .ns-tag { white-space: normal; }
 .ns-fila-cambiar { border: 0; background: none; padding: 0; font: inherit; font-size: .72rem; font-weight: 700; color: #3C7BD6; cursor: pointer; }
+
+/* Pagos: el estado se cambia desde su etiqueta (es un selector con forma de etiqueta). */
+select.pay-estado { -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font-family: inherit; line-height: 1.3; padding: 0.2rem 1.35rem 0.2rem 0.6rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.45rem center; min-height: 0; height: auto; width: auto; box-shadow: none; }
+select.pay-estado:hover { filter: brightness(0.96); }
+select.pay-estado:focus { outline: 2px solid #3C7BD6; outline-offset: 1px; }
+.pay-table th.pay-th-hoy { color: #1F1F1F; background: #FFF4D6 !important; }
+select.pay-estado.status-active { background-color: #d1fae5 !important; color: #065f46 !important; }
+select.pay-estado.status-hold { background-color: #fed7aa !important; color: #9a3412 !important; }
+select.pay-estado.status-end { background-color: #e5e7eb !important; color: #374151 !important; }
+select.pay-estado { border: 0 !important; box-shadow: none !important; font-weight: 700 !important; font-size: 12px !important; border-radius: 999px !important; }
