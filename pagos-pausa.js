@@ -206,15 +206,59 @@ window.pzConfirmarReactivar = async () => {
 
 // ── En la tabla de Pagos: si una pausa movió su corte, el viejo y el nuevo ──
 // Debajo del día de pago: «27 dic → 12 ene». Lee las pausas aprobadas.
+async function pzLeerPausas() {
+  try {
+    const { data, error } = await sb.from('ausencias').select('id,cliente_id,desde,hasta,motivo,pausa,pausa_cambios,anulada_en').is('anulada_en', null);
+    return error ? [] : (data || []).filter(a => a.pausa === 'aprobada' || a.pausa === 'pendiente');
+  } catch (e) { return []; }
+}
+
+// Mientras está fuera (vacaciones, viaje…), su etiqueta dice «En pausa · vuelve …»
+// sin cambiar su estado guardado: el día que vuelve, sola, otra vez «Activo».
+function pzPausaHoyEn(filas, hoy = fmt.hoy()) {
+  const out = {};
+  filas.forEach(a => {
+    const d = String(a.desde).slice(0, 10), h = String(a.hasta).slice(0, 10);
+    if (d <= hoy && h >= hoy && (!out[a.cliente_id] || a.pausa === 'aprobada')) out[a.cliente_id] = a;
+  });
+  return out;
+}
+function pzEtiquetaPausa(a) {
+  const vuelve = typeof ausCorta === 'function' ? ausCorta(AUS_SUMAR(String(a.hasta).slice(0, 10), 1)) : '';
+  const motivo = a.pausa_cambios && a.pausa_cambios.sin_fecha ? 'Pausa' : typeof ausMotivo === 'function' ? ausMotivo(a.motivo) : 'Fuera';
+  return a.pausa === 'aprobada'
+    ? { texto: `En pausa · vuelve ${vuelve}`, title: `${motivo} del ${typeof ausRango === 'function' ? ausRango(a) : ''}. Vuelve el ${vuelve}: ese día pasa sola a «Activo».` }
+    : { texto: 'Pausa por aprobar', title: `${motivo} del ${typeof ausRango === 'function' ? ausRango(a) : ''}. Pidió pausa: apruébala en la Bandeja.` };
+}
+function pzMarcarEstados(filas) {
+  const hoyPausa = pzPausaHoyEn(filas);
+  document.querySelectorAll('select[data-pagos-estado]').forEach(sel => {
+    const a = hoyPausa[sel.dataset.pagosEstado];
+    const op = sel.querySelector('option[value="activo"]');
+    sel.parentElement.querySelector('.pz-pausa-ir')?.remove();
+    if (!a || sel.value !== 'activo' || !op) return;
+    const e = pzEtiquetaPausa(a);
+    op.textContent = e.texto;
+    sel.classList.remove('status-active'); sel.classList.add('status-hold');
+    sel.dataset.pausaHoy = a.pausa; sel.title = e.title;
+    if (a.pausa === 'pendiente') sel.insertAdjacentHTML('afterend', `<a class="pz-pausa-ir" data-pausa-ir onclick="navigate('bandeja')">Aprobar en Bandeja</a>`);
+  });
+  document.querySelectorAll('[data-estado-cliente]').forEach(pill => {
+    const a = hoyPausa[pill.dataset.estadoCliente];
+    if (!a || !pill.classList.contains('status-active')) return;
+    const e = pzEtiquetaPausa(a);
+    pill.classList.remove('status-active'); pill.classList.add('status-hold');
+    pill.dataset.pausaHoy = a.pausa; pill.title = e.title;
+    pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>${escapeHtml(e.texto)}`;
+  });
+}
+
 async function pzCortesPagos() {
   const celdas = document.querySelectorAll('[data-pagos-dia]');
-  if (!celdas.length) return;
-  let filas = [];
-  try {
-    const { data, error } = await sb.from('ausencias').select('id,cliente_id,desde,hasta,motivo,pausa,pausa_cambios,anulada_en').eq('pausa', 'aprobada').is('anulada_en', null);
-    if (error) return;
-    filas = data || [];
-  } catch (e) { return; }
+  if (!celdas.length && !document.querySelector('[data-estado-cliente]')) return;
+  const todas = await pzLeerPausas();
+  pzMarcarEstados(todas);
+  const filas = todas.filter(a => a.pausa === 'aprobada');
   const ult = {};
   filas.forEach(a => {
     const p = a.pausa_cambios && a.pausa_cambios.pago;
@@ -234,4 +278,8 @@ async function pzCortesPagos() {
   if (typeof routes === 'undefined' || typeof routes.pagos !== 'function') return;
   const original = routes.pagos;
   routes.pagos = async (...args) => { const r = await original(...args); pzCortesPagos().catch(() => {}); return r; };
+  if (typeof routes.clientes === 'function') {
+    const orig2 = routes.clientes;
+    routes.clientes = async (...args) => { const r = await orig2(...args); pzCortesPagos().catch(() => {}); return r; };
+  }
 })();

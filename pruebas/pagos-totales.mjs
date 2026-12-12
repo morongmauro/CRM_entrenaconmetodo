@@ -133,6 +133,18 @@ ok('vacaciones: queda como pausa aprobada de 16 días, y Carla sigue activa', av
 await p.waitForSelector('[data-pagos-corte-cambio]', { timeout: 6000 }).catch(() => {});
 const diaCarla = await filaCarla().locator('[data-pagos-dia]').innerText();
 ok('pagos: debajo del día sale su corte viejo → nuevo', (await filaCarla().locator('[data-pagos-corte-cambio] s').count()) === 1 && /antes[\s\S]*nuevo/.test(diaCarla), diaCarla);
+const selCarla = filaCarla().locator('select[data-pagos-estado]');
+const txtSelCarla = await selCarla.evaluate(s => s.options[s.selectedIndex].text);
+ok('vacaciones hoy: su etiqueta dice «En pausa · vuelve …» (sin cambiar su estado)', /^En pausa · vuelve /.test(txtSelCarla) && (await selCarla.getAttribute('data-pausa-hoy')) === 'aprobada' && (await cli('Carla')).estado === 'activo', txtSelCarla);
+// Una pausa pedida por el cliente que aún no apruebas: «Pausa por aprobar».
+await p.evaluate(async (hoy) => {
+  const ana = TABLAS_FALSAS.clientes.find(c => c.nombre === 'Ana COP');
+  TABLAS_FALSAS.ausencias.push({ id: 'aus-ana', cliente_id: ana.id, motivo: 'viaje', desde: hoy, hasta: hoy, pausa: 'pendiente', origen: 'cliente', anulada_en: null });
+  await routes.pagos();
+}, hoyISO);
+await p.waitForSelector('[data-pausa-ir]', { timeout: 6000 }).catch(() => {});
+const filaAna = () => p.locator('.pay-table tbody tr', { hasText: 'Ana COP' });
+ok('pausa pedida: dice «Pausa por aprobar» y lleva a la Bandeja', (await filaAna().locator('select[data-pagos-estado]').evaluate(s => s.options[s.selectedIndex].text)) === 'Pausa por aprobar' && (await filaAna().locator('[data-pausa-ir]').count()) === 1);
 await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-estado.png') });
 // Correr los meses
 const primero = () => p.locator('.pay-table thead th[data-pagos-mes]').first().getAttribute('data-pagos-mes');

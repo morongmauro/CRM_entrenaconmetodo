@@ -7116,7 +7116,7 @@ routes.clientes = async () => {
                 <div class="font-bold text-slate-900 truncate">${escapeHtml(c.nombre)}</div>
                 <div class="text-xs text-slate-500 truncate">${escapeHtml(c.ciudad || c.profesion || '—')}</div>
               </div>
-              <span class="status-pill ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}"><span class="w-1.5 h-1.5 rounded-full ${c.estado === 'activo' ? 'bg-emerald-500' : c.estado === 'pausa' ? 'bg-orange-500' : 'bg-slate-500'}"></span>${c.estado}</span>
+              <span class="status-pill ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-estado-cliente="${c.id}"><span class="w-1.5 h-1.5 rounded-full ${c.estado === 'activo' ? 'bg-emerald-500' : c.estado === 'pausa' ? 'bg-orange-500' : 'bg-slate-500'}"></span>${c.estado}</span>
             </div>
             <div class="space-y-1.5 text-sm">
               <div class="flex justify-between"><span class="text-slate-500">Mensualidad</span><span class="font-medium">${fmt.money(c.monto, c.moneda)}</span></div>
