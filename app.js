@@ -3955,7 +3955,8 @@ const _split = {
 // de scroll.
 try {
   const guardado = JSON.parse(localStorage.getItem('em_split') || 'null');
-  if (guardado && window.innerWidth >= SPLIT_ANCHO_MIN) {
+  // La doble pantalla se quitó del Seguimiento: no se restaura.
+  if (false && guardado && window.innerWidth >= SPLIT_ANCHO_MIN) {
     _split.on = !!guardado.on;
     if (SPLIT_PANELES.some(([id]) => id === guardado.panel)) _split.panel = guardado.panel;
   }
@@ -4096,22 +4097,15 @@ routes.seguimiento = async () => {
         <p class="text-sm text-slate-500">Tu seguimiento de la semana, cliente por cliente</p>
       </div>
       <div class="flex items-center gap-3 flex-wrap" data-seg-controles>
-        <div class="bg-slate-200 rounded-xl p-1 flex gap-1">
-          <button class="toggle-btn ${_segView === 'focus' ? 'active' : ''}" onclick="switchSegView('focus')">Por cliente</button>
-          <button class="toggle-btn ${_segView === 'board' ? 'active' : ''}" onclick="switchSegView('board')">Vista panel</button>
-        </div>
         <button class="btn btn-secondary" data-seg-mesa-btn onclick="segMesa(true)" title="Seguimiento a pantalla completa: clientes, su semana y los mensajes lado a lado (Esc para salir)">⛶ Mesa de trabajo</button>
-        <button class="btn btn-split ${_split.on ? 'btn-primary' : 'btn-secondary'}" onclick="splitToggle()" title="Seguimiento a la izquierda y otra sección a la derecha, con el mismo cliente">
-          ${_split.on ? '◧ Una pantalla' : '◫ Doble pantalla'}
-        </button>
-        <button class="btn btn-primary" onclick="abrirNuevoSeguimiento(_selectedClienteId)">+ Nueva semana</button>
       </div>
     </div>
     <div id="seg-content"></div>
   `;
 
-  if (_segView === 'focus' || enMovil()) renderSegFocus(clientes, allSegs, ultPorCliente);
-  else renderSegBoard(clientes, allSegs);
+  // Siempre «por cliente»: la vista panel y «Nueva semana» se quitaron (las
+  // semanas se registran solas; las de antes se abren desde Timeline).
+  renderSegFocus(clientes, allSegs, ultPorCliente);
   };
 
   // Pintar = Seguimiento en su columna (la única, o la izquierda) y, si la

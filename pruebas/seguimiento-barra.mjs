@@ -144,10 +144,9 @@ const FOTO = process.env.FOTO || '';
   ok('el buscador filtra', await p.locator(S + '[data-seg-li="c0"]').isHidden());
   await p.locator(S + '#seg-buscar').fill('');
   await p.keyboard.press('Escape');
-  await p.evaluate(() => splitToggle()); await p.waitForTimeout(1500);
-  ok('doble pantalla: el selector sigue en la página y quedan dos pantallas', await p.evaluate(() => !!document.querySelector('[data-st-sel] #seg-list') && !document.querySelector('#main-nav #seg-list')));
-  ok('doble pantalla · Entrenamiento: sin el constructor, con «Ver / editar rutinas»', await p.evaluate(() => { const b = document.querySelector('#split-b'); return !b || _split.panel !== 'entrenamiento' || !!b.querySelector('[data-st-rutinas-panel]'); }));
-  await p.evaluate(() => splitToggle()); await p.waitForTimeout(500);
+  ok('sin «Nueva semana», «Vista panel» ni «Doble pantalla»', await p.evaluate(() => { const t = (document.querySelector('[data-seg-controles]') || {}).textContent || ''; return !/Nueva semana|Vista panel|Doble pantalla/.test(t); }));
+  await p.locator('[data-seg-controles]').screenshot({ path: path.join(CAPTURAS, 'seguimiento-controles.png') }).catch(() => {});
+
   // Al salir de Seguimiento, la lista de la barra se esconde.
   await p.evaluate(() => navigate('pagos')); await p.waitForTimeout(600);
   ok('fuera de Seguimiento no queda lista en la barra', !(await p.locator('[data-nav-sub="seguimiento"]').isVisible().catch(() => false)));
