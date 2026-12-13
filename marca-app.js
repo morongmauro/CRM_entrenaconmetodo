@@ -64,7 +64,7 @@
   const GRUPOS = [
     ['Principal', ['toques', 'seguimiento', 'bandeja', 'entrenamiento', 'pagos']],
     ['Tableros y tablas', ['equipo', 'clientes', 'nutricion', 'tablero-entreno', 'composicion', 'aprendizaje', 'dashboard', 'cartera', 'listado', 'enganche']],
-    ['Más', ['hoy', 'asistente', 'ia', 'dialogos', 'pendientes', 'negocio', 'comunidad']],
+    ['Más', ['hoy', 'asistente', 'dialogos', 'pendientes', 'negocio', 'comunidad']],
     ['', ['ajustes']],
   ];
   // Nombres en el menú (la pantalla conserva su título).
@@ -82,7 +82,7 @@
     // botón «Agente», en todas las pantallas) salen del menú (no se pierde
     // nada: Diálogos sigue en la ficha y en Seguimiento; las tareas, en
     // Seguimiento y en «Lo clave»; Hoy lo cubre Toques).
-    ['dashboard', 'cartera', 'listado', 'enganche', 'hoy', 'dialogos', 'pendientes', 'asistente'].forEach(v => {
+    ['dashboard', 'cartera', 'listado', 'enganche', 'hoy', 'dialogos', 'pendientes', 'asistente', 'ia'].forEach(v => {
       const b = nav.querySelector(`:scope > .nav-item[data-view="${v}"]`);
       if (b && b.style.display !== 'none') b.style.setProperty('display', 'none', 'important');
     });
