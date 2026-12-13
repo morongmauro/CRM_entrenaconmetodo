@@ -78,10 +78,11 @@
     // sigue en el HTML (los módulos lo clonan para crear los suyos), oculto.
     // Cartera, Listado y Enganche quedaron dentro de «Equipo» (equipo.js),
     // como vistas: sus botones también se ocultan.
-    // Dic 2026: «Hoy», «Diálogos» y «Actividades» salen del menú (no se pierde
+    // Dic 2026: «Hoy», «Diálogos», «Actividades» y «Asistente» (ahora es el
+    // botón «Agente», en todas las pantallas) salen del menú (no se pierde
     // nada: Diálogos sigue en la ficha y en Seguimiento; las tareas, en
     // Seguimiento y en «Lo clave»; Hoy lo cubre Toques).
-    ['dashboard', 'cartera', 'listado', 'enganche', 'hoy', 'dialogos', 'pendientes'].forEach(v => {
+    ['dashboard', 'cartera', 'listado', 'enganche', 'hoy', 'dialogos', 'pendientes', 'asistente'].forEach(v => {
       const b = nav.querySelector(`:scope > .nav-item[data-view="${v}"]`);
       if (b && b.style.display !== 'none') b.style.setProperty('display', 'none', 'important');
     });

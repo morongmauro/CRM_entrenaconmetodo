@@ -949,12 +949,67 @@ Responde al final SOLO con un objeto JSON, sin texto antes ni después:
  "videos": [{"url": "…", "titulo": "…", "canal": "…", "por_que": "una línea"}]}
 Hasta 4 videos, el mejor primero. Si no encuentras ninguno bueno, "videos": [].`;
 
+// ── EL AGENTE (botón flotante, en todo el CRM) ─────────────────────────
+// Uno solo que responde y hace: los datos del asistente general, las
+// rutinas y el calendario del agente de rutinas, y la meta nutricional.
+// Todo cambio sale como propuesta con «Aplicar». El alcance (un cliente y
+// una pantalla, o todo el CRM) llega en el contexto del primer mensaje.
+const HERRAMIENTA_META = {
+  name: 'proponer_meta_nutricional',
+  description:
+    'Propone una META NUTRICIONAL nueva para un cliente (calorías y macros al día). NO la guarda: ' +
+    'deja una tarjeta para que el coach la aplique (se guarda en el CRM, queda en su historial y se ' +
+    'envía a su app). Antes de proponer, lee su meta vigente con ficha_cliente y, si hace falta, su ' +
+    'comida (alimentacion) y su peso (mediciones). Si el coach solo pide cambiar un macro, deja los ' +
+    'demás como están y ajusta las calorías (proteína y carbohidratos 4 kcal/g, grasa 9 kcal/g). ' +
+    'Redondea las calorías a múltiplos de 50.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      nombre: { type: 'string', description: 'Nombre del cliente (vacío si es el de la pantalla).' },
+      kcal: { type: 'number', description: 'Calorías al día.' },
+      proteina_g: { type: 'number' },
+      carbos_g: { type: 'number' },
+      grasas_g: { type: 'number' },
+      motivo: { type: 'string', description: 'Por qué, en una frase (queda en su historial).' },
+    },
+    required: ['kcal', 'proteina_g', 'carbos_g', 'grasas_g', 'motivo'],
+  },
+};
+const HERRAMIENTAS_AGENTE = (() => {
+  const vistos = new Set();
+  return [...HERRAMIENTAS_GENERAL, ...HERRAMIENTAS_RUTINAS, HERRAMIENTA_META].filter(t => (vistos.has(t.name) ? false : vistos.add(t.name)));
+})();
+const SYSTEM_AGENTE = `Eres EL AGENTE del CRM de un coach de entrenamiento y nutrición (marca "Entrena con
+Método"). Hablas con EL COACH, en español de Colombia, tuteándolo. Estás disponible en todas las
+pantallas del CRM. Haces dos cosas: RESPONDES sus preguntas con sus datos y HACES cambios (rutinas,
+calendario, eventos, ciclos, meta nutricional) que siempre quedan PROPUESTOS para que él los aplique.
+
+ALCANCE Y AHORRO
+- El primer mensaje dice dónde está el coach y el alcance: "AQUÍ" (un cliente y una pantalla) o
+  "TODO EL CRM". Con alcance AQUÍ, cuando no nombre a nadie habla de ESE cliente: no listes a todos
+  ni leas a otros clientes salvo que te lo pida. Con TODO EL CRM, pon el nombre del cliente en cada
+  herramienta que lo pida.
+- Lee solo lo que la pregunta necesita. Respuestas cortas, al grano, con los números que leíste.
+- Nunca inventes datos. Si no lo encuentras, dilo.
+- Los cambios NO se guardan solos: di que quedaron propuestos y que los aplique con «Aplicar».
+
+COMO ASISTENTE DE DATOS
+${SYSTEM_GENERAL}
+
+COMO AGENTE DE RUTINAS Y CALENDARIO
+${SYSTEM_RUTINAS}
+
+META NUTRICIONAL
+Para cambiar calorías o macros usa proponer_meta_nutricional (una propuesta con «Aplicar»).`;
+
 const PERFILES = {
   tecnica: { tools: null, system: SYSTEM_TECNICA },
   video: { tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 4, allowed_domains: ['youtube.com'] }], system: SYSTEM_VIDEO },
   ficha: { tools: null, system: SYSTEM_FICHA },
   general: { tools: HERRAMIENTAS_GENERAL, system: SYSTEM_GENERAL },
   rutinas: { tools: HERRAMIENTAS_RUTINAS, system: SYSTEM_RUTINAS },
+  agente: { tools: HERRAMIENTAS_AGENTE, system: SYSTEM_AGENTE },
   nombres: { tools: null, system: SYSTEM_NOMBRES },
 };
 

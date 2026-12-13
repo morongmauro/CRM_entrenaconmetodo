@@ -556,9 +556,13 @@ routes.toques = async () => {
     return `<div class="tq-hw${S.actual ? ' act' : ''}${k === 2 && !S.actual ? ' sel' : ''}" data-tq-hist-semana="${S.lunes}"><div class="tq-hw-t"><span>${S.actual ? 'Esta semana' : tqRango(S.lunes)}</span><b>${x.diasToque} día${x.diasToque === 1 ? '' : 's'}</b></div>${x.tipos.length ? `<div class="tq-hw-n" data-tq-hw-tipos>${x.tipos.length} tipo${x.tipos.length === 1 ? '' : 's'}: ${x.tipos.map(([k]) => TQ_TIPO[k].toLowerCase()).join(', ')}</div>` : ''}${tqEtiquetas(x, S.actual)}</div>`;
   }).join('')}</div>`;
   const fila = (f) => `<tr data-tq-cliente="${f.c.id}" data-tq-estado="${f.estado}" data-tq-grupo="${f.grupo}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
-      <td class="lis-nom tq-nom-cel" onclick="tqHistorial('${f.c.id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<div><b>${escapeHtml(f.c.nombre)}</b><div class="tq-sub" data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</div>${f.grupo !== 'pausa' && D.actual ? `<div class="tq-sub" data-tq-proximo>Próximo: ${f.prox <= D.hoy ? '<b style="color:#B25E1E">hoy</b>' : tqDiaCorto(f.prox)}</div>` : ''}</div></td>
+      <td class="lis-nom tq-nom-cel" onclick="tqHistorial('${f.c.id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<div><b>${escapeHtml(f.c.nombre)}</b><div class="tq-sub" data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</div>${f.grupo !== 'pausa' && D.actual ? `<div class="tq-sub" data-tq-proximo>Próximo: ${f.prox <= D.hoy ? '<b style="color:#B25E1E">hoy</b>' : tqDiaCorto(f.prox)}</div>` : ''}${'' /* acciones */}<div class="tq-acc tq-acc-nom" onclick="event.stopPropagation()">
+        ${f.debe ? `<button type="button" class="cp-btn" data-tq-responder onclick="tqResponder('${f.c.id}')">Responder</button>` : `<a class="cp-btn" data-tq-seg-pestana href="?seg=${encodeURIComponent(f.c.id)}" target="_blank" rel="noopener" title="Abre su seguimiento en otra pestaña">Seguimiento</a>`}
+        ${D.actual && f.grupo !== 'pausa' ? `<button type="button" class="cp-btn s" data-tq-ya onclick="tqYaToque('${f.c.id}')" title="Le escribiste por fuera del CRM (tu WhatsApp, en persona): cuenta como toque de hoy">Ya lo toqué</button>` : ''}
+        <button type="button" class="cp-btn s" onclick="tqPedirVideo('${f.c.id}')">Pedir video</button>
+      </div></div></td>
       <td data-tq="estado">${estadoCel(f)}</td>
-      <td data-tq-col="escribio" style="min-width:190px"><div data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${f.c.id}')" title="Toca para leer sus mensajes" style="min-width:190px">${celdaCanal(f.escApp)}${(() => {
+      <td data-tq-col="escribio"><div data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${f.c.id}')" title="Toca para leer sus mensajes" style="min-width:190px">${celdaCanal(f.escApp)}${(() => {
         const { msj } = tqBandeja(f.c.id, D.lunes, evtSumarDias(D.lunes, 6));
         return msj.slice(0, 2).map(x => `<div class="tq-sub" data-tq-msj style="color:#1F1F1F;margin-top:3px">«${escapeHtml(tqCorto(x.detalle, 60))}» <span style="color:#8A8A90">${tqDiaCorto(x.fecha)}</span></div>`).join('')
           + (msj.length > 2 ? `<div class="tq-sub">y ${msj.length - 2} más</div>` : '') + (f.escApp || msj.length ? '<div class="tq-sub tq-wa-mas">leer</div>' : '');
@@ -584,11 +588,7 @@ routes.toques = async () => {
       <td data-tq-col="pendientes"><div data-tq="pendientes">${D.actual && typeof ppCelda === 'function' ? ppCelda(f) : '<span class="tq-cero">—</span>'}</div>
         <div data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${f.c.id}')" title="Toca para revisar sus videos">${celdaVid(f)}<div class="tq-sub tq-wa-mas">revisar</div></div></td>
       <td data-tq="dicho">${D.actual && typeof qtCeldaToques === 'function' ? qtCeldaToques(f) : '<span class="tq-cero">—</span>'}</td>
-      <td><div class="tq-acc">
-        ${f.debe ? `<button type="button" class="cp-btn" data-tq-responder onclick="tqResponder('${f.c.id}')">Responder</button>` : `<a class="cp-btn" data-tq-seg-pestana href="?seg=${encodeURIComponent(f.c.id)}" target="_blank" rel="noopener" title="Abre su seguimiento en otra pestaña">Seguimiento</a>`}
-        ${D.actual && f.grupo !== 'pausa' ? `<button type="button" class="cp-btn s" data-tq-ya onclick="tqYaToque('${f.c.id}')" title="Le escribiste por fuera del CRM (tu WhatsApp, en persona): cuenta como toque de hoy">Ya lo toqué</button>` : ''}
-        <button type="button" class="cp-btn s" onclick="tqPedirVideo('${f.c.id}')">Pedir video</button>
-      </div></td></tr>`;
+      </tr>`;
   const tarjeta = (k, n, titulo, sub) => `<button type="button" class="tq-falta-card${_tq.filtro === k ? ' on' : ''}" data-tq-filtro="${k}" onclick="tqFiltro('${_tq.filtro === k ? 'todos' : k}')"><b>${n}</b><span>${titulo}</span><small>${sub}</small></button>`;
   view.innerHTML = `
     <div class="mb-3"><h2 class="text-2xl font-bold text-slate-900">Toques de la semana</h2>
@@ -617,7 +617,7 @@ routes.toques = async () => {
       <label class="tq-orden">Ordenar <select data-tq-orden onchange="tqOrden(this.value)">${TQ_ORDENES.map(([k, t]) => `<option value="${k}" ${_tq.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <div class="card lis-tabla-caja" data-tq-tabla>
-      <table class="lis-tabla tq-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Estado</th><th>Te escribió</th><th>Tus toques ${deSemana}</th><th class="tp-th">Entrenamiento</th><th class="tp-th">Alimentación</th><th class="tp-th">Aprendizaje</th><th>Pendientes</th><th>Qué tocar</th><th></th></tr></thead>
+      <table class="lis-tabla tq-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Estado</th><th>Te escribió</th><th>Tus toques ${deSemana}</th><th class="tp-th">Entrenamiento</th><th class="tp-th">Alimentación</th><th class="tp-th">Aprendizaje</th><th>Pendientes</th><th>Qué tocar</th></tr></thead>
       <tbody>${lista.map(fila).join('')}</tbody></table>
       ${lista.length ? '' : '<p class="text-sm text-slate-500" style="padding:0 16px 16px">Nadie en este filtro.</p>'}
       <p class="text-sm text-slate-500" style="padding:0 16px 16px" data-tq-sin-coincidencia hidden>Nadie con ese nombre en este filtro.</p>
@@ -625,15 +625,15 @@ routes.toques = async () => {
     <details class="tq-que mt-3" data-tq-leyenda open><summary>Qué cuenta en cada columna</summary>
       <div class="tq-que-g">
         <div><b>Entrenamiento · Alimentación · Aprendizaje</b>Cómo va esa semana (entrenos y cardio; días que registró y calorías y proteína contra su meta; lo que leyó) y lo último que le dijiste de cada tema. Toca la casilla y se abre su pestaña para ver el detalle y gestionarlo.</div>
-        <div><b>Tus toques</b>Un toque es un día en que le escribiste algo: seguimiento, pedirle video, responder su nota (o marcarla «Listo» en la Bandeja) o abrir su WhatsApp desde el CRM. Si el mismo día haces dos cosas, cuenta 1. En la semana: <span class="tq-dia t">L</span> lo tocaste ese día, <span class="tq-dia s">L</span> te escribió.</div>
+        <div><b>Tus toques</b>Un toque es un día en que le escribiste algo (si le escribes desde tu teléfono, toca «Ya lo toqué»): seguimiento, pedirle video, responder su nota (o marcarla «Listo» en la Bandeja) o abrir su WhatsApp desde el CRM. Si el mismo día haces dos cosas, cuenta 1. En la semana: <span class="tq-dia t">L</span> lo tocaste ese día, <span class="tq-dia s">L</span> te escribió.</div>
         <div><b>Seguimiento semanal</b>Hecho si esta semana le mandaste el seguimiento (lo copiaste desde el CRM) o tocaste «Marcar hecho». «Esta semana no»: ya lo tocaste y no está frío; esta semana no cuenta como pendiente y la próxima sí. El botón «Seguimiento» lo abre en otra pestaña.</div>
         <div><b>Te escribió</b>En la app: sus notas (las de la Bandeja). Por WhatsApp: lo que registras tú tocando esa casilla. En rojo si todavía no le respondes; abrir su WhatsApp o responderle en la app cuenta como respuesta.</div>
-        <div><b>Subió en la app</b>El peso, la composición y las fotos que registró en su app esa semana (lo mismo que llega a la Bandeja). Toca para verlo en Composición. En «Te escribió en la app» ves sus mensajes; toca para leerlos completos.</div>
-        <div><b>Últimas 3 semanas</b>Un recuadro por semana (el azul es esta) con los días que lo tocaste y lo que pasó: <span class="tq-et az">Seguimiento</span> <span class="tq-et na">Pedí N videos</span> <span class="tq-et na">N por llegar</span> <span class="tq-et gr">Revisé N</span> <span class="tq-et am">Esta semana no</span> <span class="tq-et ro">Sin toque</span>. Toca el nombre o los recuadros para ver su historial de 6 semanas, día por día. Arriba eliges qué semana ver en la tabla.</div>
-        <div><b>Ciclo</b>La semana del ciclo en que va y los días que le faltan. En la última semana, si ya le salió en la app el aviso de que pronto cambia de ciclo (la ventana que ve una sola vez, el primer día que abre la app esa semana); antes, el día en que le va a salir.</div>
-        <div><b>Pendientes por pedir</b>Fotos, peso y medidas: solo cuando su app ya le mostró el recordatorio y lleva 1 semana o más sin hacerlo. Video: si empezó ciclo nuevo o lleva 6 semanas sin mandar; y si se lo pediste hace una semana y no llega, <span class="tq-et ro">Recordar</span> abre su WhatsApp con el recordatorio. <span class="tq-et na">Toca pedir</span>: «Pedir» abre su WhatsApp con el mensaje (el video, con el ejercicio que elijas) y «Ya lo pedí» lo marca si se lo pediste por otro lado. <span class="tq-et gr">Pedido</span>: esperando; si te lo mandó por WhatsApp, «Ya lo entregó». <span class="tq-et ve">Entregado</span>: se marca solo cuando llega por la app.</div>
-        <div><b>Videos</b>Toca la casilla para revisarlos: «Bien», «A mejorar», «Llegó», «Quitar» o pedir más. El cuadro de arriba «con videos por revisar» deja solo a los que tienen algo por revisar.</div>
-        <div><b>Semáforo</b><b class="tq-r">Rojo</b>: le debes respuesta, o 15 días o más sin un toque tuyo. <b class="tq-a">Amarillo</b>: 8 a 14 días sin toque, o 4 días o más con toque en los últimos 7 (mejor esperar). <b class="tq-v">Verde</b>: bien.</div>
+        <div><b>Te escribió · subió en la app</b>El peso, la composición y las fotos que registró en su app esa semana (lo mismo que llega a la Bandeja). Toca para verlo en Composición. En «Te escribió en la app» ves sus mensajes; toca para leerlos completos.</div>
+        <div><b>Historial</b>Toca el nombre del cliente: sus últimas 6 semanas, día por día, con lo que le dijiste y lo que pasó (lo que antes era «Últimas 3 semanas»).</div>
+        <div><b>Entrenamiento · ciclo</b>La semana del ciclo en que va y los días que le faltan. En la última semana, si ya le salió en la app el aviso de que pronto cambia de ciclo (la ventana que ve una sola vez, el primer día que abre la app esa semana); antes, el día en que le va a salir.</div>
+        <div><b>Pendientes · por pedir</b>Fotos, peso y medidas: solo cuando su app ya le mostró el recordatorio y lleva 1 semana o más sin hacerlo. Video: si empezó ciclo nuevo o lleva 6 semanas sin mandar; y si se lo pediste hace una semana y no llega, <span class="tq-et ro">Recordar</span> abre su WhatsApp con el recordatorio. <span class="tq-et na">Toca pedir</span>: «Pedir» abre su WhatsApp con el mensaje (el video, con el ejercicio que elijas) y «Ya lo pedí» lo marca si se lo pediste por otro lado. <span class="tq-et gr">Pedido</span>: esperando; si te lo mandó por WhatsApp, «Ya lo entregó». <span class="tq-et ve">Entregado</span>: se marca solo cuando llega por la app.</div>
+        <div><b>Pendientes · videos</b>Toca la casilla para revisarlos: «Bien», «A mejorar», «Llegó», «Quitar» o pedir más. El cuadro de arriba «con videos por revisar» deja solo a los que tienen algo por revisar.</div>
+        <div><b>Estado</b><b class="tq-r">Responder</b>: te escribió y no le has contestado. <b class="tq-a">Te toca</b>: pasó su tiempo sin un toque tuyo (las primeras 4 semanas, cada 3 días; después, cada 7). <b class="tq-v">Al día</b>: lo tocaste a tiempo (si lo tocaste 4 días o más esta semana, dice que puedes esperar). <b>Pausa</b>: está de viaje o vacaciones. «Próximo» (debajo del nombre) es cuándo le toca.</div>
       </div>
     </details>`;
   if (_tq.buscar) tqBuscar(_tq.buscar);
@@ -702,7 +702,18 @@ routes.toques = async () => {
   .tq-wa-mas{color:#3C7BD6;font-weight:700;opacity:0}
   .tq-wa-cel:hover .tq-wa-mas,.tq-vid-cel:hover .tq-wa-mas{opacity:1}
   .tq-acc .cp-btn{padding:5px 10px;font-size:12px;text-align:center}
-  .tq-tabla{min-width:1376px}
+  .tq-tabla{min-width:0;width:100%}
+  @media (max-width:760px){.tq-tabla{min-width:1300px}}
+  .tq-tabla td.tp-td{min-width:150px}
+  .tq-tabla td.lis-nom > div{max-width:170px}
+  .tq-acc-nom{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .tq-acc-nom .cp-btn{padding:5px 10px;font-size:12px}
+  .tq-tabla [data-tq-col="escribio"]{min-width:150px!important}
+  /* Sin rayas vacías: lo que no tiene nada no ocupa lugar. */
+  .tq-tabla [data-tq="escribio-app"]:has(> .tq-cero:only-child),.tq-tabla [data-tq="subio"]:has(> .tq-cero:only-child){display:none}
+  .tq-tabla [data-tq="escribio-app"]:has(> .tq-cero:only-child) + [data-tq]{margin-top:0;padding-top:0;border-top:0}
+  /* Los entrenos ya salen arriba en Entrenamiento: aquí solo cuándo abrió la app. */
+  .tq-tabla [data-tq="entreno"] [data-tq="su-semana"] .tq-nw{display:none}
   .tq-tabla td{min-width:0;vertical-align:middle;font-size:13.5px}
   .tq-tabla th{text-transform:none;letter-spacing:0;font-size:11.5px;line-height:1.2;vertical-align:bottom}
   .tq-tabla td.lis-nom{min-width:180px}

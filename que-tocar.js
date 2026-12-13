@@ -296,6 +296,8 @@ function qtEstado(p, R, lunes) {
   .qt-tab td:last-child{text-align:left;color:#55565B;font-size:12.5px;padding-left:8px}
   .qt-raya{color:#C9C5BC}
   .qt-celda{min-width:230px}
+  .qt-celda.qt-compacta{min-width:130px}.qt-compacta .qt-filas{display:none}
+  .qt-sug{font-size:13px;line-height:1.3}.qt-sug b{display:block;font-size:13.5px}
   .qt-fila{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:1px 0}
   .qt-fila span:first-child{font-size:12px;color:#55565B}
   .qt-nunca{font-size:11px;color:#B8B4AA}
@@ -462,6 +464,10 @@ window.qtCeldaToques = (f) => {
   }).join('');
   const al = qtAlerta(R);
   const marcadas = L.marcas.filter(x => qtDia(x.fecha) >= lunes).length;
-  return `<div class="qt-celda" data-qt-celda>${filas}${al ? `<div class="qt-al">${qtEsc(al)}</div>` : ''}
+  // En Toques (Dic 2026): el tema sugerido, el que hace más no le tocas;
+  // el detalle por tema ya sale en Entrenamiento y Alimentación.
+  const sug = QT_TEMAS.map(([k]) => ({ k, d: R[k].ult ? qtEntre(R[k].ult.fecha, hoy) : 9999 })).sort((x, y) => y.d - x.d)[0];
+  const sugHTML = sug ? `<div class="qt-sug" data-qt-sugerido="${sug.k}">Sugerido: <b>${QT_NOM[sug.k].corto}</b><span class="tq-sub">${sug.d >= 9999 ? 'nunca se lo has tocado' : `hace ${sug.d} días`}</span></div>` : '';
+  return `<div class="qt-celda qt-compacta" data-qt-celda>${sugHTML}<div class="qt-filas">${filas}</div>${al ? `<div class="qt-al">${qtEsc(al)}</div>` : ''}
     <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><button type="button" class="cp-btn s" data-qt-abrir onclick="event.stopPropagation();qtAbrir('${f.c.id}')">Qué tocar</button>${marcadas ? `<span class="tq-sub">${marcadas} tocado${marcadas === 1 ? '' : 's'} esta semana</span>` : ''}</div></div>`;
 };
