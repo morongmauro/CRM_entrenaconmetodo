@@ -157,6 +157,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('tr[data-tq-cliente="c2"] [data-tq-nhf-deshacer]').click(); await p.waitForTimeout(1500);
   ok(`${tag} · «deshacer» la vuelve a «Falta»`, /^Falta/.test(await celda('c2', 'seguimiento')));
   if (tag === 'ancho') { await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600); await p.screenshot({ path: path.join(CAPTURAS, 'toques-semana.png'), fullPage: true }); }
+  if (tag === 'ancho' && process.env.FOTO_TODO) { await p.setViewportSize({ width: 3300, height: 1400 }); await p.addStyleTag({ content: '[data-tq-tabla]{overflow:visible!important;width:max-content!important;max-width:none!important} .lis-tabla-caja{overflow:visible!important}' }); await p.waitForTimeout(800); await p.locator('table.tq-tabla').screenshot({ path: process.env.FOTO_TODO }); await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(500); }
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
   const frio = (await p.locator('tr[data-tq-cliente="c2"]').innerText()).replace(/\s+/g, ' ');
   ok(`${tag} · Lucía: «Frío», último toque hace 20 días`, /Frío/.test(frio) && /hace 20 días/.test(frio), frio);
