@@ -206,6 +206,8 @@ function agPintar() {
   s.textContent = `
   .ag-fab{position:fixed;right:138px;bottom:22px;z-index:45;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;background:#1F1F1F;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
   #app-screen.hidden ~ .ag-fab{display:none}
+  /* «Volver a…» queda a la izquierda del Agente (estaban en el mismo lugar). */
+  @media (min-width:761px){.crm-atras{right:258px!important}body.ag-on .crm-atras{display:none!important}}
   body.ag-on .ag-fab{display:none}body.ag-on .an-fab{right:478px}
   #ag-panel{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:100vw;z-index:60;background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.14);display:flex;flex-direction:column;font-size:14px;color:#1F1F1F}
   .ag-h{padding:16px 18px 10px;border-bottom:1px solid #F1EEE8}
