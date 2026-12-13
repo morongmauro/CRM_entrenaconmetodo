@@ -106,7 +106,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
     sb.storage.from = (b) => { const o = orig(b); return { ...o, upload: async (ruta, f, op) => { window.__subidas.push({ b, ruta, tipo: op && op.contentType }); return { data: { path: ruta }, error: null }; } }; };
     const gu = sb.auth.getUser; sb.auth.getUser = async () => ({ data: { user: { id: 'coach-1' } } });
   });
-  await p.evaluate(() => navigate('composicion')); await p.waitForTimeout(600);
+  await p.evaluate(() => { _comp.porCliente = true; navigate('composicion'); }); await p.waitForTimeout(600);
   await p.evaluate(async () => { await compCargar('c0'); compTab('fotos'); }); await p.waitForTimeout(800);
   ok(`${tag} · sin fotos: sale el botón «Subir fotos»`, await p.locator('[data-fotos-subir]').count() === 1);
   ok(`${tag} · ya no dice que no puedes subirlas`, !(await p.locator('#view').innerText()).includes('no puedes subirlas'));

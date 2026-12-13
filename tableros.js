@@ -1,0 +1,400 @@
+// =====================================================
+// TABLEROS GLOBALES · una fila por cliente, como en Toques
+// =====================================================
+// Alimentación, Entrenamiento, Composición (y Aprendizaje, que ya era una
+// tabla por cliente): la visión de todo el equipo de un vistazo. El detalle
+// de cada cliente está en Seguimiento, en su pestaña; tocar una fila te
+// lleva allá.
+//   · Alimentación: lo que registró (días de cuántos), calorías, proteína,
+//     carbohidratos, grasa (promedio de los días registrados contra la meta
+//     de cada día), azúcar añadida y fibra (g al día), y el cumplimiento
+//     global: días dentro de su meta (±10 % de calorías) de todos los días
+//     del periodo (los que no registró cuentan como no cumplidos).
+//     Sale de /api/coach-data (month_days). Sodio: la app no lo registra.
+//   · Entrenamiento: su ciclo, entrenos hechos de los que tocaban en el
+//     periodo y en el ciclo, el esfuerzo promedio y su último entreno. Los
+//     días fuera (vacaciones, viaje) no cuentan.
+//   · Composición: peso, cambio en 30 días y desde la primera medición,
+//     % de grasa, músculo, cintura y si la medición está al día.
+// Carga DESPUÉS de nutricion-plus.js, composicion.js, ciclos-vencen.js,
+// seguimiento-semana.js y seguimiento-tabs.js.
+// =====================================================
+
+const _tb = { per: { nut: 'sem', ent: 'sem' }, orden: {}, filas: {}, cols: {} };
+const TB_PER = [['sem', 'Esta semana'], ['pas', 'Semana pasada'], ['30', 'Últimos 30 días']];
+const TB_TONO = { verde: ['#E4F1E7', '#2F7F45'], amarillo: ['#FDEFD9', '#9A5B12'], rojo: ['#FBE3DE', '#B2402B'], gris: ['#F1EEE8', '#8A8F98'] };
+const tbEsc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s == null ? '' : s));
+const tbNum = (x, d = 0) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+const tbHace = (f) => { if (!f) return null; return Math.round((Date.parse(fmt.hoy() + 'T12:00:00Z') - Date.parse(String(f).slice(0, 10) + 'T12:00:00Z')) / 864e5); };
+
+function tbRango(per) {
+  const hoy = fmt.hoy();
+  const lunes = evtSumarDias(hoy, -evtOffsetDia(hoy));
+  if (per === 'pas') return [evtSumarDias(lunes, -7), evtSumarDias(lunes, -1)];
+  if (per === '30') return [evtSumarDias(hoy, -29), hoy];
+  return [lunes, hoy];
+}
+function tbFechas(a, b) { const out = []; for (let f = a; f <= b && out.length < 400; f = evtSumarDias(f, 1)) out.push(f); return out; }
+
+// Una celda con su color: el número grande y una línea chica debajo.
+function tbCelda(valor, sub, tono = 'gris') {
+  const [bg, col] = TB_TONO[tono] || TB_TONO.gris;
+  return `<div class="tb-c" style="background:${bg};color:${col}"><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+}
+const tbTonoPct = (p, [v1, v2], [a1, a2]) => (p == null ? 'gris' : p >= v1 && p <= v2 ? 'verde' : p >= a1 && p <= a2 ? 'amarillo' : 'rojo');
+
+// La tabla: columnas que se ordenan al tocar el título; la fila abre a la persona.
+function tbTablaHTML(id) {
+  const cols = _tb.cols[id], filas = (_tb.filas[id] || []).slice();
+  const o = _tb.orden[id];
+  if (o) {
+    const col = cols.find(c => c.k === o.k);
+    if (col && col.orden) filas.sort((a, b) => {
+      const x = col.orden(a), y = col.orden(b);
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (o.asc ? 1 : -1);
+    });
+  }
+  return `<div class="tb-wrap"><table class="tb-t" data-tb-tabla="${id}">
+    <thead><tr>${cols.map(c => `<th ${c.orden ? `onclick="tbOrdenar('${id}','${c.k}')" class="tb-ord${o && o.k === c.k ? ' on' : ''}"` : ''} title="${tbEsc(c.ayuda || '')}">${c.t}${o && o.k === c.k ? (o.asc ? ' ↑' : ' ↓') : ''}${c.sub ? `<small>${c.sub}</small>` : ''}</th>`).join('')}</tr></thead>
+    <tbody>${filas.length ? filas.map(f => `<tr data-tb-fila="${f.c.id}" onclick="tbAbrir('${f.c.id}','${_tb.tab[id]}')">${cols.map(c => `<td>${c.html(f)}</td>`).join('')}</tr>`).join('')
+      : `<tr><td colspan="${cols.length}" class="tb-vacio">No hay clientes activos.</td></tr>`}</tbody>
+  </table></div>`;
+}
+_tb.tab = { nut: 'comida', ent: 'entreno', comp: 'composicion' };
+window.tbOrdenar = (id, k) => {
+  const o = _tb.orden[id];
+  _tb.orden[id] = o && o.k === k ? { k, asc: !o.asc } : { k, asc: true };
+  const caja = document.querySelector(`[data-tb-cuerpo="${id}"]`);
+  if (caja) caja.innerHTML = tbTablaHTML(id);
+};
+window.tbAbrir = (id, tab) => {
+  if (typeof stTab === 'function') { try { localStorage.setItem('crm:segTab', tab); } catch (e) { /* nada */ } }
+  if (typeof _stTab !== 'undefined') _stTab = tab;
+  segIr(id);
+};
+const tbClienteHTML = (c, sub) => `<div class="tb-cli">${typeof helpers !== 'undefined' ? helpers.avatar(c.nombre, 8) : ''}<div><b>${tbEsc(c.nombre)}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+function tbCabeceraHTML(titulo, sub, id, extra = '') {
+  return `<div class="tb-h">
+      <div><h2>${titulo}</h2><p>${sub}</p></div>
+      <div class="tb-hr">${id ? `<div class="tb-per">${TB_PER.map(([k, t]) => `<button type="button" class="${_tb.per[id] === k ? 'on' : ''}" data-tb-per="${k}" onclick="tbPeriodo('${id}','${k}')">${t}</button>`).join('')}</div>` : ''}${extra}</div>
+    </div>`;
+}
+window.tbPeriodo = (id, k) => { _tb.per[id] = k; rerenderView(); };
+const tbKpis = (xs) => `<div class="tb-kpis">${xs.map(([t, v, sub, col]) => `<div class="tb-kpi"><small>${t}</small><b style="${col ? `color:${col}` : ''}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`).join('')}</div>`;
+const tbActivos = async () => (await db.clientes.list()).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
+
+// ── ALIMENTACIÓN ────────────────────────────────────────────────────────
+// La vista por cliente (la de antes) queda para Seguimiento → Alimentación.
+const _tbNutCliente = routes.nutricion;
+window.tbNutCliente = _tbNutCliente;
+routes.nutricion = async () => {
+  view.innerHTML = `${tbCabeceraHTML('Alimentación', 'Todo el equipo: cuánto registra cada cliente y qué tan cerca está de su meta. Toca un cliente para ver su detalle en Seguimiento.', 'nut')}
+    <div data-tb-nut><div class="card text-sm text-slate-500">Leyendo lo que registró cada cliente…</div></div>`;
+  const caja = view.querySelector('[data-tb-nut]');
+  const clientes = await tbActivos();
+  const [a, b] = tbRango(_tb.per.nut);
+  const dias = tbFechas(a, b), N = dias.length;
+  let sinApp = 0;
+  const filas = [];
+  for (const c of clientes) {
+    let x = null;
+    try { x = typeof esLeerComida === 'function' ? await esLeerComida(c) : null; } catch (e) { x = null; }
+    const md = (x && x.month_days) || null;
+    if (!md) sinApp++;
+    const regs = md ? dias.filter(f => md[f]) : [];
+    const ratio = (k, gk) => { const ds = regs.filter(f => md[f][gk]); if (!ds.length) return null; const v = ds.reduce((s, f) => s + (md[f][k] || 0), 0), g = ds.reduce((s, f) => s + md[f][gk], 0); return { pct: Math.round(v / g * 100), prom: Math.round(v / ds.length), meta: Math.round(g / ds.length) }; };
+    const prom = (k) => { const ds = regs.filter(f => md[f][k] != null); return ds.length ? ds.reduce((s, f) => s + Number(md[f][k]), 0) / ds.length : null; };
+    const enMeta = regs.filter(f => md[f].goal_kcal && Math.abs(md[f].kcal - md[f].goal_kcal) <= md[f].goal_kcal * 0.1).length;
+    filas.push({ c, sinApp: !md, reg: regs.length, N, regPct: N ? Math.round(regs.length / N * 100) : null,
+      kcal: ratio('kcal', 'goal_kcal'), p: ratio('p', 'gp'), cc: ratio('c', 'gc'), g: ratio('g', 'gg'),
+      az: prom('az'), fib: prom('fib'), enMeta, glob: md && N ? Math.round(enMeta / N * 100) : null });
+  }
+  if (!caja.isConnected) return;
+  const sub = (r, u = '') => (r ? `${tbNum(r.prom)}${u} de ${tbNum(r.meta)}${u}` : '');
+  const macro = (r, u, v, am) => (r ? tbCelda(`${r.pct} %`, sub(r, u), tbTonoPct(r.pct, v, am)) : tbCelda('—', 'sin datos'));
+  _tb.cols.nut = [
+    { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, f.sinApp ? 'Sin conexión con su app' : '') },
+    { k: 'reg', t: 'Registró', sub: 'días del periodo', orden: f => f.regPct, ayuda: 'Días con algo registrado de los días del periodo', html: f => (f.sinApp ? tbCelda('—', '') : tbCelda(`${f.reg} de ${f.N}`, `${f.regPct} %`, f.regPct >= 80 ? 'verde' : f.regPct >= 50 ? 'amarillo' : 'rojo')) },
+    { k: 'kcal', t: 'Calorías', sub: 'vs su meta', orden: f => f.kcal && f.kcal.pct, html: f => macro(f.kcal, '', [90, 110], [80, 120]) },
+    { k: 'p', t: 'Proteína', sub: 'vs su meta', orden: f => f.p && f.p.pct, html: f => macro(f.p, ' g', [90, 130], [75, 145]) },
+    { k: 'c', t: 'Carbohidratos', sub: 'vs su meta', orden: f => f.cc && f.cc.pct, html: f => macro(f.cc, ' g', [85, 115], [70, 130]) },
+    { k: 'g', t: 'Grasa', sub: 'vs su meta', orden: f => f.g && f.g.pct, html: f => macro(f.g, ' g', [85, 115], [70, 130]) },
+    { k: 'az', t: 'Azúcar añadida', sub: 'g al día', ayuda: 'Ideal menos de 25 g al día; más de 50 g es mucho', orden: f => f.az, html: f => (f.az == null ? tbCelda('—', 'sin detalle') : tbCelda(`${tbNum(f.az)} g`, f.az <= 25 ? 'bien' : f.az <= 50 ? 'alto' : 'muy alto', f.az <= 25 ? 'verde' : f.az <= 50 ? 'amarillo' : 'rojo')) },
+    { k: 'fib', t: 'Fibra', sub: 'g al día', ayuda: 'Ideal 25 g o más al día', orden: f => f.fib, html: f => (f.fib == null ? tbCelda('—', 'sin detalle') : tbCelda(`${tbNum(f.fib)} g`, f.fib >= 25 ? 'bien' : f.fib >= 15 ? 'baja' : 'muy baja', f.fib >= 25 ? 'verde' : f.fib >= 15 ? 'amarillo' : 'rojo')) },
+    { k: 'glob', t: 'Cumplimiento', sub: 'días en su meta', ayuda: 'Días dentro de ±10 % de su meta de calorías, de todos los días del periodo (los que no registró cuentan como no cumplidos)', orden: f => f.glob, html: f => (f.glob == null ? tbCelda('—', '') : tbCelda(`${f.glob} %`, `${f.enMeta} de ${f.N} días`, f.glob >= 70 ? 'verde' : f.glob >= 40 ? 'amarillo' : 'rojo')) },
+  ];
+  _tb.filas.nut = filas;
+  if (!_tb.orden.nut) _tb.orden.nut = { k: 'glob', asc: true };
+  const conApp = filas.filter(f => !f.sinApp);
+  const pr = (xs) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
+  caja.innerHTML = `${tbKpis([
+    ['Registro del equipo', pr(conApp.map(f => f.regPct)) != null ? `${pr(conApp.map(f => f.regPct))} %` : '—', 'de los días'],
+    ['Cumplimiento del equipo', pr(conApp.map(f => f.glob)) != null ? `${pr(conApp.map(f => f.glob))} %` : '—', 'días en su meta'],
+    ['No registraron nada', String(conApp.filter(f => !f.reg).length), 'en el periodo', '#B2402B'],
+    ['Proteína baja', String(conApp.filter(f => f.p && f.p.pct < 80).length), 'menos del 80 % de su meta', '#9A5B12'],
+  ])}
+  <div data-tb-cuerpo="nut">${tbTablaHTML('nut')}</div>
+  <div class="tb-pie">Calorías y macros: el promedio de los días que registró contra la meta de cada día. Cumplimiento: días dentro de ±10 % de su meta de calorías, de todos los días del periodo. Sodio: la app todavía no lo registra.${sinApp ? ` ${sinApp} cliente${sinApp === 1 ? '' : 's'} sin conexión con su app.` : ''}</div>`;
+};
+
+// ── ENTRENAMIENTO ───────────────────────────────────────────────────────
+routes['tablero-entreno'] = async () => {
+  view.innerHTML = `${tbCabeceraHTML('Entrenamiento', 'Todo el equipo: cuántos entrenos hizo cada cliente de los que le tocaban. Toca un cliente para ver su detalle en Seguimiento.', 'ent', '<button type="button" class="btn btn-secondary btn-sm" onclick="navigate(\'entrenamiento\')">Ir a Rutinas</button>')}
+    <div data-tb-ent><div class="card text-sm text-slate-500">Leyendo los entrenos de cada cliente…</div></div>`;
+  const caja = view.querySelector('[data-tb-ent]');
+  const [a, b] = tbRango(_tb.per.ent);
+  let filasCic = [], resumen = {}, ses = [];
+  try { filasCic = typeof cicDatos === 'function' ? await cicDatos() : []; } catch (e) { filasCic = []; }
+  try { resumen = typeof entResumenCiclos === 'function' ? await entResumenCiclos(Object.fromEntries(filasCic.map(f => [f.cliente.id, f]))) : {}; } catch (e) { resumen = {}; }
+  try { const r = await sb.from('sesiones').select('cliente_id, fecha, estado, rpe').gte('fecha', evtSumarDias(a, -60)).lte('fecha', b); ses = r.data || []; } catch (e) { ses = []; }
+  try { if (typeof ausCargar === 'function') await ausCargar(); } catch (e) { /* sin ausencias */ }
+  if (!caja.isConnected) return;
+  const hoy = fmt.hoy();
+  const filas = filasCic.map(fc => {
+    const c = fc.cliente, R = resumen[c.id] || null;
+    const fuera = typeof ausFueraDe === 'function' ? ausFueraDe(c.id) : new Set();
+    let plan = 0;
+    if (R) {
+      const porDia = {};
+      R.rutinas.filter(r => !r.complementaria).forEach(r => (r.dias_semana || []).forEach(d => { porDia[d] = 1; }));
+      const fin = typeof cicFin === 'function' ? cicFin(R.fase) : b;
+      tbFechas(a, b).forEach(f => { if (f >= R.fase.fecha_inicio && f <= fin && f <= hoy && porDia[evtCodigoDe(f)] && !fuera.has(f)) plan++; });
+    }
+    const mias = ses.filter(s => s.cliente_id === c.id && s.estado === 'completada');
+    const enPer = new Set(mias.filter(s => s.fecha >= a && s.fecha <= b).map(s => String(s.fecha).slice(0, 10))).size;
+    const rpes = mias.filter(s => s.fecha >= a && s.fecha <= b).map(s => Number(s.rpe)).filter(v => v > 0);
+    const ultimo = mias.map(s => String(s.fecha).slice(0, 10)).filter(f => f <= hoy).sort().pop() || null;
+    const semana = R ? Math.floor((tbHace(R.fase.fecha_inicio) || 0) / 7) + 1 : null;
+    return { c, R, plan, hechas: enPer, pct: plan ? Math.min(100, Math.round(enPer / plan * 100)) : null,
+      rpe: rpes.length ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null, ultimo, dUlt: tbHace(ultimo), semana,
+      fueraHoy: fuera.has(hoy) };
+  });
+  const tono = (p) => (p == null ? 'gris' : p >= 80 ? 'verde' : p >= 50 ? 'amarillo' : 'rojo');
+  _tb.cols.ent = [
+    { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, f.fueraHoy ? 'Fuera hoy (no cuenta)' : '') },
+    { k: 'cic', t: 'Ciclo', orden: f => (f.R ? f.semana : null), html: f => (f.R ? `<div class="tb-tx"><b>${tbEsc(f.R.fase.nombre || 'Ciclo')}</b><small>semana ${Math.min(f.semana, f.R.fase.semanas || f.semana)} de ${f.R.fase.semanas || '?'} · ${f.R.quedan > 0 ? `quedan ${f.R.quedan} días` : 'terminó'}</small></div>` : '<div class="tb-tx"><b>Sin ciclo</b><small>ármalo en Rutinas</small></div>') },
+    { k: 'per', t: 'Entrenos', sub: 'del periodo', ayuda: 'Entrenos hechos de los que le tocaban en el periodo (sin contar los días fuera)', orden: f => f.pct, html: f => (f.plan ? tbCelda(`${f.hechas} de ${f.plan}`, `${f.pct} %`, tono(f.pct)) : tbCelda(f.hechas ? `${f.hechas}` : '—', f.hechas ? 'sin plan' : 'no le tocaba')) },
+    { k: 'ciclo', t: 'Cumplimiento', sub: 'del ciclo', ayuda: 'Entrenos hechos de los que le tocaban desde que empezó el ciclo', orden: f => (f.R ? f.R.pct : null), html: f => (f.R && f.R.planeadas ? tbCelda(`${f.R.pct} %`, `${f.R.hechas} de ${f.R.planeadas}`, tono(f.R.pct)) : tbCelda('—', '')) },
+    { k: 'rpe', t: 'Esfuerzo', sub: 'promedio (1 a 10)', orden: f => f.rpe, html: f => (f.rpe == null ? tbCelda('—', 'sin dato') : tbCelda(tbNum(f.rpe, 1), f.rpe >= 9 ? 'muy alto' : f.rpe >= 6 ? 'bueno' : 'bajo', f.rpe >= 9 ? 'amarillo' : f.rpe >= 6 ? 'verde' : 'amarillo')) },
+    { k: 'ult', t: 'Último entreno', orden: f => f.dUlt, html: f => (f.ultimo ? tbCelda(f.dUlt === 0 ? 'Hoy' : f.dUlt === 1 ? 'Ayer' : `Hace ${f.dUlt} días`, typeof fmt.fechaCorta === 'function' ? fmt.fechaCorta(f.ultimo) : f.ultimo, f.dUlt <= 3 ? 'verde' : f.dUlt <= 7 ? 'amarillo' : 'rojo') : tbCelda('Nunca', '', 'rojo')) },
+  ];
+  _tb.filas.ent = filas;
+  if (!_tb.orden.ent) _tb.orden.ent = { k: 'per', asc: true };
+  const conPlan = filas.filter(f => f.plan);
+  const pr = (xs) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
+  caja.innerHTML = `${tbKpis([
+    ['Cumplimiento del equipo', pr(conPlan.map(f => f.pct)) != null ? `${pr(conPlan.map(f => f.pct))} %` : '—', 'entrenos del periodo'],
+    ['Sin entrenar', String(filas.filter(f => f.plan && !f.hechas).length), 'le tocaba y no hizo ninguno', '#B2402B'],
+    ['Más de 7 días sin entrenar', String(filas.filter(f => f.dUlt == null || f.dUlt > 7).length), '', '#9A5B12'],
+    ['Sin ciclo', String(filas.filter(f => !f.R).length), 'para armar en Rutinas'],
+  ])}
+  <div data-tb-cuerpo="ent">${tbTablaHTML('ent')}</div>
+  <div class="tb-pie">Entrenos: los hechos de los que le tocaban por su plan semanal; los días de vacaciones o viaje no cuentan. Esfuerzo: el promedio que marcó al terminar cada rutina.</div>`;
+};
+
+// ── COMPOSICIÓN ─────────────────────────────────────────────────────────
+// La vista por cliente queda para Seguimiento → Composición. «Metas del
+// equipo» sigue aquí, con su botón.
+const _tbCompCliente = routes.composicion;
+window.tbCompCliente = _tbCompCliente;
+// Desde «Metas del equipo» (Revisar, tocar un nombre) se sigue abriendo su
+// composición aquí mismo, con la calculadora; el menú vuelve al tablero.
+routes.composicion = async () => {
+  if (typeof _comp !== 'undefined' && (_comp.vistaEquipo || _comp.porCliente)) return _tbCompCliente();
+  view.innerHTML = `${tbCabeceraHTML('Composición', 'Todo el equipo: su peso, su grasa, su músculo y si la medición está al día. Toca un cliente para ver su detalle en Seguimiento.', null,
+    '<button type="button" class="btn btn-secondary btn-sm" data-comp-ver-equipo onclick="compVerEquipo(true)">Metas del equipo</button>')}
+    <div data-tb-comp><div class="card text-sm text-slate-500">Leyendo las mediciones…</div></div>`;
+  const caja = view.querySelector('[data-tb-comp]');
+  const clientes = await tbActivos();
+  let meds = [];
+  try { const r = await sb.from('mediciones_corporales').select('*').order('fecha', { ascending: true }); meds = r.data || []; } catch (e) { meds = []; }
+  if (!caja.isConnected) return;
+  const hoy = fmt.hoy();
+  const filas = clientes.map(c => {
+    const m = meds.filter(x => x.cliente_id === c.id && x.fecha);
+    const conPeso = m.filter(x => x.peso != null);
+    const ult = m[m.length - 1] || null, uP = conPeso[conPeso.length - 1] || null, pP = conPeso[0] || null;
+    const hace30 = evtSumarDias(hoy, -30);
+    const ref30 = conPeso.filter(x => x.fecha <= hace30).pop() || null;
+    const ultDe = (k) => m.filter(x => x[k] != null).pop() || null;
+    const primDe = (k) => m.find(x => x[k] != null) || null;
+    const d = (k) => { const u = ultDe(k), p = primDe(k); return u ? { v: Number(u[k]), cambio: p && p !== u ? Number(u[k]) - Number(p[k]) : null } : null; };
+    return { c, ult, dias: ult ? tbHace(ult.fecha) : null,
+      peso: uP ? Number(uP.peso) : null, c30: uP && ref30 && uP.fecha > hace30 ? Number(uP.peso) - Number(ref30.peso) : null,
+      cIni: uP && pP && pP !== uP ? Number(uP.peso) - Number(pP.peso) : null,
+      grasa: d('grasa_pct'), musc: d('masa_muscular_smm_kg'), cint: d('cintura'), objetivo: c.objetivo || '' };
+  });
+  const baja = (f) => /baja|perder|grasa|defin/i.test(f.objetivo), sube = (f) => /gan|subir|masa|músculo|musculo|volumen/i.test(f.objetivo);
+  const tonoCambio = (f, x, kind) => {
+    if (x == null || Math.abs(x) < 0.05) return 'gris';
+    if (kind === 'grasa' || kind === 'cint') return x < 0 ? 'verde' : 'amarillo';
+    if (kind === 'musc') return x > 0 ? 'verde' : 'amarillo';
+    return baja(f) ? (x < 0 ? 'verde' : 'amarillo') : sube(f) ? (x > 0 ? 'verde' : 'amarillo') : 'gris';
+  };
+  const sg = (x, u) => (x == null ? '' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${tbNum(Math.abs(x), 1)}${u}`);
+  const conCambio = (f, o, u, kind) => (o ? tbCelda(`${tbNum(o.v, 1)}${u}`, o.cambio == null ? 'una medición' : `${sg(o.cambio, u)} desde la primera`, tonoCambio(f, o.cambio, kind)) : tbCelda('—', 'sin dato'));
+  _tb.cols.comp = [
+    { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, tbEsc(f.objetivo.split(',')[0] || '')) },
+    { k: 'peso', t: 'Peso', sub: 'último', orden: f => f.peso, html: f => (f.peso == null ? tbCelda('—', 'sin peso') : tbCelda(`${tbNum(f.peso, 1)} kg`, f.cIni == null ? 'una medición' : `${sg(f.cIni, ' kg')} desde la primera`, tonoCambio(f, f.cIni, 'peso'))) },
+    { k: 'c30', t: 'Cambio', sub: 'últimos 30 días', orden: f => f.c30, html: f => (f.c30 == null ? tbCelda('—', 'sin medición reciente') : tbCelda(sg(f.c30, ' kg') || '0 kg', '', tonoCambio(f, f.c30, 'peso'))) },
+    { k: 'grasa', t: '% grasa', orden: f => f.grasa && f.grasa.v, html: f => conCambio(f, f.grasa, ' %', 'grasa') },
+    { k: 'musc', t: 'Músculo', sub: 'kg', orden: f => f.musc && f.musc.v, html: f => conCambio(f, f.musc, ' kg', 'musc') },
+    { k: 'cint', t: 'Cintura', sub: 'cm', orden: f => f.cint && f.cint.v, html: f => conCambio(f, f.cint, ' cm', 'cint') },
+    { k: 'med', t: 'Última medición', ayuda: 'Al día: menos de 6 semanas', orden: f => f.dias, html: f => (f.ult ? tbCelda(f.dias === 0 ? 'Hoy' : `Hace ${f.dias} días`, f.dias <= 42 ? 'al día' : 'toca medir', f.dias <= 42 ? 'verde' : f.dias <= 60 ? 'amarillo' : 'rojo') : tbCelda('Nunca', 'toca medir', 'rojo')) },
+  ];
+  _tb.filas.comp = filas;
+  if (!_tb.orden.comp) _tb.orden.comp = { k: 'med', asc: false };
+  caja.innerHTML = `${tbKpis([
+    ['Medición al día', `${filas.filter(f => f.dias != null && f.dias <= 42).length} de ${filas.length}`, 'menos de 6 semanas'],
+    ['Toca medir', String(filas.filter(f => f.dias == null || f.dias > 42).length), 'más de 6 semanas o nunca', '#B2402B'],
+    ['Bajaron de peso', String(filas.filter(f => f.c30 != null && f.c30 < -0.2).length), 'en 30 días'],
+    ['Subieron de peso', String(filas.filter(f => f.c30 != null && f.c30 > 0.2).length), 'en 30 días'],
+  ])}
+  <div data-tb-cuerpo="comp">${tbTablaHTML('comp')}</div>
+  <div class="tb-pie">Verde: va hacia su objetivo (bajar o subir de peso, menos grasa o cintura, más músculo). Al día: medido hace menos de 6 semanas.</div>`;
+};
+
+(function () {
+  if (typeof window.mtRevisar === 'function') { const base = window.mtRevisar; window.mtRevisar = (id) => { _comp.porCliente = true; return base(id); }; }
+  if (typeof window.compAbrirCliente === 'function') { const base = window.compAbrirCliente; window.compAbrirCliente = (id) => { _comp.porCliente = true; return base(id); }; }
+  if (typeof window.compVerEquipo === 'function') { const base = window.compVerEquipo; window.compVerEquipo = (on) => { if (!on) _comp.porCliente = false; return base(on); }; }
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.nav-item[data-view="composicion"]') : null;
+    if (b && typeof _comp !== 'undefined') { _comp.porCliente = false; _comp.vistaEquipo = false; }
+  }, true);
+})();
+
+// ── En el menú: «Entrenamiento» en Tableros y tablas ─────────────────────
+(function () {
+  try {
+    if (document.querySelector('.nav-item[data-view="tablero-entreno"]')) return;
+    const base = document.querySelector('.nav-item[data-view="nutricion"]') || document.querySelector('.nav-item');
+    if (!base) return;
+    const btn = base.cloneNode(false);
+    btn.dataset.view = 'tablero-entreno';
+    btn.classList.remove('active');
+    btn.textContent = 'Entrenamiento';
+    base.after(btn);
+    btn.addEventListener('click', () => navigate('tablero-entreno'));
+  } catch (e) { /* si el menú cambia, no rompe nada */ }
+})();
+
+// ── Estilos ─────────────────────────────────────────────────────────────
+(function () {
+  if (document.getElementById('tb-css')) return;
+  const s = document.createElement('style');
+  s.id = 'tb-css';
+  s.textContent = `
+  .tb-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .tb-h h2{font-size:26px;font-weight:800;margin:0;letter-spacing:-.02em;color:#1F1F1F}
+  .tb-h p{font-size:14px;color:#7A7A7A;margin:4px 0 0;max-width:640px}
+  .tb-hr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tb-per{display:flex;gap:4px;background:#ECE9E2;border-radius:999px;padding:4px}
+  .tb-per button{border:0;background:transparent;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;color:#55565B;cursor:pointer}
+  .tb-per button.on{background:#1F1F1F;color:#fff}
+  .tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+  .tb-kpi{background:#fff;border:1px solid #ECE9E2;border-radius:16px;padding:12px 14px}
+  .tb-kpi small{display:block;font-size:12px;font-weight:700;color:#8A8F98;margin-bottom:2px}
+  .tb-kpi b{font-size:24px;color:#1F1F1F}
+  .tb-kpi span{font-size:12.5px;color:#7A7A7A;margin-left:6px}
+  .tb-wrap{background:#fff;border:1px solid #ECE9E2;border-radius:16px;overflow:auto}
+  .tb-t{width:100%;border-collapse:collapse;min-width:900px}
+  .tb-t th{position:sticky;top:0;background:#FAF9F6;text-align:left;font-size:12.5px;font-weight:700;color:#55565B;padding:10px 8px;border-bottom:1px solid #ECE9E2;white-space:nowrap}
+  .tb-t th small{display:block;font-size:11px;font-weight:500;color:#9A9A9A}
+  .tb-t th.tb-ord{cursor:pointer}
+  .tb-t th.tb-ord:hover,.tb-t th.on{color:#1F1F1F}
+  .tb-t td{padding:6px 8px;border-bottom:1px solid #F1EEE8;vertical-align:middle}
+  .tb-t tbody tr{cursor:pointer}
+  .tb-t tbody tr:hover td{background:#FBFAF7}
+  .tb-c{border-radius:10px;padding:6px 9px;min-width:84px;display:flex;flex-direction:column;line-height:1.2}
+  .tb-c b{font-size:14.5px}
+  .tb-c small{font-size:11px;opacity:.85;white-space:nowrap}
+  .tb-cli{display:flex;align-items:center;gap:10px;min-width:170px}
+  .tb-cli b{display:block;font-size:14px;color:#1F1F1F}
+  .tb-cli small{display:block;font-size:11.5px;color:#8A8F98;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb-tx b{display:block;font-size:13.5px}
+  .tb-tx small{display:block;font-size:11.5px;color:#8A8F98}
+  .tb-vacio{text-align:center;color:#8A8F98;padding:24px!important}
+  .tb-pie{font-size:12.5px;color:#8A8F98;margin-top:10px;line-height:1.5}`;
+  document.head.appendChild(s);
+})();
+
+// ── En Seguimiento: el detalle completo de cada cliente ──────────────────
+// Alimentación (resumen, lecturas, calendario, semana a semana, día a día,
+// historial literal, su despensa, alimentos, propuestas) y Composición
+// (panorama, peso y medidas, metas, actividad, fotos, calculadora): las
+// mismas vistas de antes, dentro de su pestaña. Lo que tocas ahí repinta
+// solo ese bloque, no todo el Seguimiento.
+_tb.embed = null;   // 'nut' | 'comp' mientras lo que se toca es de ese bloque
+async function tbEmbed(tipo, c) {
+  const caja = document.querySelector(`[data-st-embed="${tipo}"]`);
+  if (!caja || !c) return;
+  caja.dataset.stCliente = String(c.id);
+  const cuerpo = caja.querySelector('[data-st-embed-cuerpo]');
+  if (tipo === 'nut') {
+    if (typeof _nut === 'undefined') return;
+    if (_nut.clienteId !== c.id || (!_nut.data && !_nut.cargando && !_nut.error)) {
+      _tb.embed = 'nut'; _nut.ia = null; if (typeof _np !== 'undefined') { _np.mesAncla = null; }
+      nutCargar(c.id, _nut.semana || fmt.semanaISO());
+      return;
+    }
+    await conVista(cuerpo, () => _tbNutCliente());
+  } else {
+    if (typeof _comp === 'undefined') return;
+    _comp.vistaEquipo = false;
+    if (_comp.clienteId !== c.id || (!_comp.cliente && !_comp.cargando && !_comp.error)) {
+      _tb.embed = 'comp'; _comp.tab = _comp.tab || 'panorama';
+      compCargar(c.id);
+      return;
+    }
+    await conVista(cuerpo, () => _tbCompCliente());
+  }
+}
+// Lo que se toca dentro del bloque repinta el bloque; afuera, todo.
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-st-embed]') : null;
+  _tb.embed = b ? b.dataset.stEmbed : null;
+}, true);
+(function () {
+  const base = window.rerenderView;
+  window.rerenderView = function (op = {}) {
+    const tipo = _tb.embed;
+    const caja = tipo && _currentView === 'seguimiento' && !op.nueva ? document.querySelector(`[data-st-embed="${tipo}"]`) : null;
+    const c = typeof _sa !== 'undefined' ? _sa.cliente : null;
+    if (caja && c && String(c.id) === String(_selectedClienteId)) return tbEmbed(tipo, c);
+    return base.apply(this, arguments);
+  };
+  // Los atajos de la ficha llevan a Seguimiento, a su pestaña.
+  window.verNutricionCliente = (id) => { if (typeof closeModal === 'function') closeModal(); tbAbrir(id, 'comida'); };
+  window.verComposicionCliente = (id) => { if (typeof closeModal === 'function') closeModal(); tbAbrir(id, 'composicion'); };
+  // Ponerlos en su pestaña y pintarlos al abrirla.
+  if (typeof stEtiquetar !== 'function') return;
+  const etiq = stEtiquetar;
+  stEtiquetar = function () {
+    etiq();
+    const sem = document.querySelector('[data-st-col] #seg-semana');
+    const c = typeof _sa !== 'undefined' ? _sa.cliente : null;
+    if (!sem || !c || String(c.id) !== String(_selectedClienteId)) return;
+    const poner = (tipo, tab, titulo) => {
+      if (sem.querySelector(`[data-st-embed="${tipo}"]`)) return;
+      sem.insertAdjacentHTML('beforeend', `<section class="st-embed" data-st-embed="${tipo}" data-st-de="${tab}">
+        <div class="st-embed-h">${titulo}</div><div data-st-embed-cuerpo><div class="es-card"><div class="es-vacio">Cargando…</div></div></div></section>`);
+    };
+    poner('nut', 'comida', 'Todo su detalle de alimentación');
+    poner('comp', 'composicion', 'Todo su detalle de composición');
+    [['nut', 'comida'], ['comp', 'composicion']].forEach(([tipo, tab]) => {
+      const caja = sem.querySelector(`[data-st-embed="${tipo}"]`);
+      if (_stTab === tab && caja && caja.dataset.stCliente !== String(c.id)) tbEmbed(tipo, c);
+    });
+  };
+  const s = document.createElement('style');
+  s.textContent = `
+  .st-embed{margin-top:18px}
+  .st-embed-h{font-size:12px;font-weight:800;color:#8A8F98;text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px 2px}
+  /* Dentro de Seguimiento ya se sabe quién es: sin su selector ni el atajo a Seguimiento. */
+  [data-st-embed] select[onchange^="nutElegirCliente"],[data-st-embed] select[onchange^="compElegirCliente"],
+  [data-st-embed] [data-comp-ver-equipo],[data-st-embed] .es-franja{display:none!important}
+  [data-st-embed] h2{font-size:16px!important}`;
+  document.head.appendChild(s);
+})();

@@ -37,6 +37,7 @@
  "k_porcobrar": "<svg width=\"20\" height=\"20\" fill=\"currentColor\" viewBox=\"0 0 256 256\"><path d=\"M200,75.64V40a16,16,0,0,0-16-16H72A16,16,0,0,0,56,40V76a16.07,16.07,0,0,0,6.4,12.8L114.67,128,62.4,167.2A16.07,16.07,0,0,0,56,180v36a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V180.36a16.09,16.09,0,0,0-6.35-12.77L141.27,128l52.38-39.6A16.05,16.05,0,0,0,200,75.64ZM72,40H184V75.64L178.23,80H77.33L72,76Zm56,78L98.67,96h58.4Zm56,98H72V180l48-36v24a8,8,0,0,0,16,0V144.08l48,36.28Z\"></path></svg>",
  "k_riesgo": "<svg width=\"20\" height=\"20\" fill=\"currentColor\" viewBox=\"0 0 256 256\"><path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z\"></path></svg>"
 };
+  ICONOS["tablero-entreno"] = ICONOS["entrenamiento"];
   // Un emoji (con su variante y su piel) al comienzo del texto.
   const EMOJI_INICIAL = /^[\s\u200d\ufe0f]*(?:\p{Extended_Pictographic}[\u200d\ufe0f\u{1F3FB}-\u{1F3FF}]*)+\s*/u;
 
@@ -62,7 +63,7 @@
   // (la vista de todos, y desde ahí uno a uno); y lo demás.
   const GRUPOS = [
     ['Principal', ['toques', 'seguimiento', 'bandeja', 'entrenamiento', 'pagos']],
-    ['Tableros y tablas', ['equipo', 'clientes', 'nutricion', 'composicion', 'aprendizaje', 'dashboard', 'cartera', 'listado', 'enganche']],
+    ['Tableros y tablas', ['equipo', 'clientes', 'nutricion', 'tablero-entreno', 'composicion', 'aprendizaje', 'dashboard', 'cartera', 'listado', 'enganche']],
     ['Más', ['hoy', 'asistente', 'ia', 'dialogos', 'pendientes', 'negocio', 'comunidad']],
     ['', ['ajustes']],
   ];
@@ -77,7 +78,10 @@
     // sigue en el HTML (los módulos lo clonan para crear los suyos), oculto.
     // Cartera, Listado y Enganche quedaron dentro de «Equipo» (equipo.js),
     // como vistas: sus botones también se ocultan.
-    ['dashboard', 'cartera', 'listado', 'enganche'].forEach(v => {
+    // Dic 2026: «Hoy», «Diálogos» y «Actividades» salen del menú (no se pierde
+    // nada: Diálogos sigue en la ficha y en Seguimiento; las tareas, en
+    // Seguimiento y en «Lo clave»; Hoy lo cubre Toques).
+    ['dashboard', 'cartera', 'listado', 'enganche', 'hoy', 'dialogos', 'pendientes'].forEach(v => {
       const b = nav.querySelector(`:scope > .nav-item[data-view="${v}"]`);
       if (b && b.style.display !== 'none') b.style.setProperty('display', 'none', 'important');
     });
