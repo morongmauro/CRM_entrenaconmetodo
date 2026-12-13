@@ -438,3 +438,97 @@ async function stPintarRutinas(c, caja) {
   .st-rut-l span{font-size:13px;font-weight:700;background:#F3F1EB;border-radius:999px;padding:4px 12px}`;
   document.head.appendChild(s);
 })();
+
+// ── Calendarios: el de entrenamiento (el mismo de Rutinas) y el de comida ─
+// Entrenamiento: el calendario del ciclo, completo y con lo mismo que en
+// Rutinas (mover, poner, quitar). Alimentación: el mes con cada día contra
+// su meta, en colores (el de Alimentación → Calendario).
+async function stPintarCalEntreno(c) {
+  const caja = document.querySelector('[data-st-entcal]');
+  if (!caja || typeof entDb === 'undefined' || typeof entPintarCalendario !== 'function') return;
+  caja.dataset.stCliente = String(c.id);
+  try {
+    const fases = await entDb.fases(c.id);
+    const rpf = {};
+    await Promise.all(fases.map(async f => { rpf[f.id] = await entDb.rutinasDeFase(f.id); }));
+    if (_ent.clienteId !== c.id || !fases.some(f => f.id === _ent.faseId)) {
+      _ent.faseId = ((typeof entCicloVigente === 'function' ? entCicloVigente(fases) : null) || fases.find(f => f.estado === 'activa') || fases[fases.length - 1])?.id || null;
+      _ent.mes = null;
+    }
+    _ent.clienteId = c.id; _ent.tab = 'clientes'; _ent.rutinaId = null;
+    const fase = fases.find(f => f.id === _ent.faseId) || null;
+    const rutinas = fase ? (rpf[fase.id] || []) : [];
+    Object.assign(_ent, { fasesCliente: fases, fases, faseCache: fase, rutinasCache: rutinas, rutinasPorFase: rpf });
+    if (!caja.isConnected) return;
+    if (!fase) { caja.innerHTML = '<div class="es-card"><div class="es-vacio">Todavía no tiene un ciclo. Ármalo en Rutinas.</div></div>'; return; }
+    const ejs = await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
+    if (!caja.isConnected) return;
+    caja.innerHTML = '<div id="ent-cal"></div>';
+    await entPintarCalendario(c, fase, rutinas, ejs);
+  } catch (e) {
+    if (caja.isConnected) caja.innerHTML = '<div class="es-card"><div class="es-vacio">No pude leer su calendario.</div></div>';
+  }
+}
+function stCalComidaHTML() {
+  const x = _st.comida;
+  if (!x || typeof npVistaCalendario !== 'function') return '';
+  const antes = _np.mesAncla;
+  _np.mesAncla = x.mes;
+  try { return npVistaCalendario(null, x.d); } finally { _np.mesAncla = antes; }
+}
+async function stPintarCalComida(c) {
+  const caja = document.querySelector('[data-st-comcal]');
+  if (!caja) return;
+  caja.dataset.stCliente = String(c.id);
+  caja.innerHTML = '<div class="es-card"><div class="es-vacio">Leyendo su comida del mes…</div></div>';
+  let d = null;
+  try { d = typeof getMealtrackerDataMerged === 'function' ? await getMealtrackerDataMerged(c) : null; } catch (e) { d = null; }
+  if (!caja.isConnected) return;
+  if (!d) { caja.innerHTML = '<div class="es-card"><div class="es-vacio">No pude leer su comida del Mealtracker.</div></div>'; return; }
+  _st.comida = { id: c.id, d, mes: (_st.comida && _st.comida.id === c.id && _st.comida.mes) || fmt.hoy().slice(0, 7) };
+  caja.innerHTML = stCalComidaHTML();
+}
+(function () {
+  // Los repintados del calendario de Rutinas (mover, cambiar de mes…) llaman
+  // a entVistaClientes: en Seguimiento se repinta solo el calendario.
+  if (typeof entVistaClientes === 'function') {
+    const base = entVistaClientes;
+    window.entVistaClientes = async function () {
+      const caja = !document.getElementById('ent-body') && document.querySelector('[data-st-entcal]');
+      const c = typeof _sa !== 'undefined' ? _sa.cliente : null;
+      if (caja && c) return stPintarCalEntreno(c);
+      return base.apply(this, arguments);
+    };
+  }
+  // Las flechas del mes y abrir un día, en el calendario de comida de aquí.
+  if (typeof window.npMesNav === 'function') {
+    const base = window.npMesNav;
+    window.npMesNav = (delta) => {
+      const caja = document.querySelector('[data-st-comcal]');
+      if (caja && _st.comida && typeof npMesShift === 'function') { _st.comida.mes = npMesShift(_st.comida.mes, delta); caja.innerHTML = stCalComidaHTML(); return; }
+      return base(delta);
+    };
+  }
+  if (typeof window.npAbrirDia === 'function') {
+    const base = window.npAbrirDia;
+    window.npAbrirDia = (fecha) => {
+      if (!document.querySelector('[data-st-comcal]') || !_st.comida) return base(fecha);
+      const antes = _nut.data;
+      _nut.data = _st.comida.d;
+      try { return base(fecha); } finally { _nut.data = antes; }
+    };
+  }
+  // Ponerlos en su pestaña y pintarlos al abrirla.
+  const etiq = stEtiquetar;
+  stEtiquetar = function () {
+    etiq();
+    const sem = document.querySelector('[data-st-col] #seg-semana');
+    const c = typeof _sa !== 'undefined' ? _sa.cliente : null;
+    if (!sem || !c || String(c.id) !== String(_selectedClienteId)) return;
+    if (!sem.querySelector('[data-st-entcal]')) sem.querySelector('[data-st-rutinas]')?.insertAdjacentHTML('afterend', '<div class="st-cal" data-st-entcal data-st-de="entreno"></div>');
+    if (!sem.querySelector('[data-st-comcal]')) sem.querySelector('.sr-top')?.insertAdjacentHTML('afterend', '<div class="st-cal" data-st-comcal data-st-de="comida"></div>');
+    const ent = sem.querySelector('[data-st-entcal]'), com = sem.querySelector('[data-st-comcal]');
+    if (_stTab === 'entreno' && ent && ent.dataset.stCliente !== String(c.id)) stPintarCalEntreno(c);
+    if (_stTab === 'comida' && com && com.dataset.stCliente !== String(c.id)) stPintarCalComida(c);
+  };
+})();

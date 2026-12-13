@@ -280,9 +280,15 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   await p.locator('[data-st-ver-rutinas]').waitFor({ timeout: 8000 }).catch(() => {});
   ok(`${tag} · entrenamiento: sus rutinas con «Ver / editar rutinas»`, await p.locator('[data-st-rutinas] [data-st-ver-rutinas]').isVisible().catch(() => false));
   ok(`${tag} · entrenamiento: sin lo de comida en el cumplimiento`, !(await p.locator('[data-sr-macros]').isVisible()) && !(await p.locator('[data-es-comida]').isVisible()) && await p.locator('#sa-fuerza').isVisible());
+  await p.locator('[data-st-entcal] .ent-celda').first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(`${tag} · entrenamiento: su calendario del ciclo (el mismo de Rutinas)`, (await p.locator('[data-st-entcal] .ent-celda').count()) >= 28 && await p.locator('[data-st-entcal] .ent-mes').isVisible().catch(() => false));
+  if (tag === 'ancho') await p.locator('[data-st-entcal]').screenshot({ path: path.join(CAPTURAS, 'seguimiento-entreno-cal.png') }).catch(() => {});
   if (tag === 'ancho') { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(CAPTURAS, 'seguimiento-entreno.png') }); }
   await tab('comida');
   ok(`${tag} · alimentación: comida contra su meta, sin fuerza`, await p.locator('[data-sr-macros]').isVisible() && !(await p.locator('#sa-fuerza').isVisible()) && !(await p.locator('[data-es-fuerza]').isVisible()));
+  await p.locator('[data-st-comcal] .grid-cols-7 button').first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(`${tag} · alimentación: el calendario del mes con cada día contra su meta`, (await p.locator('[data-st-comcal] .grid-cols-7 button').count()) >= 28, await p.locator('[data-st-comcal]').innerText().catch(() => ''));
+  if (tag === 'ancho') await p.locator('[data-st-comcal]').screenshot({ path: path.join(CAPTURAS, 'seguimiento-comida-cal.png') }).catch(() => {});
   if (tag === 'ancho') { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(CAPTURAS, 'seguimiento-comida.png') }); }
   // Timeline: semana a semana, lo que hizo y lo que le dijiste.
   await p.locator('[data-st-timeline]').click();
