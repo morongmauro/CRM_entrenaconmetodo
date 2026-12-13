@@ -166,7 +166,11 @@ routes['tablero-entreno'] = async () => {
     const rpes = mias.filter(s => s.fecha >= a && s.fecha <= b).map(s => Number(s.rpe)).filter(v => v > 0);
     const ultimo = mias.map(s => String(s.fecha).slice(0, 10)).filter(f => f <= hoy).sort().pop() || null;
     const semana = R ? Math.floor((tbHace(R.fase.fecha_inicio) || 0) / 7) + 1 : null;
-    return { c, R, plan, hechas: enPer, pct: plan ? Math.min(100, Math.round(enPer / plan * 100)) : null,
+    // Rutinas del ciclo contra las del anterior (cicRutinas en ciclos-vencen.js):
+    // cuántas quedaron con los mismos ejercicios.
+    const rts = (fc.rutinas || []).filter(x => x.n);
+    const iguales = fc.previo ? rts.filter(x => x.igual).length : null;
+    return { c, R, fc, rts, iguales, plan, hechas: enPer, pct: plan ? Math.min(100, Math.round(enPer / plan * 100)) : null,
       rpe: rpes.length ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null, ultimo, dUlt: tbHace(ultimo), semana,
       fueraHoy: fuera.has(hoy) };
   });
@@ -174,6 +178,7 @@ routes['tablero-entreno'] = async () => {
   _tb.cols.ent = [
     { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, f.fueraHoy ? 'Fuera hoy (no cuenta)' : '') },
     { k: 'cic', t: 'Ciclo', orden: f => (f.R ? f.semana : null), html: f => (f.R ? `<div class="tb-tx"><b>${tbEsc(f.R.fase.nombre || 'Ciclo')}</b><small>semana ${Math.min(f.semana, f.R.fase.semanas || f.semana)} de ${f.R.fase.semanas || '?'} · ${f.R.quedan > 0 ? `quedan ${f.R.quedan} días` : 'terminó'}</small></div>` : '<div class="tb-tx"><b>Sin ciclo</b><small>ármalo en Rutinas</small></div>') },
+    { k: 'rut', t: 'Rutinas', sub: 'vs ciclo anterior', ayuda: 'Cuántas rutinas del ciclo actual tienen los mismos ejercicios que en el ciclo anterior', orden: f => (f.iguales == null ? -1 : f.rts.length ? f.iguales / f.rts.length : 0), html: f => tbRutHTML(f) },
     { k: 'per', t: 'Entrenos', sub: 'del periodo', ayuda: 'Entrenos hechos de los que le tocaban en el periodo (sin contar los días fuera)', orden: f => f.pct, html: f => (f.plan ? tbCelda(`${f.hechas} de ${f.plan}`, `${f.pct} %`, tono(f.pct)) : tbCelda(f.hechas ? `${f.hechas}` : '—', f.hechas ? 'sin plan' : 'no le tocaba')) },
     { k: 'ciclo', t: 'Cumplimiento', sub: 'del ciclo', ayuda: 'Entrenos hechos de los que le tocaban desde que empezó el ciclo', orden: f => (f.R ? f.R.pct : null), html: f => (f.R && f.R.planeadas ? tbCelda(`${f.R.pct} %`, `${f.R.hechas} de ${f.R.planeadas}`, tono(f.R.pct)) : tbCelda('—', '')) },
     { k: 'rpe', t: 'Esfuerzo', sub: 'promedio (1 a 10)', orden: f => f.rpe, html: f => (f.rpe == null ? tbCelda('—', 'sin dato') : tbCelda(tbNum(f.rpe, 1), f.rpe >= 9 ? 'muy alto' : f.rpe >= 6 ? 'bueno' : 'bajo', f.rpe >= 9 ? 'amarillo' : f.rpe >= 6 ? 'verde' : 'amarillo')) },
@@ -187,11 +192,31 @@ routes['tablero-entreno'] = async () => {
     ['Cumplimiento del equipo', pr(conPlan.map(f => f.pct)) != null ? `${pr(conPlan.map(f => f.pct))} %` : '—', 'entrenos del periodo'],
     ['Sin entrenar', String(filas.filter(f => f.plan && !f.hechas).length), 'le tocaba y no hizo ninguno', '#B2402B'],
     ['Más de 7 días sin entrenar', String(filas.filter(f => f.dUlt == null || f.dUlt > 7).length), '', '#9A5B12'],
+    ['Rutinas sin cambiar', String(filas.filter(f => f.fc && f.fc.sinCambio).length), 'iguales a su ciclo anterior', '#B2402B'],
     ['Sin ciclo', String(filas.filter(f => !f.R).length), 'para armar en Rutinas'],
   ])}
   <div data-tb-cuerpo="ent">${tbTablaHTML('ent')}</div>
   <div class="tb-pie">Entrenos: los hechos de los que le tocaban por su plan semanal; los días de vacaciones o viaje no cuentan. Esfuerzo: el promedio que marcó al terminar cada rutina.</div>`;
 };
+
+// La celda «Rutinas vs ciclo anterior»: igual (rojo), en parte (ámbar),
+// cambiadas (verde) o primer ciclo; y si el siguiente ya está armado.
+function tbRutHTML(f) {
+  const fc = f.fc || {};
+  if (!fc.base) return tbCelda('—', 'sin ciclo');
+  const n = f.rts.length;
+  const sem = f.R ? Math.min(f.semana, f.R.fase.semanas || f.semana) : null;
+  const tot = f.R ? (f.R.fase.semanas || null) : null;
+  const final = sem && tot && sem >= tot - 1;
+  let sig = '';
+  if (fc.siguiente) sig = fc.sigSinCambio ? 'el siguiente también igual' : 'siguiente ciclo listo';
+  if (!n) return tbCelda('Sin ejercicios', sig || 'rutinas vacías', 'rojo');
+  if (f.iguales == null) return tbCelda('Primer ciclo', sig || 'no hay con qué comparar');
+  const ir = `<button type="button" class="tb-ir" onclick="event.stopPropagation();verEntrenamientoCliente('${f.c.id}')">Ver rutinas</button>`;
+  if (f.iguales === n) return tbCelda('Igual al anterior', `${n} de ${n} sin cambio${final && !fc.siguiente ? ' · cierra pronto' : ''}${sig ? ' · ' + sig : ''}`, 'rojo') + ir;
+  if (f.iguales > 0) return tbCelda(`${f.iguales} de ${n} igual`, `${n - f.iguales} cambiaron${sig ? ' · ' + sig : ''}`, 'amarillo') + ir;
+  return tbCelda('Cambiadas', `${n} de ${n} nuevas${sig ? ' · ' + sig : ''}`, 'verde');
+}
 
 // ── COMPOSICIÓN ─────────────────────────────────────────────────────────
 // La vista por cliente queda para Seguimiento → Composición. «Metas del
@@ -315,6 +340,8 @@ routes.composicion = async () => {
   .tb-cli small{display:block;font-size:11.5px;color:#8A8F98;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb-tx b{display:block;font-size:13.5px}
   .tb-tx small{display:block;font-size:11.5px;color:#8A8F98}
+  .tb-ir{margin-top:6px;border:1px solid #E2DFD8;background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;color:#1F1F1F;cursor:pointer}
+  .tb-ir:hover{background:#F3F1EB}
   .tb-vacio{text-align:center;color:#8A8F98;padding:24px!important}
   .tb-pie{font-size:12.5px;color:#8A8F98;margin-top:10px;line-height:1.5}`;
   document.head.appendChild(s);
