@@ -202,7 +202,7 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
-  ok('la tabla trae la columna «Pendientes por pedir»', /Pendientes\s*por pedir/.test(await p.locator('[data-tq-tabla] thead').innerText()));
+  ok('la tabla trae la columna «Pendientes» (con los pendientes por pedir y los videos)', /Pendientes/.test(await p.locator('[data-tq-tabla] thead').innerText()) && (await p.locator('[data-tq-tabla] tbody [data-tq="pendientes"]').count()) > 0);
   let x = await item(p, 'c0', 'fotos');
   ok('Ana: su app le recordó las fotos hace 12 días y no las subió → toca pedir', x && x.estado === 'toca' && /hace 12 días|lleva 12 días/.test(x.texto) && /Pedir/.test(x.texto) && /Ya lo pedí/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c0', 'medidas');
@@ -231,7 +231,7 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   ok('Sofía: nada pendiente (su video, al día)', (await celda(p, 'c5').locator('[data-pp-estado="toca"], [data-pp-estado="pedido"], [data-pp-estado="recordar"]').count()) === 0 && /Al día/.test(await celda(p, 'c5').innerText()), await celda(p, 'c5').innerText());
   // La columna «Ciclo».
   const ciclo = async (id) => (await p.locator(`tr[data-tq-cliente="${id}"] [data-tq="ciclo"]`).innerText()).replace(/\s+/g, ' ');
-  ok('Ciclo: la tabla trae la columna', /Ciclo/.test(await p.locator('[data-tq-tabla] thead').innerText()));
+  ok('Ciclo: va dentro de Entrenamiento', (await p.locator('[data-tq-tabla] tbody [data-tq="entreno"] [data-tq="ciclo"]').count()) > 0);
   let ci = await ciclo('c2');
   ok(`Ciclo · Lucía: semana 3 de 5 y los días que faltan (${ci})`, /Sem 3 de 5/.test(ci) && /Ciclo 2/.test(ci) && /faltan \d+ días/.test(ci) && /El aviso de cambio le sale el/.test(ci), ci);
   ci = await ciclo('c0');
@@ -244,7 +244,7 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   await p.locator('[data-tq-rapido="pedirVideo"]').click(); await p.waitForTimeout(500);
   const conVideo = await p.locator('tr[data-tq-cliente]').evaluateAll(l => l.map(x => x.dataset.tqCliente).sort());
   ok('filtro «Por pedir video»: solo Carlos y Lucía', JSON.stringify(conVideo) === '["c1","c2"]', JSON.stringify(conVideo));
-  await p.locator('[data-tq-rapido="sinSeg"]').click(); await p.waitForTimeout(500);
+  await p.evaluate(() => tqFiltro('sinSeg')); await p.waitForTimeout(500);
   const sinSeg = await p.locator('tr[data-tq-cliente]').evaluateAll(l => l.map(x => x.dataset.tqCliente));
   ok('filtro «Falta seguimiento»: no salen los que ya tienen seguimiento (Ana y Sofía)', sinSeg.length > 0 && !sinSeg.includes('c0') && !sinSeg.includes('c5'), JSON.stringify(sinSeg));
   await p.evaluate(() => tqFiltro('todos')); await p.waitForTimeout(400);

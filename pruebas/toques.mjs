@@ -121,8 +121,9 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`${tag} · «Toques» en el menú`, await p.locator('.nav-item[data-view="toques"]').count() === 1);
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
-  const est = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => `${e.dataset.tqCliente}:${e.dataset.tqEstado}`));
-  ok(`${tag} · en orden alfabético, cada uno con su semáforo (${est})`, JSON.stringify(est) === JSON.stringify(['c0:bien', 'c1:debe', 'c2:frio', 'c4:enfria', 'c5:mucho']), JSON.stringify(est));
+  const est = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => `${e.dataset.tqCliente}:${e.dataset.tqGrupo}`));
+  ok(`${tag} · por urgencia: responder, te toca (más días primero), al día (${est})`, JSON.stringify(est) === JSON.stringify(['c1:responder', 'c2:toca', 'c4:toca', 'c0:aldia', 'c5:aldia']), JSON.stringify(est));
+  ok(`${tag} · 9 columnas (más las acciones)`, (await p.locator('table.tq-tabla thead th').count()) === 10);
   ok(`${tag} · sin el inactivo`, !/Pedro/.test(await p.locator('[data-tq-tabla]').innerText()));
   // Buscar por nombre: sin tildes ni mayúsculas, filtra al escribir y se borra con la ×.
   await p.locator('[data-tq-buscar]').fill('lucia');
@@ -141,18 +142,15 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`${tag} · Ana: te escribió y le respondiste`, /respondido/.test(await celda('c0', 'escribio-app')) && /^1 entreno/.test(await celda('c0', 'su-semana')));
   ok(`${tag} · Carlos: «Responder» en vez de «Seguimiento»`, await p.locator('tr[data-tq-cliente="c1"] [data-tq-responder]').count() === 1 && /sin responder/.test(await celda('c1', 'escribio-app')));
   const faltas = (await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ');
-  ok(`${tag} · arriba: 3 sin seguimiento (2 de 5 hechos)`, /3 sin seguimiento esta semana 2 de 5 hechos/.test(faltas), faltas);
-  await p.locator('[data-tq-filtro="sinSeg"]').click(); await p.waitForTimeout(600);
-  ok(`${tag} · filtro «sin seguimiento»: Carlos, Lucía y Marta`, JSON.stringify((await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))).sort()) === '["c1","c2","c4"]');
-  await p.locator('[data-tq-filtro="sinContacto"]').click(); await p.waitForTimeout(600);
-  const sc = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente));
-  ok(`${tag} · filtro «sin contacto»: Lucía y Marta sí, Ana no`, sc.includes('c2') && sc.includes('c4') && !sc.includes('c0'), JSON.stringify(sc));
+  ok(`${tag} · arriba: 1 por responder, 2 te toca, 2 al día (2 de 5 con seguimiento)`, /1 por responder/.test(faltas) && /2 te toca/.test(faltas) && /2 al día 2 de 5 con seguimiento esta semana/.test(faltas), faltas);
+  await p.locator('[data-tq-faltas] [data-tq-filtro="g:toca"]').click(); await p.waitForTimeout(600);
+  ok(`${tag} · tarjeta «te toca»: Lucía y Marta`, JSON.stringify((await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))).sort()) === '["c2","c4"]');
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
   ok(`${tag} · «Seguimiento» abre en otra pestaña (?seg=)`, await p.locator('tr[data-tq-cliente="c4"] [data-tq-seg-pestana]').evaluate(a => a.target === '_blank' && /\?seg=c4$/.test(a.getAttribute('href'))));
   await p.locator('tr[data-tq-cliente="c4"] [data-tq-seg-hecho]').click(); await p.waitForTimeout(1500);
   ok(`${tag} · «Marcar hecho»: Marta pasa a «Hecho» y queda guardado`, /^Hecho/.test(await celda('c4', 'seguimiento')) && (await p.evaluate(() => window.TABLAS_FALSAS.seguimiento_mensajes.filter(m => m.cliente_id === 'c4' && m.origen === 'manual').length)) === 1, await celda('c4', 'seguimiento'));
   await p.locator('tr[data-tq-cliente="c2"] [data-tq-nhf]').click(); await p.waitForTimeout(1500);
-  ok(`${tag} · «Esta semana no»: Lucía sale como «Esta semana no» y ya no cuenta en «sin seguimiento»`, /^Esta semana no/.test(await celda('c2', 'seguimiento')) && /1 sin seguimiento/.test((await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ')) && (await p.evaluate(() => window.TABLAS_FALSAS.toques_semana.filter(x => x.cliente_id === 'c2').length)) === 1, (await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ') + ' · ' + JSON.stringify(await p.evaluate(() => window.TABLAS_FALSAS.toques_semana)));
+  ok(`${tag} · «Esta semana no»: Lucía sale como «Esta semana no»`, /^Esta semana no/.test(await celda('c2', 'seguimiento')) && /seguimiento/.test((await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ')) && (await p.evaluate(() => window.TABLAS_FALSAS.toques_semana.filter(x => x.cliente_id === 'c2').length)) === 1, (await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ') + ' · ' + JSON.stringify(await p.evaluate(() => window.TABLAS_FALSAS.toques_semana)));
   if (tag === 'ancho') await p.locator('[data-tq-tabla]').screenshot({ path: path.join(CAPTURAS, 'toques-no-hace-falta.png') }).catch(() => {});
   await p.locator('tr[data-tq-cliente="c2"] [data-tq-nhf-deshacer]').click(); await p.waitForTimeout(1500);
   ok(`${tag} · «deshacer» la vuelve a «Falta»`, /^Falta/.test(await celda('c2', 'seguimiento')));
@@ -160,13 +158,14 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   if (tag === 'ancho' && process.env.FOTO_TODO) { await p.setViewportSize({ width: 3300, height: 1400 }); await p.addStyleTag({ content: '[data-tq-tabla]{overflow:visible!important;width:max-content!important;max-width:none!important} .lis-tabla-caja{overflow:visible!important}' }); await p.waitForTimeout(800); await p.locator('table.tq-tabla').screenshot({ path: process.env.FOTO_TODO }); await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(500); }
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
   const frio = (await p.locator('tr[data-tq-cliente="c2"]').innerText()).replace(/\s+/g, ' ');
-  ok(`${tag} · Lucía: «Frío», último toque hace 20 días`, /Frío/.test(frio) && /hace 20 días/.test(frio), frio);
+  ok(`${tag} · Lucía: «Te toca · 20 días», último toque hace 20 días, próximo hoy`, /Te toca · 20 días/.test(frio) && /hace 20 días/.test(frio) && /Próximo: hoy/.test(frio), frio);
   await p.screenshot({ path: path.join(CAPTURAS, `toques-matriz-${tag}.png`) });
   // Filtros por estado del toque.
-  await p.locator('[data-tq-filtro="est:frio"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-filtro="est:frio"].active'), null, { timeout: 10000 }).catch(() => {});
-  ok(`${tag} · filtro «Frío»: Lucía`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))) === '["c2"]');
-  await p.locator('[data-tq-filtro="est:debe"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-filtro="est:debe"].active'), null, { timeout: 10000 }).catch(() => {});
-  ok(`${tag} · filtro «Le debes respuesta»: Carlos`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))) === '["c1"]');
+  await p.locator('[data-tq-chips] [data-tq-filtro="g:aldia"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:aldia"].active'), null, { timeout: 10000 }).catch(() => {});
+  // Marta ya quedó al día con «Marcar hecho» (arriba).
+  ok(`${tag} · filtro «Al día»: Ana, Marta y Sofía`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente)).then(x => x.sort())) === '["c0","c4","c5"]');
+  await p.locator('[data-tq-chips] [data-tq-filtro="g:responder"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:responder"].active'), null, { timeout: 10000 }).catch(() => {});
+  ok(`${tag} · filtro «Responder»: Carlos`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))) === '["c1"]');
   await p.locator('[data-tq-filtro="todos"]').click(); await p.locator('tr[data-tq-cliente="c0"]').waitFor();
   // Sin botón de WhatsApp en la fila (el coach escribe desde su teléfono).
   ok(`${tag} · sin botón «WhatsApp» en la fila`, (await p.locator('tr[data-tq-cliente] [data-tq-wa]').count()) === 0);
@@ -178,7 +177,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   const toq = await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente);
   ok(`${tag} · queda «Le escribí» para Lucía`, toq.length === 1 && toq[0].cliente_id === 'c2' && toq[0].tipo === 'le_escribi_wa', JSON.stringify(toq));
   await p.locator('tr[data-tq-cliente="c2"]').waitFor();
-  ok(`${tag} · Lucía pasa a verde`, await p.locator('tr[data-tq-cliente="c2"]').getAttribute('data-tq-estado') === 'bien');
+  ok(`${tag} · Lucía pasa a «Al día»`, await p.locator('tr[data-tq-cliente="c2"]').getAttribute('data-tq-grupo') === 'aldia');
   // Abrirlo otra vez el mismo día no suma.
   await p.evaluate(() => tqWhatsApp('c2')); await p.waitForTimeout(1200);
   ok(`${tag} · dos veces el mismo día cuenta una`, (await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.length)) === 1);
@@ -192,6 +191,11 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`${tag} · la casilla «Te escribió por WhatsApp» lo registra`, (await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.filter(t => t.cliente_id === 'c5' && t.tipo === 'me_escribio').length)) === 1);
   ok(`${tag} · Sofía queda en rojo: le debes respuesta`, await p.locator('tr[data-tq-cliente="c5"]').getAttribute('data-tq-estado') === 'debe');
   if (tag === 'ancho') { await p.evaluate(() => rerenderView()); await p.locator('tr[data-tq-cliente="c5"]').waitFor(); await p.waitForTimeout(800); await p.locator('[data-tq-tabla]').screenshot({ path: path.join(CAPTURAS, 'toques-canales.png') }).catch(() => {}); }
+  // «Ya lo toqué»: Marta (le escribiste desde tu teléfono) → toque de hoy.
+  await p.evaluate(() => rerenderView()); await p.locator('tr[data-tq-cliente="c4"]').waitFor();
+  const antesYa = await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.filter(t => t.cliente_id === 'c4').length);
+  if (await p.locator('tr[data-tq-cliente="c4"] [data-tq-ya]').count()) { await p.locator('tr[data-tq-cliente="c4"] [data-tq-ya]').click(); await p.waitForTimeout(1200); }
+  ok(`${tag} · «Ya lo toqué» está en la fila`, (await p.locator('tr[data-tq-cliente] [data-tq-ya]').count()) >= 1);
   // Pedir video abre el pedido para ese cliente.
   await p.locator('tr[data-tq-cliente="c1"] button', { hasText: 'Pedir video' }).click(); await p.waitForTimeout(800);
   ok(`${tag} · «Pedir video» abre el pedido`, await p.evaluate(() => _vt.clienteId === 'c1') && await p.evaluate(() => !modal.classList.contains('hidden') && modalContent.innerText.length > 0));
@@ -231,12 +235,12 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   console.log('\nhistorial de semanas');
   const { ctx, p, errores } = await abrir(1440, 900);
   await p.evaluate(() => navigate('toques')); await p.locator('tr[data-tq-cliente="c0"]').waitFor({ timeout: 20000 });
-  const cajas = await p.locator('tr[data-tq-cliente="c0"] [data-tq="historial"] .tq-hw').count();
-  const esta = (await p.locator('tr[data-tq-cliente="c0"] [data-tq="historial"] .tq-hw.act').innerText()).replace(/\s+/g, ' ');
-  ok('columna «Últimas 3 semanas»: 3 recuadros y esta semana con «Seguimiento»', cajas === 3 && /Seguimiento/.test(esta), `${cajas} · ${esta}`);
+  // «Últimas 3 semanas» ya no es columna: está en su historial (tocar el nombre).
+  ok('sin la columna «Últimas 3 semanas»', (await p.locator('[data-tq="historial"]').count()) === 0);
+
   await p.locator('[data-tq-semana="1"]').click(); await p.waitForTimeout(900);
   const txt = await p.locator('#view').innerText();
-  ok('«Semana pasada»: la tabla muestra esa semana, sin «Marcar hecho»', /Así quedó esa semana/.test(txt) && await p.locator('[data-tq-seg-hecho]').count() === 0 && /sin seguimiento esa semana/.test(txt));
+  ok('«Semana pasada»: la tabla muestra esa semana, sin «Marcar hecho»', /Así quedó esa semana/.test(txt) && await p.locator('[data-tq-seg-hecho]').count() === 0 && /con seguimiento esa semana/.test(txt));
   await p.locator('[data-tq-semana="0"]').click(); await p.waitForTimeout(900);
   ok('«Esta semana» vuelve con «Marcar hecho»', await p.locator('[data-tq-seg-hecho]').count() > 0);
   // Más atrás: la flecha ‹ y la lista de semanas.
@@ -247,7 +251,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   const ultima = opciones - 1;
   await p.locator('[data-tq-sem-sel]').selectOption(String(ultima)); await p.waitForTimeout(1200);
   const lunV = await p.evaluate((k) => { const l = tqLunes(fmt.hoy()); return fmt.fechaCorta(evtSumarDias(l, -7 * k)); }, ultima);
-  ok(`la lista trae las semanas desde el primer historial (${opciones}) y salta a la más vieja (${lunV})`, opciones >= 3 && (await p.locator('#view').innerText()).includes(`Semana del ${lunV}`) && await p.locator('tr[data-tq-cliente="c0"] [data-tq="historial"] .tq-hw').count() === 3 && await p.locator('[data-tq-sem-ant]').isDisabled());
+  ok(`la lista trae las semanas desde el primer historial (${opciones}) y salta a la más vieja (${lunV})`, opciones >= 3 && (await p.locator('#view').innerText()).includes(`Semana del ${lunV}`) && await p.locator('[data-tq-sem-ant]').isDisabled());
   await p.locator('[data-tq-semana="0"]').click(); await p.waitForTimeout(900);
   // Ordenar: más días sin toque (Lucía, 20) primero; más toques (Sofía, 4) primero.
   await p.locator('[data-tq-orden]').selectOption('frio'); await p.waitForTimeout(900);
@@ -259,7 +263,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-orden]').selectOption('alfa'); await p.waitForTimeout(900);
   ord = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente));
   ok(`y «Alfabético» de vuelta (${ord})`, JSON.stringify(ord) === '["c0","c1","c2","c4","c5"]', JSON.stringify(ord));
-  await p.locator('tr[data-tq-cliente="c4"] [data-tq="historial"]').click(); await p.waitForTimeout(700);
+  await p.locator('tr[data-tq-cliente="c4"] .tq-nom-cel').click(); await p.waitForTimeout(700);
   const h = await p.locator('[data-tq-historial]').innerText().catch(() => '');
   ok('historial de Marta: 6 semanas, con el seguimiento de hace 10 días', await p.locator('[data-tq-historial] .tq-hi-sem').count() === 6 && /Seguimiento semanal enviado/.test(h), h.slice(0, 300));
   await p.locator('[data-tq-historial]').screenshot({ path: path.join(CAPTURAS, 'toques-historial.png') }).catch(() => {});

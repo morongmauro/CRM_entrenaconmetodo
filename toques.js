@@ -34,7 +34,8 @@ window.tqBuscar = (texto) => {
   const aviso = document.querySelector('[data-tq-sin-coincidencia]'); if (aviso) aviso.hidden = !(q && filas.length && !n);
   const x = document.querySelector('[data-tq-buscar-borrar]'); if (x) x.hidden = !q;
 };
-try { const o = localStorage.getItem('crm:tqOrden'); if (o) _tq.orden = o; } catch (e) { /* sin almacenamiento */ }
+_tq.orden = 'urgencia';
+try { const o = localStorage.getItem('crm:tqOrden2'); if (o) _tq.orden = o; } catch (e) { /* sin almacenamiento */ }
 // Semáforo: rojo (le debes respuesta, o frío: 15 días o más sin un toque
 // tuyo), amarillo (8 a 14 días sin toque, o 4 días o más con toque en los
 // últimos 7: mejor esperar), verde (bien), gris (en pausa).
@@ -242,8 +243,14 @@ function tqCalcular(R, ref) {
     else if (sinToque >= TQ_ENFRIA) estado = 'enfria';
     else if (dias7 >= 4) estado = 'mucho';
     else estado = 'bien';
+    // Cuatro grupos, uno por cliente: Responder (te escribió y no le has
+    // contestado), Te toca (pasó su tiempo sin un toque tuyo: las primeras 4
+    // semanas cada 3 días, después cada 7), Al día y Pausa.
+    const cada = c.fecha_inicio && tqEntre(String(c.fecha_inicio).slice(0, 10), hoy) < 28 ? 3 : 7;
+    const grupo = pausa ? 'pausa' : debe ? 'responder' : (sinToque === null || sinToque >= cada) ? 'toca' : 'aldia';
+    const prox = ultTuyo ? evtSumarDias(ultTuyo, cada) : hoy;
     return {
-      c, estado, debe, ultTuyo, ultSuyo, sinToque, tipos, videos,
+      c, estado, grupo, cada, prox, dias7, debe, ultTuyo, ultSuyo, sinToque, tipos, videos,
       semana: diasSemana.map(d => ({ d, tuyo: diasTuyos.has(d), suyo: diasSuyos.has(d), futuro: d > hoyReal, hoy: d === hoyReal })),
       diasToque: diasTuyos.size, contacto: diasTuyos.size + diasSuyos.size > 0,
       seguimiento: segSemana[0] || null, suyoPor: suyoUlt ? suyoUlt[0] : null,
@@ -366,8 +373,13 @@ function tqEtiquetas(f, actual) {
   if (v.revisadosSemana) l.push(tqEt('gr', `Revisé ${v.revisadosSemana}`));
   return l.join('');
 }
+// «Ya lo toqué»: le escribiste por fuera del CRM (tu WhatsApp, en persona).
+window.tqYaToque = async (id) => {
+  if (await tqRegistrar(id, 'le_escribi_wa')) { toast('Listo: toque de hoy'); rerenderView(); }
+  else toast(_tq.sinTabla ? 'Falta correr migraciones/toques-cliente.sql en Supabase' : 'Ya estaba marcado hoy');
+};
 window.tqSemana = (k) => { _tq.atras = Math.max(0, Math.min(tqMaxAtras(), Number(k) || 0)); rerenderView(); };
-window.tqOrden = (o) => { _tq.orden = o; try { localStorage.setItem('crm:tqOrden', o); } catch (e) { /* nada */ } rerenderView(); };
+window.tqOrden = (o) => { _tq.orden = o; try { localStorage.setItem('crm:tqOrden2', o); } catch (e) { /* nada */ } rerenderView(); };
 // Hasta cuántas semanas atrás hay historial (como mucho 2 años).
 function tqMaxAtras() {
   const ini = _tq.inicio || evtSumarDias(tqLunes(fmt.hoy()), -42);
@@ -375,7 +387,9 @@ function tqMaxAtras() {
 }
 // Los estados del toque (filtros) y las formas de ordenar.
 const TQ_ESTADOS = [['debe', 'Le debes respuesta'], ['frio', 'Frío'], ['enfria', 'Enfriándose'], ['mucho', 'Mucho esta semana'], ['bien', 'Bien'], ['pausa', 'En pausa']];
-const TQ_ORDENES = [['alfa', 'Alfabético'], ['ciclo', 'Ciclo por vencer'], ['app', 'Más días sin abrir la app'], ['frio', 'Más días sin toque'], ['mas', 'Más toques en la semana'], ['menos', 'Menos toques en la semana']];
+const TQ_GRUPOS = [['responder', 'Responder', '#D9483B', '#FBE3DE', '#B2402B'], ['toca', 'Te toca', '#EE8434', '#FDEBDD', '#B25E1E'], ['aldia', 'Al día', '#46965A', '#E4F1E7', '#2F7F45'], ['pausa', 'Pausa', '#B9B6AF', '#EEF0F3', '#5A5A5F']];
+const TQ_GRUPO_ORDEN = { responder: 0, toca: 1, aldia: 2, pausa: 3 };
+const TQ_ORDENES = [['urgencia', 'Urgencia'], ['alfa', 'Alfabético'], ['ciclo', 'Ciclo por vencer'], ['app', 'Más días sin abrir la app'], ['frio', 'Más días sin toque'], ['mas', 'Más toques en la semana'], ['menos', 'Menos toques en la semana']];
 function tqOrdenar(lista) {
   const alfa = (a, b) => String(a.c.nombre).localeCompare(String(b.c.nombre), 'es', { sensitivity: 'base' });
   const NUNCA = 99999;
@@ -386,6 +400,10 @@ function tqOrdenar(lista) {
     mas: (f) => f.diasToque || 0,
     menos: (f) => f.diasToque || 0,
   }[_tq.orden];
+  // Urgencia: primero a quién responder, luego a quién le toca (el que lleva
+  // más días sin toque primero), luego los al día y al final los de pausa.
+  if (_tq.orden === 'urgencia' || !_tq.orden) return lista.slice().sort((a, b) => (TQ_GRUPO_ORDEN[a.grupo] - TQ_GRUPO_ORDEN[b.grupo])
+    || ((b.sinToque == null ? NUNCA : b.sinToque) - (a.sinToque == null ? NUNCA : a.sinToque)) || alfa(a, b));
   if (!val) return lista.slice().sort(alfa);
   const sube = _tq.orden === 'ciclo' || _tq.orden === 'menos';
   return lista.slice().sort((a, b) => (sube ? val(a) - val(b) : val(b) - val(a)) || alfa(a, b));
@@ -501,13 +519,19 @@ routes.toques = async () => {
   const porCliente = sems.map(S => new Map(S.filas.map(f => [String(f.c.id), f])));
   const color = (f) => TQ_TONO[f.estado][0];
   const filtro = _tq.filtro || 'todos';
-  const lista = tqOrdenar(TQ_FALTA[filtro] ? D.filas.filter(TQ_FALTA[filtro]) : filtro.startsWith('est:') ? D.filas.filter(f => f.estado === filtro.slice(4)) : filtro === 'todos' ? D.filas : D.filas.filter(f => color(f) === filtro));
+  const lista = tqOrdenar(TQ_FALTA[filtro] ? D.filas.filter(TQ_FALTA[filtro]) : filtro.startsWith('g:') ? D.filas.filter(f => f.grupo === filtro.slice(2)) : filtro.startsWith('est:') ? D.filas.filter(f => f.estado === filtro.slice(4)) : filtro === 'todos' ? D.filas : D.filas.filter(f => color(f) === filtro));
   const activos = D.filas.filter(f => f.estado !== 'pausa');
   const conSeg = activos.filter(f => f.seguimiento).length;
   const semaforo = (f) => {
     const [k] = TQ_TONO[f.estado]; const [punto, bg, txt] = TQ_COLOR[k];
     const t = f.estado === 'frio' ? `Frío · ${f.sinToque === null ? 'nunca' : f.sinToque + ' días'}` : f.estado === 'enfria' ? `Enfriándose · ${f.sinToque} días` : f.estado === 'mucho' ? 'Mucho esta semana' : TQ_TONO[f.estado][1];
     return `<span class="tq-sem" style="background:${bg};color:${txt}"><i style="background:${punto}"></i>${t}</span>`;
+  };
+  const estadoCel = (f) => {
+    const g = TQ_GRUPOS.find(x => x[0] === f.grupo) || TQ_GRUPOS[2];
+    const t = f.grupo === 'toca' ? `Te toca · ${f.sinToque === null ? 'nunca' : f.sinToque === 1 ? '1 día' : f.sinToque + ' días'}` : f.grupo === 'pausa' ? 'En pausa' : g[1];
+    const sub = f.grupo === 'aldia' && f.dias7 >= 4 ? `<div class="tq-sub">${f.dias7} toques en 7 días: puedes esperar</div>` : '';
+    return `<span class="tq-sem" data-tq-semaforo style="background:${g[3]};color:${g[4]}"><i style="background:${g[2]}"></i>${t}</span>${sub}`;
   };
   // La semana en 7 días: lleno = lo tocaste ese día; anillo = te escribió.
   const tira = (f) => `<div class="tq-tira" data-tq-tira>${f.semana.map((x, k) => `<span class="tq-dia${x.tuyo ? ' t' : ''}${x.suyo ? ' s' : ''}${x.futuro ? ' f' : ''}${x.hoy ? ' h' : ''}" title="${fmt.fechaCorta(x.d)}${x.tuyo ? ' · lo tocaste' : ''}${x.suyo ? ' · te escribió' : ''}">${TQ_DIAS[k]}</span>`).join('')}</div>`;
@@ -531,38 +555,38 @@ routes.toques = async () => {
     if (!x) return `<div class="tq-hw${S.actual ? ' act' : ''}"><div class="tq-hw-t"><span>${S.actual ? 'Esta semana' : tqRango(S.lunes)}</span></div><span class="tq-cero">—</span></div>`;
     return `<div class="tq-hw${S.actual ? ' act' : ''}${k === 2 && !S.actual ? ' sel' : ''}" data-tq-hist-semana="${S.lunes}"><div class="tq-hw-t"><span>${S.actual ? 'Esta semana' : tqRango(S.lunes)}</span><b>${x.diasToque} día${x.diasToque === 1 ? '' : 's'}</b></div>${x.tipos.length ? `<div class="tq-hw-n" data-tq-hw-tipos>${x.tipos.length} tipo${x.tipos.length === 1 ? '' : 's'}: ${x.tipos.map(([k]) => TQ_TIPO[k].toLowerCase()).join(', ')}</div>` : ''}${tqEtiquetas(x, S.actual)}</div>`;
   }).join('')}</div>`;
-  const fila = (f) => `<tr data-tq-cliente="${f.c.id}" data-tq-estado="${f.estado}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
-      <td class="lis-nom tq-nom-cel" onclick="tqHistorial('${f.c.id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<div><b>${escapeHtml(f.c.nombre)}</b><div class="tq-sub" data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</div></div></td>
-      <td>${semaforo(f)}</td>
-      ${typeof tpCelda === 'function' ? `<td data-tq="entreno" class="tp-td" onclick="tpAbrir('${f.c.id}','entreno')" title="Toca para ver y gestionar su entrenamiento">${tpCelda(f, 'entreno', D)}</td>
-      <td data-tq="comida" class="tp-td" onclick="tpAbrir('${f.c.id}','comida')" title="Toca para ver y gestionar su alimentación">${tpCelda(f, 'comida', D)}</td>` : ''}
-      <td data-tq="capsulas" class="tp-td" onclick="if(!event.target.closest('button,a,input,select'))${typeof tpAbrir === 'function' ? `tpAbrir('${f.c.id}','aprende')` : ''}" title="Toca para ver y gestionar su aprendizaje">${D.actual && typeof tpCeldaAprendizaje === 'function' ? tpCeldaAprendizaje(f, D) : D.actual && typeof capCelda === 'function' ? capCelda(f) : '<span class="tq-cero">—</span>'}</td>
-      <td data-tq="dicho">${D.actual && typeof qtCeldaToques === 'function' ? qtCeldaToques(f) : '<span class="tq-cero">—</span>'}</td>
-      <td data-tq="historial" class="tq-hist-cel" onclick="tqHistorial('${f.c.id}')" title="Toca para ver su historial de 6 semanas">${histCel(f)}</td>
-      <td data-tq="semana">${tira(f)}<div class="tq-sub" data-tq-dias>${f.diasToque ? `<b>${f.diasToque}</b> de 7 días · <b data-tq-ntipos>${f.tipos.length}</b> tipo${f.tipos.length === 1 ? '' : 's'}` : `Sin tocarlo ${deSemana}`}</div>${f.tipos.length ? `<div data-tq-tipos>${f.tipos.map(([k, n]) => `<span class="tq-ch" data-tq-tipo="${k}">${TQ_TIPO[k]}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`).join('')}</div>` : ''}</td>
-      <td data-tq="seguimiento">${celdaSeg(f)}</td>
-      <td data-tq="ciclo" style="min-width:150px">${D.actual && typeof ppCiclo === 'function'
-        // Toda la celda lleva a sus rutinas (Entrenamiento › el cliente).
-        ? `<div data-tq-ir-rutinas="${f.c.id}" role="button" tabindex="0" title="Ver sus rutinas" onclick="_ent.subtab='rutinas';verEntrenamientoCliente('${f.c.id}')" onkeydown="if(event.key==='Enter'){_ent.subtab='rutinas';verEntrenamientoCliente('${f.c.id}')}" style="cursor:pointer">${ppCiclo(f.c)}<div class="tq-sub" style="color:#2F6CC4;font-weight:700;margin-top:4px">Ver rutinas ›</div></div>`
-        : '<span class="tq-cero">—</span>'}</td>
-      <td data-tq="pendientes">${D.actual && typeof ppCelda === 'function' ? ppCelda(f) : '<span class="tq-cero">—</span>'}</td>
-      <td data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${f.c.id}')" title="Toca para revisar sus videos">${celdaVid(f)}<div class="tq-sub tq-wa-mas">revisar</div></td>
-      <td data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${f.c.id}')" title="Toca para leer sus mensajes" style="min-width:190px">${celdaCanal(f.escApp)}${(() => {
+  const fila = (f) => `<tr data-tq-cliente="${f.c.id}" data-tq-estado="${f.estado}" data-tq-grupo="${f.grupo}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
+      <td class="lis-nom tq-nom-cel" onclick="tqHistorial('${f.c.id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<div><b>${escapeHtml(f.c.nombre)}</b><div class="tq-sub" data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</div>${f.grupo !== 'pausa' && D.actual ? `<div class="tq-sub" data-tq-proximo>Próximo: ${f.prox <= D.hoy ? '<b style="color:#B25E1E">hoy</b>' : tqDiaCorto(f.prox)}</div>` : ''}</div></td>
+      <td data-tq="estado">${estadoCel(f)}</td>
+      <td data-tq-col="escribio" style="min-width:190px"><div data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${f.c.id}')" title="Toca para leer sus mensajes" style="min-width:190px">${celdaCanal(f.escApp)}${(() => {
         const { msj } = tqBandeja(f.c.id, D.lunes, evtSumarDias(D.lunes, 6));
         return msj.slice(0, 2).map(x => `<div class="tq-sub" data-tq-msj style="color:#1F1F1F;margin-top:3px">«${escapeHtml(tqCorto(x.detalle, 60))}» <span style="color:#8A8A90">${tqDiaCorto(x.fecha)}</span></div>`).join('')
           + (msj.length > 2 ? `<div class="tq-sub">y ${msj.length - 2} más</div>` : '') + (f.escApp || msj.length ? '<div class="tq-sub tq-wa-mas">leer</div>' : '');
-      })()}</td>
-      <td data-tq="subio" style="min-width:170px">${(() => {
+      })()}</div>
+        ${D.actual ? `<div data-tq="escribio-wa" class="tq-wa-cel" onclick="tqWaCelda('${f.c.id}')" title="Toca para registrar que te escribió por WhatsApp">${celdaCanal(f.escWa, true)}<div class="tq-sub tq-wa-mas">+ registrar</div></div>` : `<div data-tq="escribio-wa">${celdaCanal(f.escWa, true)}</div>`}
+        <div data-tq="subio" style="min-width:170px">${(() => {
         const { sub } = tqBandeja(f.c.id, D.lunes, evtSumarDias(D.lunes, 6));
         if (!sub.length) return '<span class="tq-cero">—</span>';
         return `<div data-tq-ir-comp="${f.c.id}" role="button" tabindex="0" title="Ver en Composición" onclick="bdjVerComp('${f.c.id}')" style="cursor:pointer">`
           + sub.slice(0, 3).map(x => `<div class="tq-sub" data-tq-subido style="color:#1F1F1F;margin-top:2px">${tqSubido(x)} <span style="color:#8A8A90">${tqDiaCorto(x.fecha)}</span></div>`).join('')
           + `<div class="tq-sub" style="color:#2F6CC4;font-weight:700;margin-top:4px">Ver en Composición ›</div></div>`;
-      })()}</td>
-      ${D.actual ? `<td data-tq="escribio-wa" class="tq-wa-cel" onclick="tqWaCelda('${f.c.id}')" title="Toca para registrar que te escribió por WhatsApp">${celdaCanal(f.escWa, true)}<div class="tq-sub tq-wa-mas">+ registrar</div></td>` : `<td data-tq="escribio-wa">${celdaCanal(f.escWa, true)}</td>`}
-      <td data-tq="su-semana"><span class="tq-nw">${f.entrenos} entreno${f.entrenos === 1 ? '' : 's'}</span>${app(f)}</td>
+      })()}</div></td>
+      <td data-tq-col="toques"><div data-tq="semana">${tira(f)}<div class="tq-sub" data-tq-dias>${f.diasToque ? `<b>${f.diasToque}</b> de 7 días · <b data-tq-ntipos>${f.tipos.length}</b> tipo${f.tipos.length === 1 ? '' : 's'}` : `Sin tocarlo ${deSemana}`}</div>${f.tipos.length ? `<div data-tq-tipos>${f.tipos.map(([k, n]) => `<span class="tq-ch" data-tq-tipo="${k}">${TQ_TIPO[k]}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`).join('')}</div>` : ''}</div>
+        <div data-tq="seguimiento">${celdaSeg(f)}</div></td>
+      ${typeof tpCelda === 'function' ? `<td data-tq="entreno" class="tp-td" onclick="if(!event.target.closest('[data-tq-ir-rutinas],button,a'))tpAbrir('${f.c.id}','entreno')" title="Toca para ver y gestionar su entrenamiento">${tpCelda(f, 'entreno', D)}` : '<td>'}
+        <div data-tq="su-semana"><span class="tq-nw">${f.entrenos} entreno${f.entrenos === 1 ? '' : 's'}</span>${app(f)}</div>
+        <div data-tq="ciclo" style="min-width:150px">${D.actual && typeof ppCiclo === 'function'
+        // Toda la celda lleva a sus rutinas (Entrenamiento › el cliente).
+        ? `<div data-tq-ir-rutinas="${f.c.id}" role="button" tabindex="0" title="Ver sus rutinas" onclick="event.stopPropagation();_ent.subtab='rutinas';verEntrenamientoCliente('${f.c.id}')" onkeydown="if(event.key==='Enter'){_ent.subtab='rutinas';verEntrenamientoCliente('${f.c.id}')}" style="cursor:pointer">${ppCiclo(f.c)}<div class="tq-sub" style="color:#2F6CC4;font-weight:700;margin-top:4px">Ver rutinas ›</div></div>`
+        : '<span class="tq-cero">—</span>'}</div></td>
+      ${typeof tpCelda === 'function' ? `<td data-tq="comida" class="tp-td" onclick="tpAbrir('${f.c.id}','comida')" title="Toca para ver y gestionar su alimentación">${tpCelda(f, 'comida', D)}</td>` : '<td></td>'}
+      <td data-tq="capsulas" class="tp-td" onclick="if(!event.target.closest('button,a,input,select'))${typeof tpAbrir === 'function' ? `tpAbrir('${f.c.id}','aprende')` : ''}" title="Toca para ver y gestionar su aprendizaje">${D.actual && typeof tpCeldaAprendizaje === 'function' ? tpCeldaAprendizaje(f, D) : D.actual && typeof capCelda === 'function' ? capCelda(f) : '<span class="tq-cero">—</span>'}</td>
+      <td data-tq-col="pendientes"><div data-tq="pendientes">${D.actual && typeof ppCelda === 'function' ? ppCelda(f) : '<span class="tq-cero">—</span>'}</div>
+        <div data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${f.c.id}')" title="Toca para revisar sus videos">${celdaVid(f)}<div class="tq-sub tq-wa-mas">revisar</div></div></td>
+      <td data-tq="dicho">${D.actual && typeof qtCeldaToques === 'function' ? qtCeldaToques(f) : '<span class="tq-cero">—</span>'}</td>
       <td><div class="tq-acc">
         ${f.debe ? `<button type="button" class="cp-btn" data-tq-responder onclick="tqResponder('${f.c.id}')">Responder</button>` : `<a class="cp-btn" data-tq-seg-pestana href="?seg=${encodeURIComponent(f.c.id)}" target="_blank" rel="noopener" title="Abre su seguimiento en otra pestaña">Seguimiento</a>`}
+        ${D.actual && f.grupo !== 'pausa' ? `<button type="button" class="cp-btn s" data-tq-ya onclick="tqYaToque('${f.c.id}')" title="Le escribiste por fuera del CRM (tu WhatsApp, en persona): cuenta como toque de hoy">Ya lo toqué</button>` : ''}
         <button type="button" class="cp-btn s" onclick="tqPedirVideo('${f.c.id}')">Pedir video</button>
       </div></td></tr>`;
   const tarjeta = (k, n, titulo, sub) => `<button type="button" class="tq-falta-card${_tq.filtro === k ? ' on' : ''}" data-tq-filtro="${k}" onclick="tqFiltro('${_tq.filtro === k ? 'todos' : k}')"><b>${n}</b><span>${titulo}</span><small>${sub}</small></button>`;
@@ -579,20 +603,21 @@ routes.toques = async () => {
         <span class="tq-sub">Historial desde el ${fmt.fechaCorta(tqLunes(_tq.inicio || fmt.hoy()))} · ${tqMaxAtras() + 1} semanas</span>
       </div></div>
     ${_tq.sinTabla ? `<div class="card mb-3 text-xs text-amber-900 bg-amber-50 border border-amber-200" data-tq-sin-tabla>Para registrar «Me escribió» y los WhatsApp que abres desde el CRM, corre <code>migraciones/toques-cliente.sql</code> en Supabase. Lo demás ya se ve.</div>` : ''}
-    <div class="tq-faltas${D.actual ? ' cuatro' : ''}" data-tq-faltas>
-      ${tarjeta('sinSeg', activos.filter(TQ_FALTA.sinSeg).length, `sin seguimiento ${deSemana}`, `${conSeg} de ${activos.length} hechos${activos.some(f => f.noHaceFalta && !f.seguimiento) ? ` · ${activos.filter(f => f.noHaceFalta && !f.seguimiento).length} ${D.actual ? 'esta semana no' : 'saltados'}` : ''}`)}
-      ${tarjeta('sinContacto', activos.filter(TQ_FALTA.sinContacto).length, `sin contacto ${deSemana}`, 'ni tú ni él escribieron')}
-      ${tarjeta('revisar', D.filas.filter(TQ_FALTA.revisar).length, 'con videos por revisar', 'te llegaron y falta revisarlos')}
+    <div class="tq-faltas cinco" data-tq-faltas>
+      ${tarjeta('g:responder', D.filas.filter(f => f.grupo === 'responder').length, 'por responder', 'te escribió y no le has contestado')}
+      ${tarjeta('g:toca', D.filas.filter(f => f.grupo === 'toca').length, `te toca${D.actual ? '' : 'ba'}`, 'pasó su tiempo sin un toque tuyo')}
+      ${tarjeta('g:aldia', D.filas.filter(f => f.grupo === 'aldia').length, 'al día', `${conSeg} de ${activos.length} con seguimiento ${deSemana}`)}
+      ${tarjeta('revisar', D.filas.filter(TQ_FALTA.revisar).length, 'videos por revisar', 'te llegaron y falta revisarlos')}
       ${D.actual && typeof ppDe === 'function' ? (() => { const its = activos.flatMap(f => ppDe(f.c.id)); const rec = its.filter(x => x.estado === 'recordar').length; return tarjeta('pendientes', its.filter(x => x.estado === 'toca' || x.estado === 'recordar').length, 'pendientes por pedir', `${its.filter(x => x.estado === 'pedido' || x.estado === 'recordar').length} pedidos sin llegar${rec ? ` · ${rec} por recordar` : ''}`); })() : ''}
     </div>
     <div class="tq-buscar" data-tq-buscar-caja><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" data-tq-buscar placeholder="Buscar cliente por nombre" aria-label="Buscar cliente por nombre" value="${escapeHtml(_tq.buscar)}" oninput="tqBuscar(this.value)" autocomplete="off"><button type="button" data-tq-buscar-borrar aria-label="Borrar búsqueda" ${_tq.buscar ? '' : 'hidden'} onclick="const i=this.previousElementSibling; i.value=''; tqBuscar(''); i.focus()">×</button></div>
     <div class="tq-filtros" data-tq-chips>
-      <div class="tq-chips">${[['todos', 'Todos'], ...TQ_ESTADOS.map(([k, t]) => [`est:${k}`, t])].map(([k, t]) => { const est = k.startsWith('est:') ? k.slice(4) : null; const n = est ? D.filas.filter(f => f.estado === est).length : D.filas.length; return `<button type="button" class="chip ${filtro === k ? 'active' : ''}" data-tq-filtro="${k}" onclick="tqFiltro('${k}')">${est ? `<i class="tq-punto" style="background:${TQ_COLOR[TQ_TONO[est][0]][0]}"></i>` : ''}${t} · ${n}</button>`; }).join('')}</div>
-      <div class="tq-chips" data-tq-rapidos>${[['sinSeg', D.actual ? 'Falta seguimiento' : 'Sin seguimiento'], ...(typeof ppDe === 'function' ? [['pedirVideo', 'Por pedir video']] : [])].map(([k, t]) => `<button type="button" class="chip ${filtro === k ? 'active' : ''}" data-tq-rapido="${k}" onclick="tqFiltro('${filtro === k ? 'todos' : k}')">${t} · ${D.filas.filter(TQ_FALTA[k]).length}</button>`).join('')}</div>
+      <div class="tq-chips">${[['todos', 'Todos'], ...TQ_GRUPOS.map(([k, t]) => [`g:${k}`, t])].map(([k, t]) => { const est = k.startsWith('g:') ? k.slice(2) : null; const n = est ? D.filas.filter(f => f.grupo === est).length : D.filas.length; return `<button type="button" class="chip ${filtro === k ? 'active' : ''}" data-tq-filtro="${k}" onclick="tqFiltro('${k}')">${est ? `<i class="tq-punto" style="background:${(TQ_GRUPOS.find(x => x[0] === est) || [])[2]}"></i>` : ''}${t} · ${n}</button>`; }).join('')}</div>
+      <div class="tq-chips" data-tq-rapidos>${[...(typeof ppDe === 'function' ? [['pedirVideo', 'Por pedir video']] : [])].map(([k, t]) => `<button type="button" class="chip ${filtro === k ? 'active' : ''}" data-tq-rapido="${k}" onclick="tqFiltro('${filtro === k ? 'todos' : k}')">${t} · ${D.filas.filter(TQ_FALTA[k]).length}</button>`).join('')}</div>
       <label class="tq-orden">Ordenar <select data-tq-orden onchange="tqOrden(this.value)">${TQ_ORDENES.map(([k, t]) => `<option value="${k}" ${_tq.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <div class="card lis-tabla-caja" data-tq-tabla>
-      <table class="lis-tabla tq-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Semáforo</th><th class="tp-th">Entrenamiento</th><th class="tp-th">Alimentación</th><th class="tp-th">Aprendizaje</th><th>Lo que le has dicho</th><th>Últimas 3 semanas</th><th>Tus toques ${deSemana}</th><th>Seguimiento<br>semanal</th><th>Ciclo</th><th>Pendientes<br>por pedir</th><th>Videos</th><th>Te escribió<br>en la app</th><th>Subió<br>en la app</th><th>Te escribió<br>por WhatsApp</th><th>Su semana</th><th></th></tr></thead>
+      <table class="lis-tabla tq-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Estado</th><th>Te escribió</th><th>Tus toques ${deSemana}</th><th class="tp-th">Entrenamiento</th><th class="tp-th">Alimentación</th><th class="tp-th">Aprendizaje</th><th>Pendientes</th><th>Qué tocar</th><th></th></tr></thead>
       <tbody>${lista.map(fila).join('')}</tbody></table>
       ${lista.length ? '' : '<p class="text-sm text-slate-500" style="padding:0 16px 16px">Nadie en este filtro.</p>'}
       <p class="text-sm text-slate-500" style="padding:0 16px 16px" data-tq-sin-coincidencia hidden>Nadie con ese nombre en este filtro.</p>
@@ -619,6 +644,9 @@ routes.toques = async () => {
   const s = document.createElement('style');
   s.textContent = `
   .tq-sem{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px 3px 7px;white-space:nowrap}
+  .tq-tabla td>div[data-tq]+div[data-tq]{margin-top:8px;padding-top:8px;border-top:1px dashed #ECE9E2}
+  .tq-faltas.cinco{grid-template-columns:repeat(5,minmax(0,1fr))}
+  @media (max-width:760px){.tq-faltas.cinco{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .tq-sem i,.tq-punto{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
   .tq-punto{margin-right:6px;vertical-align:-1px}
   .tq-cero{color:#C2BFB8}
