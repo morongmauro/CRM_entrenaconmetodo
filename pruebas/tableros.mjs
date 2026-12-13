@@ -196,11 +196,15 @@ await p.evaluate(({ ini0, ini1 }) => {
     { id: 'g0', user_id: 'coach-1', cliente_id: 'c2', nombre: 'Ciclo 4', semanas: 4, fecha_inicio: ini0, orden: 0, estado: 'completada', visible_cliente: true },
     { id: 'g1', user_id: 'coach-1', cliente_id: 'c2', nombre: 'Ciclo 5', semanas: 6, fecha_inicio: ini1, orden: 1, estado: 'activa', visible_cliente: true });
   const r = (id, fase_id, nombre, d) => ({ id, user_id: 'coach-1', cliente_id: 'c2', fase_id, nombre, dia_orden: 1, dias_semana: [d], archivada: false, tipo_sesion: 'fuerza' });
-  TABLAS_FALSAS.rutinas.push(r('q0', 'g0', 'Upper', 'L'), r('q1', 'g0', 'Lower', 'J'), r('q2', 'g1', 'Upper', 'L'), r('q3', 'g1', 'Lower', 'J'));
+  TABLAS_FALSAS.rutinas.push(r('q0', 'g0', 'Upper', 'L'), r('q1', 'g0', 'Lower', 'J'), r('q2', 'g1', 'Upper', 'L'), r('q3', 'g1', 'Lower', 'J'),
+    { ...r('q4', 'g0', 'Plan B', 'L'), respaldo: true, dias_semana: [] }, { ...r('q5', 'g1', 'Plan B', 'L'), respaldo: true, dias_semana: [] },
+    { ...r('q6', 'g0', 'Movilidad', 'S'), tipo_sesion: 'movilidad' }, { ...r('q7', 'g1', 'Movilidad', 'S'), tipo_sesion: 'movilidad' });
   TABLAS_FALSAS.rutina_ejercicios.push(
     { id: 'x1', rutina_id: 'q0', ejercicio_id: 'e2', orden: 1 }, { id: 'x2', rutina_id: 'q1', ejercicio_id: 'e4', orden: 1 },
     { id: 'x3', rutina_id: 'q2', ejercicio_id: 'e2', orden: 1 }, { id: 'x4', rutina_id: 'q3', ejercicio_id: 'e4', orden: 1 },
-    { id: 'x5', rutina_id: 'r0', ejercicio_id: 'e3', orden: 1 });
+    { id: 'x5', rutina_id: 'r0', ejercicio_id: 'e3', orden: 1 },
+    { id: 'x6', rutina_id: 'q4', ejercicio_id: 'e1', orden: 1 }, { id: 'x7', rutina_id: 'q5', ejercicio_id: 'e3', orden: 1 },
+    { id: 'x8', rutina_id: 'q6', ejercicio_id: 'e3', orden: 1 }, { id: 'x9', rutina_id: 'q7', ejercicio_id: 'e3', orden: 1 });
   _clientesCache = null; invalidarCache('clientes');
 }, { ini0: mas(LUNES, -56), ini1: mas(LUNES, -28) });
 await p.evaluate(() => navigate('tablero-entreno'));
@@ -210,6 +214,7 @@ ok('entrenamiento: ciclo, entrenos del periodo, cumplimiento del ciclo, esfuerzo
 ok('entrenamiento: en el menú, en Tableros y tablas (y solo él marcado)', await p.locator('#main-nav .nav-item[data-view="tablero-entreno"]').count() === 1 && await p.evaluate(() => document.querySelector('.nav-item[data-view="tablero-entreno"]').classList.contains('active') && !document.querySelector('.nav-item[data-view="nutricion"]').classList.contains('active')), await p.evaluate(() => [...document.querySelectorAll('#main-nav .nav-item')].map(b => b.dataset.view + ':' + b.className + ':' + (b.getAttribute('style')||'')).filter(x => /nutricion|tablero/.test(x)).join(' | ')));
 const filaDe = async (n) => (await p.locator('[data-tb-tabla="ent"] tbody tr', { hasText: n }).first().innerText()).replace(/\s+/g, ' ');
 ok('rutinas vs ciclo anterior: Carla «Igual al anterior» (2 de 2 sin cambio)', /Igual al anterior/.test(await filaDe('Carla')) && /2 de 2 sin cambio/.test(await filaDe('Carla')), await filaDe('Carla'));
+ok('rutinas vs ciclo anterior: Carla distingue Plan B cambiado y complementarias iguales', /Plan B cambiada/.test(await filaDe('Carla')) && /Complementarias igual/.test(await filaDe('Carla')), await filaDe('Carla'));
 ok('rutinas vs ciclo anterior: Ana «1 de 3 igual»', /1 de 3 igual/.test(await filaDe('Ana Pérez')), await filaDe('Ana Pérez'));
 ok('rutinas vs ciclo anterior: arriba «Rutinas sin cambiar · 1»', /Rutinas sin cambiar\s*1/.test(await p.locator('[data-tb-ent]').innerText()));
 await p.locator('[data-tb-tabla="ent"] tbody tr', { hasText: 'Carla' }).first().getByRole('button', { name: 'Ver rutinas' }).click();

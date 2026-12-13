@@ -44,6 +44,14 @@ async function cicDatos() {
 // tiene, cuántos ejercicios lleva cada una y si es igual a una del ciclo
 // anterior (mismos ejercicios). Un ciclo nuevo cuyas rutinas son todas
 // iguales a las del anterior se marca: puede que falte cambiarlo.
+// Tipo de rutina: fuerza principal, Plan B (de respaldo) o complementaria
+// (bloques, cardio, movilidad, descanso activo).
+const CIC_CATS = [['principal', 'Fuerza principal'], ['b', 'Plan B'], ['comp', 'Complementarias']];
+function cicCategoria(r) {
+  if (r && r.respaldo === true) return 'b';
+  if (r && (r.complementaria === true || ['cardio', 'movilidad', 'descanso_activo'].includes(r.tipo_sesion))) return 'comp';
+  return 'principal';
+}
 const cicTandas = (xs, n = 80) => { const out = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out; };
 async function cicRutinas(filas) {
   const anteriorDe = (f, x) => { if (!x) return null; const i = f.fases.findIndex(y => y.id === x.id); return i > 0 ? f.fases[i - 1] : null; };
@@ -72,17 +80,30 @@ async function cicRutinas(filas) {
   }
   const firma = (id) => (ejs[id] || []).slice().sort().join(',');
   const deFase = (fid) => rutinas.filter(x => x.fase_id === fid).sort((a, b) => (a.dia_orden || 0) - (b.dia_orden || 0) || String(a.nombre).localeCompare(String(b.nombre)))
-    .map(x => ({ id: x.id, nombre: x.nombre, n: (ejs[x.id] || []).length, firma: firma(x.id) }));
+    .map(x => ({ id: x.id, nombre: x.nombre, n: (ejs[x.id] || []).length, firma: firma(x.id), cat: cicCategoria(x) }));
+  // Se compara cada tipo con su tipo: la fuerza principal con la principal,
+  // el Plan B con el Plan B y las complementarias con las complementarias.
+  // «Sin cambio» = la fuerza principal quedó igual (si no tiene, todas).
   const comparar = (nuevas, viejas) => {
-    const libres = viejas.map(v => v.firma);
-    nuevas.forEach(x => { const i = x.n ? libres.indexOf(x.firma) : -1; x.igual = i >= 0; if (i >= 0) libres.splice(i, 1); });
-    return nuevas.length > 0 && viejas.length > 0 && nuevas.every(x => x.igual);
+    const porCat = {};
+    CIC_CATS.forEach(([cat]) => {
+      const nv = nuevas.filter(x => x.cat === cat), vj = viejas.filter(x => x.cat === cat);
+      const libres = vj.map(v => v.firma);
+      nv.forEach(x => { const i = x.n && libres.length ? libres.indexOf(x.firma) : -1; x.igual = i >= 0; if (i >= 0) libres.splice(i, 1); });
+      const llenas = nv.filter(x => x.n);
+      if (nv.length) porCat[cat] = { n: llenas.length, iguales: llenas.filter(x => x.igual).length, antes: vj.length };
+    });
+    nuevas.porCat = porCat;
+    const base = nuevas.some(x => x.cat === 'principal') ? nuevas.filter(x => x.cat === 'principal') : nuevas;
+    const viejasBase = nuevas.some(x => x.cat === 'principal') ? viejas.filter(x => x.cat === 'principal') : viejas;
+    return base.length > 0 && viejasBase.length > 0 && base.every(x => x.igual);
   };
   filas.forEach(f => {
     if (!f.base) return;
     f.rutinas = deFase(f.base.id);
     f.vacias = f.rutinas.filter(x => !x.n).length;
     f.sinCambio = f.previo ? comparar(f.rutinas, deFase(f.previo.id)) : false;
+    f.porCat = f.rutinas.porCat || null;
     if (f.siguiente) {
       f.rutinasSig = deFase(f.siguiente.id);
       f.sigSinCambio = comparar(f.rutinasSig, f.rutinas.map(x => ({ ...x })));

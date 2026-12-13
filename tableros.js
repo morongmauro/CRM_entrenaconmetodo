@@ -204,18 +204,28 @@ routes['tablero-entreno'] = async () => {
 function tbRutHTML(f) {
   const fc = f.fc || {};
   if (!fc.base) return tbCelda('—', 'sin ciclo');
-  const n = f.rts.length;
   const sem = f.R ? Math.min(f.semana, f.R.fase.semanas || f.semana) : null;
   const tot = f.R ? (f.R.fase.semanas || null) : null;
   const final = sem && tot && sem >= tot - 1;
-  let sig = '';
-  if (fc.siguiente) sig = fc.sigSinCambio ? 'el siguiente también igual' : 'siguiente ciclo listo';
-  if (!n) return tbCelda('Sin ejercicios', sig || 'rutinas vacías', 'rojo');
+  const sig = fc.siguiente ? (fc.sigSinCambio ? 'el siguiente también igual' : 'siguiente ciclo listo') : '';
+  if (!f.rts.length) return tbCelda('Sin ejercicios', sig || 'rutinas vacías', 'rojo');
   if (f.iguales == null) return tbCelda('Primer ciclo', sig || 'no hay con qué comparar');
-  const ir = `<button type="button" class="tb-ir" onclick="event.stopPropagation();verEntrenamientoCliente('${f.c.id}')">Ver rutinas</button>`;
-  if (f.iguales === n) return tbCelda('Igual al anterior', `${n} de ${n} sin cambio${final && !fc.siguiente ? ' · cierra pronto' : ''}${sig ? ' · ' + sig : ''}`, 'rojo') + ir;
-  if (f.iguales > 0) return tbCelda(`${f.iguales} de ${n} igual`, `${n - f.iguales} cambiaron${sig ? ' · ' + sig : ''}`, 'amarillo') + ir;
-  return tbCelda('Cambiadas', `${n} de ${n} nuevas${sig ? ' · ' + sig : ''}`, 'verde');
+  const pc = fc.porCat || {};
+  // Lo grande: la fuerza principal (si no tiene, todas juntas).
+  const p = pc.principal && pc.principal.n ? pc.principal : { n: f.rts.length, iguales: f.iguales };
+  const estado = (x) => (!x.n ? ['vacías', 'rojo'] : x.iguales === x.n ? ['igual', 'rojo'] : x.iguales ? [`${x.iguales} de ${x.n} igual`, 'amarillo'] : ['cambiada' + (x.n > 1 ? 's' : ''), 'verde']);
+  const [txt, tono] = p.iguales === p.n ? ['Igual al anterior', 'rojo'] : p.iguales ? [`${p.iguales} de ${p.n} igual`, 'amarillo'] : ['Cambiadas', 'verde'];
+  const sub = `Fuerza principal${p.iguales === p.n ? ` · ${p.n} de ${p.n} sin cambio${final && !fc.siguiente ? ' · cierra pronto' : ''}` : p.iguales ? ` · ${p.n - p.iguales} cambiaron` : ` · ${p.n} de ${p.n} nuevas`}`;
+  // Debajo, Plan B y complementarias, cada una con su estado.
+  const otras = [['b', 'Plan B'], ['comp', 'Complementarias']].filter(([k]) => pc[k]).map(([k, t]) => {
+    const x = pc[k];
+    if (!x.antes) return `<div class="tb-rut-o"><span>${t}</span><i class="tb-rut-gris">nuevo en este ciclo</i></div>`;
+    const [e, to] = estado(x);
+    return `<div class="tb-rut-o"><span>${t}</span><i class="tb-rut-${to}">${e}</i></div>`;
+  }).join('');
+  const malo = tono !== 'verde' || /tb-rut-(rojo|amarillo)/.test(otras);
+  const ir = malo ? `<button type="button" class="tb-ir" onclick="event.stopPropagation();verEntrenamientoCliente('${f.c.id}')">Ver rutinas</button>` : '';
+  return tbCelda(txt, sub + (sig ? ' · ' + sig : ''), tono) + (otras ? `<div class="tb-rut-otras">${otras}</div>` : '') + ir;
 }
 
 // ── COMPOSICIÓN ─────────────────────────────────────────────────────────
@@ -340,6 +350,10 @@ routes.composicion = async () => {
   .tb-cli small{display:block;font-size:11.5px;color:#8A8F98;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb-tx b{display:block;font-size:13.5px}
   .tb-tx small{display:block;font-size:11.5px;color:#8A8F98}
+  .tb-rut-otras{margin-top:6px;display:flex;flex-direction:column;gap:3px}
+  .tb-rut-o{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#55565B}
+  .tb-rut-o i{font-style:normal;font-weight:700}
+  .tb-rut-rojo{color:#B2402B}.tb-rut-amarillo{color:#9A5B12}.tb-rut-verde{color:#2F6B3C}.tb-rut-gris{color:#8A8F98;font-weight:500!important}
   .tb-ir{margin-top:6px;border:1px solid #E2DFD8;background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;color:#1F1F1F;cursor:pointer}
   .tb-ir:hover{background:#F3F1EB}
   .tb-vacio{text-align:center;color:#8A8F98;padding:24px!important}
