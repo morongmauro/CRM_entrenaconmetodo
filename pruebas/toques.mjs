@@ -167,8 +167,10 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-filtro="est:debe"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-filtro="est:debe"].active'), null, { timeout: 10000 }).catch(() => {});
   ok(`${tag} · filtro «Le debes respuesta»: Carlos`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))) === '["c1"]');
   await p.locator('[data-tq-filtro="todos"]').click(); await p.locator('tr[data-tq-cliente="c0"]').waitFor();
-  // WhatsApp desde la fila → abre wa.me y queda «Le escribí».
-  await p.locator('tr[data-tq-cliente="c2"] [data-tq-wa]').click();
+  // Sin botón de WhatsApp en la fila (el coach escribe desde su teléfono).
+  ok(`${tag} · sin botón «WhatsApp» en la fila`, (await p.locator('tr[data-tq-cliente] [data-tq-wa]').count()) === 0);
+  // Abrir WhatsApp desde otra parte del CRM sigue contando como «Le escribí».
+  await p.evaluate(() => tqWhatsApp('c2'));
   await p.waitForTimeout(1500);
   const abiertos = await p.evaluate(() => window.ABIERTOS);
   ok(`${tag} · abre su WhatsApp`, abiertos.some(u => u.includes('wa.me/573000000003')), JSON.stringify(abiertos));
@@ -177,7 +179,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('tr[data-tq-cliente="c2"]').waitFor();
   ok(`${tag} · Lucía pasa a verde`, await p.locator('tr[data-tq-cliente="c2"]').getAttribute('data-tq-estado') === 'bien');
   // Abrirlo otra vez el mismo día no suma.
-  await p.locator('tr[data-tq-cliente="c2"] [data-tq-wa]').click(); await p.waitForTimeout(1200);
+  await p.evaluate(() => tqWhatsApp('c2')); await p.waitForTimeout(1200);
   ok(`${tag} · dos veces el mismo día cuenta una`, (await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.length)) === 1);
   // WhatsApp desde otra parte del CRM (un enlace wa.me) también cuenta.
   await p.evaluate(() => { const a = document.createElement('a'); a.href = 'https://wa.me/573000000004?text=hola'; a.id = 'wa-prueba'; a.target = '_blank'; a.addEventListener('click', e => e.preventDefault()); document.body.appendChild(a); a.textContent = 'x'; });

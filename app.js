@@ -4352,7 +4352,6 @@ function segCabeceraHTML(c) {
         <button class="btn btn-secondary btn-sm" data-seg-ir="comida" onclick="verNutricionCliente('${c.id}')"><i class="seg-pt" style="background:#46965A"></i>Ajustar alimentación</button>
         <button class="btn btn-secondary btn-sm" data-seg-ir="ficha" onclick="verCliente('${c.id}')">Ficha</button>
         <button class="btn btn-secondary btn-sm" onclick="abrirDialogos('${c.id}')">Diálogos</button>
-        ${telWa ? `<a class="btn btn-primary btn-sm" style="background:#25A35A!important" href="https://wa.me/${telWa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       </div>
     </div>`;
 }
@@ -8301,7 +8300,6 @@ window.verCliente = async (id) => {
         </div>
         <div class="flex gap-2 items-center flex-wrap">
           <button class="btn btn-secondary" data-dialogos-btn onclick="abrirDialogos('${c.id}')" title="Mensajes listos para copiar en WhatsApp, con su nombre">Diálogos</button>
-          ${telWa ? `<a class="btn btn-primary" style="background:#25A35A!important" href="https://wa.me/${telWa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           <details class="relative" data-ficha-mas>
             <summary class="btn btn-secondary" style="list-style:none;cursor:pointer" title="Más acciones">⋯</summary>
             <div class="em-menu">
