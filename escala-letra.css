@@ -1,0 +1,84 @@
+/* =====================================================
+   CRM · ESCALA DE LETRA (dic 2026)
+   =====================================================
+   Antes había 12 tamaños distintos (de 10 a 15 px) y casi todo el texto de
+   las tablas quedaba entre 11 y 12,5 px: se leía apretado. Esta capa deja
+   6 tamaños fijos, con 12 px como mínimo absoluto:
+
+     26 px · 800  título de la página
+     18 px · 700  título de sección grande / número destacado
+     15 px · 700  título de tarjeta
+     14 px · 400  texto y celdas de tabla (lo que más se lee)
+     13 px · 500  texto secundario (gris), botones, filtros
+     12 px · 600  etiquetas, pastillas, encabezados de tabla, notas
+
+   Va DESPUÉS de tailwind.css, solo dentro del CRM con body.crm-orden. Los
+   estilos que las pantallas meten en línea («font-size:11px») se suben con
+   selectores de atributo; nada cambia de comportamiento.
+   ===================================================== */
+
+/* ── Lo diminuto (10 a 11,5 px) sube a 12 px ── */
+body.crm-orden #view .text-\[9px\],
+body.crm-orden #view .text-\[10px\],
+body.crm-orden #view .text-\[10\.5px\],
+body.crm-orden #view .text-\[11px\],
+body.crm-orden #view .text-\[11\.5px\],
+body.crm-orden #view [style*="font-size:9px"],
+body.crm-orden #view [style*="font-size:10px"],
+body.crm-orden #view [style*="font-size:10.5px"],
+body.crm-orden #view [style*="font-size:11px"],
+body.crm-orden #view [style*="font-size:11.5px"],
+body.crm-orden #view [style*="font-size: 10px"],
+body.crm-orden #view [style*="font-size: 11px"],
+body.crm-orden #view [style*="font-size: 11.5px"] {
+  font-size: 12px !important;
+  line-height: 1.4;
+}
+
+/* ── Secundario: 12 a 12,8 px sube a 13 px ── */
+body.crm-orden #view .text-xs,
+body.crm-orden #view .text-\[12px\],
+body.crm-orden #view .text-\[12\.5px\],
+body.crm-orden #view [style*="font-size:12px"],
+body.crm-orden #view [style*="font-size:12.5px"],
+body.crm-orden #view [style*="font-size: 12px"],
+body.crm-orden #view [style*="font-size: 12.5px"] {
+  font-size: 13px !important;
+  line-height: 1.45;
+}
+
+/* ── Texto normal y tablas: 14 px ── */
+body.crm-orden #view .text-sm,
+body.crm-orden #view table tbody td { font-size: 14px !important; line-height: 1.5; }
+
+/* Encabezados de tabla: etiqueta 12 px gris semibold */
+body.crm-orden #view table thead th { font-size: 12px !important; font-weight: 600 !important; }
+
+/* ── Títulos ── */
+body.crm-orden #view h2.text-2xl, body.crm-orden #view h1 { font-size: 26px !important; font-weight: 800 !important; letter-spacing: -0.02em; line-height: 1.15; }
+body.crm-orden #view h2.text-2xl + p, body.crm-orden #view h1 + p { font-size: 14px !important; }
+body.crm-orden #view h3, body.crm-orden #view .sec-title { font-size: 15px !important; font-weight: 700 !important; }
+body.crm-orden #view .text-lg { font-size: 18px !important; }
+
+/* ── Toques: sus clases propias ── */
+body.crm-orden #view .tq-tabla td { font-size: 13px !important; }
+body.crm-orden #view .tq-tabla td .lis-nom-n,
+body.crm-orden #view .tq-tabla td.lis-nom b { font-size: 14px !important; }
+body.crm-orden #view .tq-sub, body.crm-orden #view .tq-sem,
+body.crm-orden #view .tq-hecho, body.crm-orden #view .tq-ch,
+body.crm-orden #view .tq-et, body.crm-orden #view .tq-hw-n,
+body.crm-orden #view .tq-hw-t, body.crm-orden #view .tq-orden { font-size: 12px !important; }
+body.crm-orden #view .tq-que { font-size: 13px !important; }
+/* Los circulitos de los días (L M X…) quedan en 11 px: caben en 20 px */
+body.crm-orden #view .tq-dia { font-size: 11px !important; }
+
+/* ── Menú lateral: 14 px los ítems, 11 px los nombres de grupo en mayúscula ── */
+body.crm-orden .em-nav a, body.crm-orden .em-nav button { font-size: 14px; }
+
+/* ── Clases propias que quedaban chicas ── */
+body.crm-orden #view small,
+body.crm-orden #view .pp-d, body.crm-orden #view .qt-al, body.crm-orden #view .qt-nunca,
+body.crm-orden #view .es-k { font-size: 12px !important; }
+body.crm-orden .btn-sm,
+body.crm-orden #view .an-sub, body.crm-orden #view .qt-por,
+body.crm-orden #view .tb-pie { font-size: 13px !important; }

@@ -719,6 +719,14 @@ routes.toques = async () => {
   .tq-tabla td.lis-nom{min-width:180px}
   .tq-tabla th,.tq-tabla td{padding-left:9px;padding-right:9px}
   .tq-tabla .tq-sem{font-size:11.5px}
+  /* Cuadrícula: líneas entre columnas y filas para distinguir cada celda */
+  .tq-tabla{border-collapse:separate;border-spacing:0;border:1px solid #E2DFD8}
+  .tq-tabla th,.tq-tabla td{border-right:1px solid #E8E5DE!important;border-bottom:1px solid #E2DFD8!important}
+  .tq-tabla th:last-child,.tq-tabla td:last-child{border-right:0!important}
+  .tq-tabla tbody tr:last-child td{border-bottom:0!important}
+  .tq-tabla thead th{background:#F3F1EB!important;border-bottom:1px solid #D9D5CC!important}
+  .tq-tabla tbody tr:nth-child(even) td{background-color:#FBFAF7}
+  .tq-tabla tbody tr:hover td{background-color:#F6F4EE}
   .tq-que{background:#fff;border-radius:14px;padding:10px 14px;font-size:12.5px;color:#555}
   .tq-que summary{cursor:pointer;font-weight:700;color:#1F1F1F}
   .tq-que-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:8px;line-height:1.45}
