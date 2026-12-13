@@ -195,7 +195,7 @@ window.anGuardar = async () => {
 // ── En su Seguimiento: lo abierto, lo fijo y el historial ────────────────
 async function anLeer(clienteId, forzar = false) {
   if (!forzar && _an.notas[clienteId]) return _an.notas[clienteId];
-  const { data, error } = await sb.from('notas_cliente').select('*').eq('cliente_id', clienteId).order('created_at', { ascending: false }).limit(60);
+  const { data, error } = await sb.from('notas_cliente').select('*').eq('cliente_id', clienteId).order('created_at', { ascending: false }).limit(300);
   if (error) { _an.sinTabla = /notas_cliente|relation|schema cache/i.test(error.message || ''); return null; }
   _an.notas[clienteId] = data || [];
   return _an.notas[clienteId];
@@ -222,12 +222,45 @@ function anHTML(c, notas) {
     ? `<div class="an-fila">${ico('viaje')}<div><b>${escapeHtml(anCorto(n.texto))}</b><div class="an-sub">${n.desde <= hoy ? 'En pausa hasta el ' + anCorta(n.hasta) : `Del ${anCorta(n.desde)} al ${anCorta(n.hasta)}`}: esos días no cuentan en su adherencia ni en las alertas.</div></div></div>`
     : `<div class="an-fila">${ico('salud')}<div><b>${escapeHtml(anCorto(n.texto))}</b><div class="an-sub">Anotado el ${anCorta(n.fecha)}${n.revisar_en ? ` · revisar el ${anCorta(n.revisar_en)}${n.revisar_en <= hoy ? ' (hoy o ya pasó)' : ''}` : ''}</div></div><button type="button" class="an-btn" data-an-cerrar="${n.id}" onclick="anCerrar('${n.id}','${c.id}')">Ya está bien</button></div>`;
   return `<div class="an-card" data-an-seg>
-    <div class="an-h"><b>Lo que te ha dicho ${nom}</b><button type="button" class="btn btn-primary btn-sm" data-an-abrir onclick="anAbrir('${c.id}')">Anotar</button></div>
+    <div class="an-h"><b>Lo que has hablado con ${nom}</b><button type="button" class="btn btn-primary btn-sm" data-an-abrir onclick="anAbrir('${c.id}')">Anotar</button></div>
     ${abiertos.length ? `<div class="an-k">Sigue abierto</div>${abiertos.map(linea).join('')}` : ''}
     ${fijos.length ? `<div class="an-k">Siempre hay que saber</div><div class="an-fijos">${fijos.map(n => `<span class="an-fijo">${escapeHtml(anCorto(n.texto, 90))}<button type="button" title="Ya no aplica" onclick="anCerrar('${n.id}','${c.id}')">×</button></span>`).join('')}</div>` : ''}
-    ${notas.length ? `<details class="an-hist"${abiertos.length || fijos.length ? '' : ' open'}><summary>Historial · ${notas.length}</summary>${notas.slice(0, 15).map(n => `<div class="an-hi"><span>${anCorta(n.fecha)}</span>${tag(n.tipo)} «${escapeHtml(anCorto(n.texto, 160))}»${n.estado === 'cerrado' && n.tipo === 'salud' ? ' <em>· cerrado</em>' : ''}</div>`).join('')}</details>`
+    ${notas.length ? anTrazaHTML(c, notas, tag) + '\n'
       : '<div class="an-sub" style="margin-top:6px">Todavía no has anotado nada. Lo que te diga por WhatsApp o en persona (viajes, molestias, lo que quedaste en hacer), anótalo aquí y lo verás en su próximo seguimiento.</div>'}
   </div>`;
+}
+// Todo lo anotado, completo y en orden: fecha y hora, tipo, el texto entero
+// (sin cortar) y qué pasó después (cerrado, tarea, revisar, viaje).
+const AN_TRAZA_VER = 10;
+function anTrazaHTML(c, notas, tag) {
+  const hoy = fmt.hoy();
+  const hora = (t) => { try { return new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+  const mesDe = (f) => { const [y, m] = String(f).slice(0, 7).split('-').map(Number); return `${['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][m - 1]} ${y}`; };
+  const estado = (n) => {
+    const x = [];
+    if (n.tipo === 'viaje' && n.desde) x.push(`Del ${anCorta(n.desde)} al ${anCorta(n.hasta)}`);
+    if (n.revisar_en) x.push(`Revisar el ${anCorta(n.revisar_en)}`);
+    if (n.tarea_id) x.push('Creó una tarea');
+    if (n.estado === 'cerrado') x.push(n.cerrado_en ? `Cerrado el ${anCorta(n.cerrado_en)}` : 'Cerrado');
+    else if (['salud', 'pendiente', 'fijo'].includes(n.tipo)) x.push(n.tipo === 'fijo' ? 'Vigente' : 'Abierto');
+    return x.join(' · ');
+  };
+  let mes = '';
+  const filas = notas.map((n, i) => {
+    const f = n.fecha || String(n.created_at || '').slice(0, 10);
+    const m = mesDe(f);
+    const cab = m !== mes ? `<div class="an-tr-mes"${i >= AN_TRAZA_VER ? ' data-an-mas hidden' : ''}>${m}</div>` : '';
+    mes = m;
+    const est = estado(n);
+    return `${cab}<div class="an-tr"${i >= AN_TRAZA_VER ? ' data-an-mas hidden' : ''}>
+      <div class="an-tr-f"><b>${anCorta(f)}</b><span>${n.created_at ? hora(n.created_at) : ''}</span></div>
+      <div class="an-tr-c"><div class="an-tr-top">${tag(n.tipo)}${est ? `<span class="an-tr-e${n.estado === 'cerrado' ? ' ok' : ''}">${escapeHtml(est)}</span>` : ''}</div>
+      <div class="an-tr-t">${escapeHtml(String(n.texto || ''))}</div></div></div>`;
+  }).join('');
+  const mas = notas.length > AN_TRAZA_VER
+    ? `<button type="button" class="an-btn an-tr-mas" onclick="this.closest('.an-hist').querySelectorAll('[data-an-mas]').forEach(e=>e.hidden=false);this.remove()">Ver las ${notas.length - AN_TRAZA_VER} anteriores</button>` : '';
+  const desde = notas.length ? anCorta(notas[notas.length - 1].fecha || notas[notas.length - 1].created_at) : '';
+  return `<details class="an-hist" open><summary>Todo lo anotado · ${notas.length}${desde ? ` <span>desde el ${desde}</span>` : ''}</summary>${filas}${mas}</details>`;
 }
 async function anPintarSeguimiento(c) {
   const caja = document.getElementById('seg-semana');
@@ -236,7 +269,7 @@ async function anPintarSeguimiento(c) {
   if (!document.getElementById('seg-semana') || (typeof _sa !== 'undefined' && _sa.cliente && String(_sa.cliente.id) !== String(c.id))) return;
   const div = document.createElement('div');
   div.innerHTML = notas === null
-    ? (_an.sinTabla ? `<div class="an-card" data-an-seg><div class="an-h"><b>Lo que te ha dicho</b><button type="button" class="btn btn-primary btn-sm" data-an-abrir onclick="anAbrir('${c.id}')">Anotar</button></div><div class="an-sub">Para guardar lo que anotas, corre <code>migraciones/notas-cliente.sql</code> en Supabase.</div></div>` : '')
+    ? (_an.sinTabla ? `<div class="an-card" data-an-seg><div class="an-h"><b>Lo que has hablado</b><button type="button" class="btn btn-primary btn-sm" data-an-abrir onclick="anAbrir('${c.id}')">Anotar</button></div><div class="an-sub">Para guardar lo que anotas, corre <code>migraciones/notas-cliente.sql</code> en Supabase.</div></div>` : '')
     : anHTML(c, notas);
   const nuevo = div.firstElementChild;
   const viejo = caja.querySelector('[data-an-seg]');
@@ -291,10 +324,20 @@ window.anPintarSeguimiento = anPintarSeguimiento;
   .an-fijo button{border:0;background:#ECE9E1;border-radius:50%;width:20px;height:20px;cursor:pointer;color:#55565B;font-size:13px;line-height:1}
   .an-hist{margin-top:10px;font-size:13px}
   .an-hist summary{cursor:pointer;font-weight:700;color:#1F1F1F}
-  .an-hi{padding:5px 0;color:#1F1F1F;line-height:1.45}
-  .an-hi span{display:inline-block;width:52px;color:#8A8A8A}
-  .an-hi em{color:#8A8A8A;font-style:normal}
-  .an-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:4px}
+  .an-hist summary span{font-weight:500;color:#8A8A8A;margin-left:4px}
+  .an-tr-mes{margin:12px 0 2px;font-size:12px;font-weight:700;color:#8A8A8A}
+  .an-tr{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #F1EEE8}
+  .an-tr:last-of-type{border-bottom:0}
+  .an-tr-f{display:flex;flex-direction:column;line-height:1.3}
+  .an-tr-f b{font-size:13px;color:#1F1F1F}
+  .an-tr-f span{font-size:12px;color:#8A8A8A}
+  .an-tr-c{min-width:0}
+  .an-tr-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
+  .an-tr-e{font-size:12px;color:#8A8A8A}
+  .an-tr-e.ok{color:#2F6B3C}
+  .an-tr-t{font-size:14px;color:#1F1F1F;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+  .an-tr-mas{margin-top:8px}
+  .an-tag{display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:4px}
   @media (max-width:760px){.an-fab{bottom:calc(84px + env(safe-area-inset-bottom, 0px));right:14px}}`;
   document.head.appendChild(s);
 })();

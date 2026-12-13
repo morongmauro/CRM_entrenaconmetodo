@@ -6,7 +6,7 @@
 // · Pestañas: Resumen · Entrenamiento · Alimentación · Composición ·
 //   Aprendizaje. Cada bloque del seguimiento lleva `data-st-de` con las
 //   pestañas donde sale; lo demás se oculta. Nada se borra.
-// · Resumen: «Lo que te ha dicho» (Anotar) con el último toque, cuándo toca
+// · Resumen: «Lo que has hablado» (Anotar) con el último toque, cuándo toca
 //   el próximo y LO CLAVE de lo anotado (la IA lo resume: acciones, salud y
 //   cosas por recordar; si no hay IA, se arma con reglas).
 // · Timeline: un botón que abre, semana a semana, lo que hizo el cliente y lo

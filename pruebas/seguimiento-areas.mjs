@@ -171,7 +171,8 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   await p.evaluate(({ hoy, h3, h9 }) => {
     TABLAS_FALSAS.notas_cliente = [
       { id: 'n1', cliente_id: 'c0', fecha: h3, texto: 'me dijo que la rodilla derecha le molesta al bajar escaleras', tipo: 'salud', estado: 'abierto', revisar_en: hoy, created_at: h3 + 'T15:00:00Z' },
-      { id: 'n2', cliente_id: 'c0', fecha: h9, texto: 'quedé en mandarle una versión de 30 minutos del Upper', tipo: 'pendiente', estado: 'cerrado', created_at: h9 + 'T15:00:00Z' },
+      { id: 'n2', cliente_id: 'c0', fecha: h9, texto: 'quedé en mandarle una versión de 30 minutos del Upper', tipo: 'pendiente', estado: 'cerrado', cerrado_en: h3 + 'T10:00:00Z', tarea_id: 'tx', created_at: h9 + 'T15:00:00Z' },
+      { id: 'n3', cliente_id: 'c0', fecha: h9, texto: 'Hola, buenos días, ¿cómo vas? Estuve revisando y veo que esta semana alcanzamos a entrenar tren superior. Ojalá esta semana podamos completar los cuatro días, y me cuentas cómo te sientes con los mareos para ajustar los saltos.', tipo: 'conversacion', estado: 'abierto', created_at: h9 + 'T13:00:00Z' },
     ];
     TABLAS_FALSAS.toques_cliente = [{ id: 't1', cliente_id: 'c0', tipo: 'le_escribi_wa', fecha: h3, created_at: h3 + 'T16:00:00Z' }, { id: 't2', cliente_id: 'c0', tipo: 'me_escribio', fecha: h3, created_at: h3 + 'T14:00:00Z' }];
     segIr('c0');
@@ -273,6 +274,15 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   const clave = (await p.locator('[data-st-clave]').innerText().catch(() => '')).replace(/\s+/g, ' ');
   ok(`${tag} · lo clave: Hacer, Salud y Recordar de lo anotado`, /Hacer Mandarle la versión de 30 minutos/.test(clave) && /Salud Preguntar cómo sigue la rodilla/.test(clave) && /Recordar Viaja a Cartagena/.test(clave), clave);
   ok(`${tag} · último toque hace 3 días y cuándo toca el próximo`, /Último toque Hace 3 días/.test(clave) && /Próximo toque/.test(clave) && /Te escribió Hace 3 días/.test(clave), clave);
+  if (tag === 'ancho') {
+    const an = p.locator('[data-an-seg]');
+    ok('ancho · el título dice «Lo que has hablado con…»', (await an.locator('.an-h b').textContent()).startsWith('Lo que has hablado con'));
+    ok('ancho · el historial muestra las 3 notas', await an.locator('.an-tr').count() === 3);
+    ok('ancho · el texto de la nota sale completo, sin cortar', (await an.locator('.an-tr-t').last().textContent()).includes('ajustar los saltos'));
+    ok('ancho · cada nota dice qué pasó después', await an.getByText('Cerrado el').count() > 0 && await an.getByText('Creó una tarea').count() > 0);
+    const t = await an.locator('.an-tr .an-tag').last().boundingBox();
+    ok('ancho · la etiqueta del tipo queda en una sola línea', !!t && t.height < 24, JSON.stringify(t));
+  }
   if (tag === 'ancho') await p.locator('[data-an-seg]').screenshot({ path: path.join(CAPTURAS, 'seguimiento-clave.png') }).catch(() => {});
   if (tag === 'ancho') { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(CAPTURAS, 'seguimiento-resumen.png') }); }
   // Entrenamiento: sus rutinas y «Ver / editar rutinas» (se construyen en Rutinas).
