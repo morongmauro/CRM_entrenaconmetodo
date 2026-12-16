@@ -141,6 +141,27 @@ await p.waitForSelector('[data-cal-corte-viejo]', { timeout: 8000 }).catch(() =>
 ok('corte viejo: queda tachado en su fecha («pasó al 12 sep»)', /Corte\s*· pasó al 12 sep/.test(await txt('2026-09-05')) && await p.locator('.ent-celda[data-fecha="2026-09-05"] [data-cal-corte-viejo] s').count() === 1, await txt('2026-09-05'));
 ok('corte nuevo: dice cuál era el de antes', /Corte nuevo · antes 5 sep/.test(await txt('2026-09-12')), await txt('2026-09-12'));
 await p.locator('.ent-mes').screenshot({ path: path.join(CAPTURAS, 'calendario-cortes.png') }).catch(() => {});
+// Lo que el cliente cambió desde su app: un día con dos rutinas (doble),
+// una rutina que quitó y otra anotada días después.
+await p.evaluate(async (fid) => {
+  const ruts = TABLAS_FALSAS.rutinas.filter(r => r.fase_id === fid && !r.archivada);
+  const lun = _ent.rutinaDe('2026-09-14');
+  const otra = ruts.find(r => !lun || r.id !== lun.id);
+  TABLAS_FALSAS.rutina_extras.push({ id: 'x1', cliente_id: 'c0', fase_id: fid, rutina_id: otra.id, fecha: '2026-09-14', origen: 'cliente' });
+  TABLAS_FALSAS.sesiones.push({ id: 'sx1', cliente_id: 'c0', fase_id: fid, rutina_id: otra.id, fecha: '2026-09-14', estado: 'completada', origen: 'cliente', created_at: '2026-09-18T15:00:00Z', rutinas: { nombre: otra.nombre } });
+  const mie = Array.from({ length: 7 }, (_, i) => evtSumarDias('2026-09-21', i)).find(f => _ent.rutinaDe(f));
+  window.__quitado = mie;
+  TABLAS_FALSAS.rutina_dias_quitados.push({ id: 'q1', cliente_id: 'c0', fase_id: fid, fecha: mie, rutina_id: _ent.rutinaDe(mie).id, origen: 'cliente', created_at: '2026-09-15T10:00:00Z' });
+  await verEntrenamientoCliente('c0');
+}, c18.id);
+await p.waitForSelector('[data-cal-lote]', { timeout: 15000 });
+await p.evaluate((id) => entVerFase(id), c18.id);
+await p.waitForSelector('[data-rutina-segunda]', { timeout: 8000 }).catch(() => {});
+ok('doble: el lunes 14 muestra las dos rutinas («+» la que sumó)', await p.locator('.ent-celda[data-fecha="2026-09-14"] [data-rutina-segunda]').count() === 1, await txt('2026-09-14'));
+ok('anotada después: lo dice en la que anotó él (no en lo importado)', /anotada 4 d después/.test(await txt('2026-09-14')) && !/anotada/.test(await txt('2026-09-08')), await txt('2026-09-14'));
+const quitado = await p.evaluate(() => window.__quitado);
+ok('lo que quitó el cliente sale como suyo', /la quitó tu cliente/.test(await txt(quitado)), await txt(quitado));
+await p.locator('.ent-mes').screenshot({ path: path.join(CAPTURAS, 'calendario-cambios-cliente.png') }).catch(() => {});
 ok('sin errores en la página', errores.length === 0, errores.join(' | '));
 await ctx.close();
 

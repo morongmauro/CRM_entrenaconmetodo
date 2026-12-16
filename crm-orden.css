@@ -139,3 +139,15 @@ body.crm-orden select.status-pill.pay-estado { padding: 3px 26px 3px 10px !impor
 body .pay-table tr.pay-row-nopaga td.name-cell a { color: #8A8F98 !important; }
 .pay-table tr.pay-row-nopaga .total-cell { color: #B0B3B9; }
 .pay-nopaga-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #5F6670; background: #F0EEE8; border-radius: 99px; padding: 1px 8px; }
+
+/* ── Calendario: lo que el cliente cambia desde su app ── */
+/* Doble: la segunda rutina del día (la sumó él), con borde punteado. */
+.ent-chip.ent-chip-doble { outline: 1.5px dashed #1F1F1F; outline-offset: -1.5px; }
+.ent-chip.ent-chip-doble.ent-chip-hecha { outline: none; }
+/* Anotada días después de su fecha (desde «¿Qué hiciste ese día?»). */
+.ent-chip-tarde { display: block; font-size: 10.5px; font-weight: 700; color: #C9672B; margin-top: 1px; white-space: normal; }
+.ent-chip-hecha .ent-chip-tarde { color: #F2C94C; }
+/* La rutina que el cliente quitó de ese día. */
+.ent-chip.ent-chip-quitada { color: #8A8F98; background: #F3F1EB; font-weight: 600; text-decoration: none; }
+.ent-chip:has(.ent-chip-tarde) { flex-wrap: wrap; }
+.ent-chip .ent-chip-tarde { flex-basis: 100%; }

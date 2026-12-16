@@ -31,6 +31,19 @@ const porDia = { L: R[0], M: R[2], X: null, J: R[1], V: R[2], S: null, D: null }
 const sumar = (f, d) => { const t = new Date(Date.parse(f + 'T00:00:00Z')); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 const todas = Array.from({ length: 40 }, (_, i) => sumar('2026-09-05', i));
 
+// DOBLE y lo que quitó el cliente: los dos dicen lo mismo.
+{
+  const movs = [];
+  const quit = [{ fecha: '2026-09-18', rutina_id: 'r2', origen: 'cliente', created_at: '2026-09-01T03' }];
+  const ext = [{ fecha: '2026-09-14', rutina: R[2], origen: 'cliente' }];   // lunes Push + Lower
+  const a = rutinaPorFecha(fase, porDia, movs, ext, quit), c = ctx.crm(fase, porDia, movs, ext, quit);
+  ok('doble: el lunes 14 es Push y la segunda Lower (app y CRM)', a('2026-09-14')?.nombre === 'Push' && a.segunda('2026-09-14')?.nombre === 'Lower'
+    && c('2026-09-14')?.nombre === 'Push' && c.segunda('2026-09-14')?.nombre === 'Lower');
+  ok('quitada por el cliente: el viernes 18 queda libre y dice cuál era', !a('2026-09-18') && a.quitadaPorCliente('2026-09-18') === 'r2'
+    && !c('2026-09-18') && c.quitadaPorCliente('2026-09-18') === 'r2' && !c.quitado('2026-09-18'));
+  ok('un día sin doble no tiene segunda', !a.segunda('2026-09-15') && !c.segunda('2026-09-15'));
+}
+
 // Un caso a mano, con lo que debería salir.
 {
   const movs = [{ rutina_id: 'r1', desde: '2026-09-10', hasta: '2026-09-09', origen: 'coach', created_at: '2026-09-01T01' }];

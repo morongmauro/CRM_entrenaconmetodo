@@ -28,7 +28,7 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
     if (!fase?.fecha_inicio || fecha < fase.fecha_inicio || (fin && fecha > fin)) return null;
     return porDia[evtCodigoDe(fecha)] || null;
   };
-  const mapa = {}, delCoach = {};
+  const mapa = {}, delCoach = {}, quitoCliente = {};
   const ver = (f) => (f in mapa ? mapa[f] : base(f));
   [
     ...(movimientos || []).map(mv => ({ t: String(mv.created_at || ''), mv })),
@@ -37,7 +37,9 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
     .forEach(({ mv, q }) => {
       if (q) {
         const f = String(q.fecha || '').slice(0, 10);
-        if (f) { mapa[f] = null; delCoach[f] = true; }
+        // Quitada por el coach (su plan) o por el cliente desde la app («esta
+        // semana no la hago», o la trajo a otro día). Sin `origen`, del coach.
+        if (f) { mapa[f] = null; delCoach[f] = q.origen !== 'cliente'; quitoCliente[f] = q.origen === 'cliente' ? (q.rutina_id || true) : null; }
         return;
       }
       const desde = String(mv.desde).slice(0, 10), hasta = String(mv.hasta).slice(0, 10);
@@ -51,7 +53,10 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
   const extra = {}, extraCoach = {};
   (extras || []).forEach(x => { if (x && x.rutina && x.fecha) { extra[x.fecha] = x.rutina; extraCoach[x.fecha] = x.origen === 'coach'; } });
   const fn = (fecha) => ver(fecha) || extra[fecha] || null;
-  fn.movida = (fecha) => fecha in mapa && !delCoach[fecha] && (mapa[fecha]?.id || null) !== (base(fecha)?.id || null);
+  fn.movida = (fecha) => fecha in mapa && !delCoach[fecha] && !quitoCliente[fecha] && (mapa[fecha]?.id || null) !== (base(fecha)?.id || null);
+  // DOBLE: la que el cliente sumó a un día que ya tenía rutina (hace las dos).
+  fn.segunda = (fecha) => { const a = ver(fecha), b = extra[fecha]; return a && b && a.id !== b.id ? b : null; };
+  fn.quitadaPorCliente = (fecha) => (fecha in mapa && mapa[fecha] === null && quitoCliente[fecha]) || null;
   fn.extra = (fecha) => !ver(fecha) && !!extra[fecha];
   fn.extraDelCliente = (fecha) => fn.extra(fecha) && !extraCoach[fecha];
   // Solo para el CRM: ¿ese día es distinto del plan semanal, y por quién?
@@ -83,8 +88,10 @@ const fzDb = {
     let [movimientos, extras, quitados] = await Promise.all([
       leer(sb.from('rutina_movimientos').select('id,rutina_id,desde,hasta,origen,created_at').eq('fase_id', faseId)),
       leer(sb.from('rutina_extras').select('id,rutina_id,fecha,origen').eq('fase_id', faseId)),
-      leer(sb.from('rutina_dias_quitados').select('id,fecha,rutina_id,created_at').eq('fase_id', faseId)),
+      leer(sb.from('rutina_dias_quitados').select('id,fecha,rutina_id,origen,created_at').eq('fase_id', faseId)),
     ]);
+    // Sin la columna `origen` en los días quitados (migraciones/calendario-cliente.sql): todos del coach.
+    if (quitados === null) quitados = await leer(sb.from('rutina_dias_quitados').select('id,fecha,rutina_id,created_at').eq('fase_id', faseId));
     // Sin la columna `origen` (migración sin correr): todas del cliente.
     if (extras === null) extras = (await leer(sb.from('rutina_extras').select('id,rutina_id,fecha').eq('fase_id', faseId))) || [];
     return { movimientos: movimientos || [], extras, quitados: quitados || [], sinTablaQuitados: quitados === null };

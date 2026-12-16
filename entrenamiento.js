@@ -551,12 +551,19 @@ const entDb = {
   // el dato real, y promediarlo antes de tiempo borra justo la progresión.
   async sesiones(clienteId, { desde = null, limite = 60 } = {}) {
     let q = sb.from('sesiones')
-      .select('id, fecha, semana_iso, semana_num, estado, rpe, notas_cliente, duracion_seg, rutina_id, rutinas(nombre)')
+      .select('id, fecha, semana_iso, semana_num, estado, rpe, notas_cliente, duracion_seg, rutina_id, created_at, origen, rutinas(nombre)')
       .eq('cliente_id', clienteId)
       .order('fecha', { ascending: false })
       .limit(limite);
     if (desde) q = q.gte('fecha', desde);
-    const { data, error } = await q;
+    let { data, error } = await q;
+    // Sin created_at (base vieja): como antes.
+    if (error) {
+      let q2 = sb.from('sesiones').select('id, fecha, semana_iso, semana_num, estado, rpe, notas_cliente, duracion_seg, rutina_id, rutinas(nombre)')
+        .eq('cliente_id', clienteId).order('fecha', { ascending: false }).limit(limite);
+      if (desde) q2 = q2.gte('fecha', desde);
+      ({ data, error } = await q2);
+    }
     // Si el esquema de entrenamiento no está corrido todavía, no se rompe la
     // vista: se devuelve null y quien llama decide qué decir.
     if (error) return null;
@@ -4231,6 +4238,17 @@ function entParesSemana(f, ctx) {
 }
 
 // Una casilla del mes.
+// «Anotada 4 días después»: la sesión se guardó dos o más días después de su
+// fecha (la anotó desde «¿Qué hiciste ese día?»). Lo de un día después no
+// cuenta: son series que subieron pasada la medianoche.
+function entAnotadaDespues(ses, f) {
+  // Solo lo que el cliente anotó desde su app (lo importado de Trainerize o
+  // marcado desde el CRM trae la fecha en que se cargó, no cuenta).
+  if (!ses || !ses.created_at || ses.origen !== 'cliente') return '';
+  const d = Math.round((evtDia(String(ses.created_at).slice(0, 10)) - evtDia(f)) / 86400000);
+  return d >= 2 ? `anotada ${d} d después` : '';
+}
+
 function entCeldaDia(f, ctx) {
   const { fase, finFase, hoy, mesNum, porDia, ejerciciosPorRutina,
           sesionesPorFecha, eventosPorFecha, rutinaDe, corte = null, otras = [], arranque = null } = ctx;
@@ -4305,7 +4323,7 @@ function entCeldaDia(f, ctx) {
            ondragstart="entCalDragStart(event)" ondragend="entCalDragEnd(event)"
            onclick="event.stopPropagation(); entAbrirRutinaDesdeCalendario('${r.id}')"
            title="${escapeHtml(r.nombre)} · ${n} ejercicio${n === 1 ? '' : 's'}${hechaEl ? ` · la hizo el ${ENT_DIA_CORTO[evtCodigoDe(hechaEl)]} (otro día de esa semana)` : ''}${plan ? ` · ese día hizo «${escapeHtml(plan.nombre)}» (de respaldo) en su lugar` : ''}${slot.fijada ? '' : ' · día sugerido, no fijado'}${quien === 'coach' ? ' · solo este día (lo cambiaste tú)' : quien === 'cliente' ? ' · la movió o añadió tu cliente' : ''}&#10;Arrástrala a otro día para moverla">
-        ${marca}<span class="ent-chip-txt">${quien === 'cliente' ? '<span class="ent-chip-quien" title="La movió o añadió tu cliente">↔</span> ' : ''}${escapeHtml(r.nombre)}</span>${hechaEl ? `<span class="ent-chip-a">→ ${ENT_DIA_CORTO[evtCodigoDe(hechaEl)]}</span>` : ''}
+        ${marca}<span class="ent-chip-txt">${quien === 'cliente' ? '<span class="ent-chip-quien" title="La movió o añadió tu cliente">↔</span> ' : ''}${escapeHtml(r.nombre)}</span>${hechaEl ? `<span class="ent-chip-a">→ ${ENT_DIA_CORTO[evtCodigoDe(hechaEl)]}</span>` : ''}${entAnotadaDespues(ses, f) ? `<span class="ent-chip-tarde" title="La anotó desde su app días después">${entAnotadaDespues(ses, f)}</span>` : ''}
         <button type="button" class="ent-chip-quitar" data-quitar-rutina="${r.id}" title="Quitar (este día o todos los ${ENT_DIA_PLURAL[codigo] || codigo})"
                 onclick="event.stopPropagation(); typeof fzQuitarRutina === 'function' ? fzQuitarRutina('${r.id}', '${f}') : entQuitarRutinaDia('${r.id}', '${codigo}')">✕</button>
       </div>`);
@@ -4323,6 +4341,25 @@ function entCeldaDia(f, ctx) {
            title="${escapeHtml(rOtra.nombre)} · de ${escapeHtml(otra.fase.nombre || 'otro ciclo')}&#10;Tócala para abrir ese ciclo">
         ${marca}<span class="ent-chip-txt">${escapeHtml(rOtra.nombre)}</span>
       </div>`);
+  }
+
+  // DOBLE: la otra rutina que el cliente sumó ese día (hace las dos).
+  const r2 = dentroFase && rutinaDe && rutinaDe.segunda ? rutinaDe.segunda(f) : null;
+  if (r2) {
+    const ses2 = sesionesPorFecha ? (sesionesPorFecha[f] || []).find(x => x.rutina_id === r2.id) : null;
+    const est2 = ses2 ? (ses2.estado === 'completada' ? 'hecha' : ses2.estado === 'saltada' ? 'falto' : '') : f < hoy ? 'falto' : 'porhacer';
+    trozos.push(`
+      <div class="ent-chip ent-chip-rutina ent-chip-doble ${est2 ? 'ent-chip-' + est2 : ''}" data-rutina-segunda="${r2.id}"
+           onclick="event.stopPropagation(); entAbrirRutinaDesdeCalendario('${r2.id}')"
+           title="${escapeHtml(r2.nombre)} · la sumó tu cliente: ese día hace dos rutinas${entAnotadaDespues(ses2, f) ? ' · ' + entAnotadaDespues(ses2, f) : ''}">
+        <span class="ent-chip-txt"><span class="ent-chip-quien">+</span> ${escapeHtml(r2.nombre)}</span>${entAnotadaDespues(ses2, f) ? `<span class="ent-chip-tarde">${entAnotadaDespues(ses2, f)}</span>` : ''}
+      </div>`);
+  }
+  // La que el cliente quitó de ese día (la trajo a otro, o no la hace esa semana).
+  const qc = dentroFase && rutinaDe && rutinaDe.quitadaPorCliente ? rutinaDe.quitadaPorCliente(f) : null;
+  if (qc && !slot) {
+    const rq = (_ent.rutinasCache || []).find(x => x.id === qc);
+    trozos.push(`<div class="ent-chip ent-chip-marca ent-chip-quitada" data-quitada-cliente title="Tu cliente la quitó de este día desde su app (la cambió de día o no la hace esta semana)">${rq ? escapeHtml(rq.nombre) : 'Rutina'} · la quitó tu cliente</div>`);
   }
 
   // Los bloques complementarios de ese día, debajo de la fuerza.
@@ -4375,7 +4412,7 @@ function entCeldaDia(f, ctx) {
   // Una sesión sin rutina asignada (el cliente entrenó por su cuenta) no
   // tendría dónde pintarse y se perdería. Se muestra igual.
   if (sesionesPorFecha) {
-    (sesionesPorFecha[f] || []).filter(x => (!x.rutina_id || !slot || x.rutina_id !== slot.r.id) && !(rOtra && x.rutina_id === rOtra.id) && !bloques.some(b => b.id === x.rutina_id))
+    (sesionesPorFecha[f] || []).filter(x => (!x.rutina_id || !slot || x.rutina_id !== slot.r.id) && !(rOtra && x.rutina_id === rOtra.id) && !(r2 && x.rutina_id === r2.id) && !bloques.some(b => b.id === x.rutina_id))
       .forEach(x => {
         // Era la rutina de otro día de esa semana («· del mar»), o una que ya
         // tenía hecha esa semana («· otra vez»).
