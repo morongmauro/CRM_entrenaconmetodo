@@ -6191,7 +6191,7 @@ function celdaAvisoApp(c) {
     <span class="inline-flex flex-col items-center leading-tight" title="${escapeHtml(`Le cobra: ${meses}. ${v.motivo || ''}`)}">
       <span class="status-pill status-end" style="background:#fee2e2;color:#991b1b">📣 ${v.meses_deuda || 1} mes${(v.meses_deuda || 1) > 1 ? 'es' : ''}</span>
       ${estadoBloqueoApp(v)}
-      <span class="text-[10px] ${v.visto ? 'text-slate-500' : 'text-amber-600'} mt-0.5">${escapeHtml(visto)}</span>
+      <button type="button" data-ver-historial-aviso class="aviso-hist-btn ${v.visto ? '' : 'sin-ver'}" onclick="event.stopPropagation(); verHistorialAviso('${c.id}')" title="Cuándo le salió el aviso, cada vez que lo vio y cuándo se bloqueó">${escapeHtml(v.visto ? `Lo vio ${fmt.hace(v.visto)}` : 'No lo ha visto')} · historial</button>
       <button type="button" class="dar-dias-btn" onclick="event.stopPropagation(); abrirDarDias('${c.id}')">${v.prorroga_hasta ? 'Cambiar días' : 'Dar más días'}</button>
     </span>
   </td>`;
@@ -6206,7 +6206,7 @@ function avisoAppTarjeta(c) {
     <span class="flex flex-col leading-tight min-w-0">
       <span class="text-xs font-bold" style="color:#991b1b">Aviso de pago en su app · ${v.meses_deuda || 1} mes${(v.meses_deuda || 1) > 1 ? 'es' : ''}</span>
       ${estadoBloqueoApp(v)}
-      <span class="text-[10px] ${v.visto ? 'text-slate-500' : 'text-amber-600'} mt-0.5">${escapeHtml(visto)}</span>
+      <button type="button" data-ver-historial-aviso class="aviso-hist-btn ${v.visto ? '' : 'sin-ver'}" onclick="event.stopPropagation(); verHistorialAviso('${c.id}')" title="Cuándo le salió el aviso, cada vez que lo vio y cuándo se bloqueó">${escapeHtml(v.visto ? `Lo vio ${fmt.hace(v.visto)}` : 'No lo ha visto')} · historial</button>
     </span>
     <button type="button" class="dar-dias-btn" onclick="event.stopPropagation(); abrirDarDias('${c.id}')">${v.prorroga_hasta ? 'Cambiar días' : 'Dar más días'}</button>
   </div>`;

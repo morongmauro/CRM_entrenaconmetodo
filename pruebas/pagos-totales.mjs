@@ -179,6 +179,26 @@ const antes = await primero();
 await p.locator('[data-pagos-rango] button[title="3 meses adelante"]').click(); await p.waitForTimeout(500);
 const despues = await primero();
 ok('meses: › corre la tabla 3 meses (y cruza de año)', despues > antes && (await p.locator('[data-pagos-rango] button', { hasText: 'Hoy' }).count()) === 1, `${antes} → ${despues}`);
+// Historial del aviso de pago: se abre desde «En su app».
+await p.evaluate((mes) => {
+  const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  TABLAS_FALSAS.aviso_pago_vistas = [
+    { cliente_id: 'b', que: 'aviso', donde: 'dash', visto_at: d(-9) + 'T12:40:00Z' },
+    { cliente_id: 'b', que: 'aviso', donde: 'entreno', visto_at: d(-6) + 'T23:10:00Z' },
+    { cliente_id: 'b', que: 'bloqueo', donde: 'app', visto_at: d(-1) + 'T11:30:00Z' },
+  ];
+  TABLAS_FALSAS.push_pago_log = [{ creado_en: d(-5) + 'T15:00:00Z', enviados: 1, destinatarios: ['Beto USD'] }];
+  _avisosApp = _avisosApp || {};
+  _avisosApp['Beto USD'] = { due: true, meses: [mes], monto: 100, monto_total: 100, aviso_desde: d(-10), bloqueo_desde: d(-2), bloqueo: true, dias_gracia: 8, dias_vencido: 10, visto: d(-1) + 'T11:30:00Z' };
+  return verHistorialAviso('b');
+}, MES);
+await p.locator('[data-historial-aviso]').waitFor({ timeout: 8000 });
+const hist = (await p.locator('[data-historial-aviso]').innerText()).replace(/\s+/g, ' ');
+ok('historial: vio el aviso 2 veces antes del bloqueo y 1 vez el bloqueo', /2 veces vio el aviso antes del bloqueo/.test(hist) && /1 vez vio el bloqueo/.test(hist), hist.slice(0, 300));
+ok('historial: dice dónde lo vio, el recordatorio enviado y el bloqueo', /en el Dash/.test(hist) && /en Entrenamiento/.test(hist) && /Le enviaste un recordatorio/.test(hist) && /Se bloqueó su app/.test(hist) && /Le empezó a salir el aviso/.test(hist), hist);
+await p.locator('#modal-content, .modal-content, [role="dialog"]').first().screenshot({ path: path.join(path.dirname(new URL(import.meta.url).pathname), 'capturas', 'pagos-historial-aviso.png') }).catch(() => {});
+await p.evaluate(() => closeModal());
+
 ok('sin errores', errores.length === 0, errores.join(' | '));
 await b.close(); servidor.close();
 console.log(mal ? `\n${mal} MAL` : '\ntodo bien');
