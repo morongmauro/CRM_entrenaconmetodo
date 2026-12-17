@@ -5986,9 +5986,16 @@ routes.pagos = async () => {
   // faltan, y solo en el año en curso.
   const anioActual = meses.includes(mesActual);
   const sinCobro = anioActual
-    ? clientes.filter(c => c.estado === 'activo' && !map[c.id]?.[mesActual]
+    ? clientes.filter(c => c.estado === 'activo' && !c.sin_cobro && !map[c.id]?.[mesActual]
         && !(String(c.fecha_inicio || '').slice(0, 7) > mesActual))
     : [];
+  // Los cobros del mes se crean SOLOS: si faltan (el proceso del día 1 no
+  // corrió), se crean ahora mismo, sin preguntarte, y la tabla se refresca.
+  // Una vez por visita a Pagos, para no repetir si alguno no tiene monto.
+  if (sinCobro.length && !window._cobrosAutoHecho) {
+    window._cobrosAutoHecho = true;
+    setTimeout(() => window.generarMesActual({ silencioso: true }), 0);
+  }
 
   view.innerHTML = `
     <div class="flex items-baseline justify-between flex-wrap gap-3 mb-5">
@@ -6277,9 +6284,10 @@ window.pagCambiarEstado = async (id, estado, sel) => {
   routes.pagos();
 };
 
-window.generarMesActual = async () => {
+window.generarMesActual = async (opc = {}) => {
+  const silencioso = !!(opc && opc.silencioso);
   const mesActual = fmt.mesActual();
-  if (!confirm(`¿Generar pagos pendientes para ${fmt.mesEsLargo(mesActual)}?\n\nSe creará un pago pendiente por cada cliente activo, usando el monto del último mes que pagó (o el monto de su ficha si no tiene historial).`)) return;
+  if (!silencioso && !confirm(`¿Generar pagos pendientes para ${fmt.mesEsLargo(mesActual)}?\n\nSe creará un pago pendiente por cada cliente activo, usando el monto del último mes que pagó (o el monto de su ficha si no tiene historial).`)) return;
 
   const clientes = await db.clientes.list();
   const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro);
@@ -6297,13 +6305,19 @@ window.generarMesActual = async () => {
   let creados = 0, omitidos = 0;
   for (const c of activos) {
     if (yaTienen.has(c.id)) { omitidos++; continue; }
+    // Nunca un cobro de un mes anterior a que fuera cliente.
+    if (String(c.fecha_inicio || '').slice(0, 7) > mesActual) { omitidos++; continue; }
     const ult = ultPorCliente[c.id];
     const monto = ult?.monto || Number(c.monto) || 0;
     const moneda = ult?.moneda || c.moneda || 'COP';
     if (monto <= 0) { omitidos++; continue; }
-    await db.pagos.upsert({ cliente_id: c.id, mes: mesActual, pagado: false, monto, moneda });
+    // Solo CREA el que falta: nunca toca uno que ya existe (pagado o no).
+    const { error } = await sb.from('pagos').insert({ cliente_id: c.id, mes: mesActual, pagado: false, monto, moneda });
+    if (error) { omitidos++; continue; }
     creados++;
   }
+  invalidarCache('pagos'); olvidarAvisosApp();
+  if (silencioso) { if (creados) { toast(`Cobros de ${fmt.mesEsLargo(mesActual)} creados solos: ${creados}`, 3500); refrescarVista('pagos'); } return; }
   toast(`✓ ${creados} pago(s) creado(s) · ${omitidos} ya tenían`, 3500);
   refrescarVista('pagos');
 };

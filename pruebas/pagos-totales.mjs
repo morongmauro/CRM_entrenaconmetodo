@@ -68,6 +68,13 @@ await p.waitForTimeout(600);
 await p.evaluate(() => navigate('pagos'));
 await p.locator('[data-pagos-totales]').waitFor({ timeout: 15000 });
 await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 });
+// Carla no tenía cobro del mes: Pagos lo crea solo (sin preguntar) y se refresca.
+await p.waitForFunction(() => TABLAS_FALSAS.pagos.some(x => x.cliente_id === 'c'), null, { timeout: 8000 }).catch(() => {});
+await p.waitForTimeout(1500);
+await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 });
+ok('cobros automáticos: el de Carla se creó solo (50 USD, sin pagar) y el pagado de Ana no se tocó',
+  await p.evaluate(() => { const c = TABLAS_FALSAS.pagos.find(x => x.cliente_id === 'c'); const a = TABLAS_FALSAS.pagos.find(x => x.cliente_id === 'a'); return !!c && c.pagado === false && Number(c.monto) === 50 && a.pagado === true; }));
+ok('cobros automáticos: ya no sale la tarjeta «Faltan los cobros»', (await p.locator('.card', { hasText: 'Faltan los cobros' }).count()) === 0);
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''));
 const r = await p.evaluate(() => ({
   total: document.querySelector('[data-pagos-total-mes] .text-3xl').textContent,
@@ -83,8 +90,8 @@ ok('Ya pagaron: 280.000', num(r.cobrado) === 280000, r.cobrado);
 ok('Falta por pagar: Beto 100 USD × 4.000 + Carla 50 USD (sin cobro generado) × 4.000 = 600.000', num(r.falta) === 600000, r.falta);
 ok('Total a recibir del mes: 880.000', num(r.total) === 880000, r.total);
 ok('tabla, fila «Ya pagaron» del mes: 280.000', num(r.filas.pagado[col]) === 280000, JSON.stringify(r.filas.pagado));
-ok('tabla, fila «Falta por pagar» del mes: el cobro en USD sin moneda se convierte (400.000)', num(r.filas.falta[col]) === 400000, JSON.stringify(r.filas.falta));
-ok('tabla, fila «Total mes»: 680.000', num(r.filas.total[col]) === 680000, JSON.stringify(r.filas.total));
+ok('tabla, fila «Falta por pagar» del mes: Beto (USD sin moneda) + Carla (creado solo) = 600.000', num(r.filas.falta[col]) === 600000, JSON.stringify(r.filas.falta));
+ok('tabla, fila «Total mes»: 880.000', num(r.filas.total[col]) === 880000, JSON.stringify(r.filas.total));
 const fila = await p.evaluate(() => [...document.querySelectorAll('.pay-table tbody tr')].find(tr => tr.textContent.includes('Beto USD'))?.querySelector('.total-cell')?.textContent);
 ok('total año de Beto (USD) en pesos: 400.000', num(fila) === 400000, fila);
 await p.screenshot({ path: path.join(CAPTURAS, 'pagos-totales.png') });
