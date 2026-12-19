@@ -138,15 +138,81 @@ function capConfusiones(clienteId) {
   return capQuiz(clienteId).filter(q => !q.bien && !vistas.has(q.cap + q.err) && vistas.add(q.cap + q.err));
 }
 const capTextoAvance = (n) => (n < 0 ? 'sin abrir' : n === 0 ? 'la abrió' : `leyó ${n} %`);
+// ── Sugerencia según su semana ──────────────────────────────────────────
+// Cada señal de su semana apunta a cápsulas que la explican. Nunca sugiere
+// una que ya leyó ni una que ya le recomendaste; la excepción es que la misma
+// señal siga activa 3 semanas o más después de recomendársela por ese motivo:
+// entonces te la propone de nuevo y te dice por qué.
+const CAP_POR_SENAL = {
+  proteina: ['nut-07-cada-macro'],
+  registro: ['nut-09-comer-sin-pesar', 'nut-22-comer-fuera'],
+  kcal_alta: ['nut-23-hambre-saciedad'],
+  falto: ['ent-21-poco-tiempo', 'bie-27-semana-mala'],
+  igual: ['ent-04-subir-peso', 'ent-12-fases-repeticion'],
+  esfuerzo_bajo: ['ent-04-subir-peso'],
+  molestia: ['ent-13-dolor-bueno-malo'],
+};
+const CAP_VOLVER_DIAS = 21;
+const capPctTxt = (x) => `${Math.round(x * 100)} %`;
+// Las señales de su semana (lo que ya se leyó para la fila de Toques).
+function capSenales(clienteId) {
+  const out = [], hoy = fmt.hoy();
+  const lunes = typeof tqLunes === 'function' ? tqLunes(hoy) : hoy;
+  const S = typeof _tp !== 'undefined' && _tp.S ? _tp.S[`${clienteId}|${lunes}`] : null;
+  const K = S && S.K, F = S && S.F;
+  const mp = K && K.macros && K.macros.p, mk = K && K.macros && K.macros.kcal;
+  if (mp && mp.reg != null && mp.reg < 0.8) out.push({ k: 'proteina', area: 'comida', txt: `Proteína ${capPctTxt(mp.reg)} esta semana` });
+  if (K && K.base >= 3 && K.dias / K.base < 0.6) out.push({ k: 'registro', area: 'comida', txt: `Registró ${K.dias} de ${K.base} días` });
+  if (mk && mk.reg != null && mk.reg > 1.15) out.push({ k: 'kcal_alta', area: 'comida', txt: `Come ${capPctTxt(mk.reg)} de su meta` });
+  if (F && F.faltaron && F.faltaron.length) out.push({ k: 'falto', area: 'entreno', txt: `Faltó a ${F.faltaron.length} entreno${F.faltaron.length === 1 ? '' : 's'} esta semana` });
+  const iguales = S && Array.isArray(S.sobre) ? S.sobre.filter(x => x.tipo === 'igual').length : 0;
+  if (iguales >= 2) out.push({ k: 'igual', area: 'entreno', txt: `${iguales} ejercicios igual que la vez anterior` });
+  if (S && S.rpe && S.rpe.prom != null && S.rpe.prom <= 5) out.push({ k: 'esfuerzo_bajo', area: 'entreno', txt: `Esfuerzo promedio ${String(Math.round(S.rpe.prom * 10) / 10).replace('.', ',')}` });
+  const anot = (typeof _tq !== 'undefined' && _tq.crudo && _tq.crudo.anot) || [];
+  if (anot.some(x => String(x.cliente_id) === String(clienteId) && x.tipo === 'salud' && tqEntre(String(x.fecha).slice(0, 10), hoy) <= 14)) out.push({ k: 'molestia', area: 'entreno', txt: 'Anotaste una molestia' });
+  return out;
+}
+// Lo que te sugiere, en orden: primero lo que explica su semana, después el
+// orden del centro. [{ cap (catálogo), porque, motivo, volver }]
+function capSugerencias(clienteId) {
+  const hoy = fmt.hoy(), leidas = capLeidas(clienteId);
+  const suyos = _capt.pedidos.filter(p => String(p.cliente_id) === String(clienteId));
+  const enviada = (id) => suyos.filter(p => p.capsula_id === id).sort((a, b) => String(b.enviada_en).localeCompare(String(a.enviada_en)))[0] || null;
+  const cat = new Map(capCatalogo().map(x => [x.id, x]));
+  const out = [], vistas = new Set();
+  capSenales(clienteId).forEach(se => {
+    for (const id of (CAP_POR_SENAL[se.k] || [])) {
+      const cap = cat.get(id);
+      if (!cap || vistas.has(id) || leidas.has(id)) continue;
+      const p = enviada(id);
+      if (p) {
+        const dias = tqEntre(capDia(p.enviada_en), hoy);
+        if (p.motivo === se.k && dias >= CAP_VOLVER_DIAS) {
+          vistas.add(id);
+          out.push({ cap, motivo: se.k, volver: true, porque: `Volver a recomendar · sigue: ${se.txt.charAt(0).toLowerCase()}${se.txt.slice(1)} (se la recomendaste hace ${Math.round(dias / 7)} semanas)` });
+          break;
+        }
+        continue;
+      }
+      vistas.add(id);
+      out.push({ cap, motivo: se.k, porque: se.txt });
+      break;
+    }
+  });
+  const enviadas = new Set(suyos.map(p => p.capsula_id));
+  capCatalogo().forEach(x => { if (!vistas.has(x.id) && !leidas.has(x.id) && !enviadas.has(x.id)) { vistas.add(x.id); out.push({ cap: x, motivo: null, porque: null }); } });
+  return out;
+}
+
 // En qué va con las cápsulas: la última que le enviaste, o la que sugiero.
 function capDe(clienteId) {
   const hoy = fmt.hoy(), leidas = capLeidas(clienteId);
   const suyos = _capt.pedidos.filter(p => String(p.cliente_id) === String(clienteId)).sort((a, b) => String(b.enviada_en).localeCompare(String(a.enviada_en)));
   const ult = suyos[0] || null;
   const total = capCatalogo().length, nLeidas = capCatalogo().filter(x => leidas.has(x.id)).length;
-  const enviadas = new Set(suyos.map(p => p.capsula_id));
-  const sugerida = capCatalogo().find(x => !leidas.has(x.id) && !enviadas.has(x.id)) || capCatalogo().find(x => !leidas.has(x.id)) || null;
-  const base = { total, nLeidas, sugerida, leidas };
+  const sugs = capSugerencias(clienteId);
+  const sugerida = sugs[0] ? sugs[0].cap : null;
+  const base = { total, nLeidas, sugerida, leidas, sugs, porque: sugs[0] ? sugs[0].porque : null, motivo: sugs[0] ? sugs[0].motivo : null };
   if (!ult || ult.respondio_en) {
     return { ...base, estado: ult ? 'respondio' : (sugerida ? 'sugerida' : 'todas'), p: ult };
   }
@@ -166,21 +232,25 @@ function capCelda(f) {
   const b = (txt, oscuro, attr, fn) => `<button type="button" class="pp-b${oscuro ? ' o' : ''}" ${attr} onclick="${fn}">${txt}</button>`;
   const enviar = (txt) => b(txt, true, 'data-cp-enviar', `capEnviar('${id}')`);
   const resp = b('Me respondió', false, 'data-cp-respondio', `capRespondio('${id}')`);
+  // El porqué de la sugerida (lo que pasó en su semana).
+  const porque = x.porque ? `<div class="pp-h"><span class="cp-porque" data-cp-porque>${escapeHtml(x.porque)}</span></div>` : '';
+  // Aunque tenga una sin leer, puedes dejarle otra: la sugerida va debajo.
+  const otra = x.sugerida ? `<div class="pp-d cp-otra" data-cp-otra>Sugerida: <b>${escapeHtml(x.sugerida.title)}</b></div>${porque}<div class="pp-bs">${enviar('Dejar otra')}</div>` : '';
   let h = '';
   if (x.estado === 'todas') h = `<div class="pp-h">${et('Leyó todas')}</div>`;
-  else if (x.estado === 'sugerida') h = `<div class="pp-h"><b>${escapeHtml(x.sugerida.title)}</b></div><div class="pp-h">${et('Sugerida')}</div><div class="pp-d">Aún no la abre</div><div class="pp-bs">${enviar('Enviar cápsula')}</div>`;
+  else if (x.estado === 'sugerida') h = `<div class="pp-h"><b>${escapeHtml(x.sugerida.title)}</b></div><div class="pp-h">${et('Sugerida')}</div>${porque}<div class="pp-bs">${enviar('Dejar en su app')}</div>`;
   else {
     const p = x.p, titulo = escapeHtml(p.capsula_titulo || capTitulo(p.capsula_id));
-    if (x.estado === 'respondio') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`Respondió${p.respondio_app ? ' en su app' : ''} · ${capCuando(p.respondio_en)}`)}</div>${p.por_su_cuenta ? '<div class="pp-d">La leyó por su cuenta</div>' : ''}${p.respuesta ? `<div class="pp-d">«${escapeHtml(p.respuesta)}»</div>` : ''}${x.sugerida ? `<div class="pp-bs">${enviar('Enviar otra')}</div>` : ''}`;
+    if (x.estado === 'respondio') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`Respondió${p.respondio_app ? ' en su app' : ''} · ${capCuando(p.respondio_en)}`)}</div>${p.por_su_cuenta ? '<div class="pp-d">La leyó por su cuenta</div>' : ''}${p.respuesta ? `<div class="pp-d">«${escapeHtml(p.respuesta)}»</div>` : ''}${otra}`;
     else if (x.estado === 'leida' && !p.pregunta) {
       const qs = capQuiz(id).filter(q => q.cap === p.capsula_id), bien = qs.filter(q => q.bien).length;
       h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(x.leidaEn ? `Leída completa · ${capCuando(x.leidaEn)}` : 'Leída completa')}</div>`
         + (qs.length ? `<div class="pp-d" data-cp-quiz>Preguntas: ${bien} de ${qs.length} bien</div>` : '')
-        + (x.sugerida ? `<div class="pp-bs">${enviar('Enviar otra')}</div>` : '');
+        + otra;
     }
-    else if (x.estado === 'leida') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(x.leidaEn ? `Leída completa · ${capCuando(x.leidaEn)}` : 'Leída completa')}</div><div class="pp-d">Esperando su respuesta</div><div class="pp-bs">${resp}</div>`;
-    else if (x.estado === 'recordar') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea</div><div class="pp-bs">${b('Recordar', true, 'data-cp-recordar', `capRecordar('${id}')`)}${resp}</div>`;
-    else h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea</div><div class="pp-bs">${resp}</div>`;
+    else if (x.estado === 'leida') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(x.leidaEn ? `Leída completa · ${capCuando(x.leidaEn)}` : 'Leída completa')}</div><div class="pp-d">Esperando su respuesta</div><div class="pp-bs">${resp}</div>${otra}`;
+    else if (x.estado === 'recordar') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea${p.recordatorio_auto_en ? ' · ya le llegó el recordatorio' : ''}</div><div class="pp-bs">${p.recordatorio_auto_en ? '' : b('Recordar', false, 'data-cp-recordar', `capRecordar('${id}')`)}${resp}</div>${otra}`;
+    else h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea</div><div class="pp-bs">${resp}</div>${otra}`;
   }
   const conf = capConfusiones(id).slice(0, 2);
   if (conf.length) h += `<div class="pp-d" data-cp-confusion style="color:#B3392F;font-weight:700">Para hablar: ${conf.map(q => `${escapeHtml(q.err)} («${escapeHtml(capTitulo(q.cap))}»)`).join(' · ')}</div>`;
@@ -197,79 +267,117 @@ const capNombre = (c) => String((c && c.nombre) || '').trim().split(/\s+/)[0] ||
 // que dice que la cápsula ya está en Hoy, con opción de leerla ahí mismo).
 const CAP_APP = 'https://entrenaconmetodoapp.vercel.app';
 const capEnlace = (c, capId, preg) => `${CAP_APP}/?ir=${capEsGuia(capId) ? `guia:${encodeURIComponent(capId.slice(5))}` : `cap:${encodeURIComponent(capId)}`}&n=${encodeURIComponent((c && c.nombre) || '')}${preg ? '&preg=1' : ''}`;
-function capAbrirWa(c, texto) {
-  const tel = String((c && c.telefono) || '').replace(/\D/g, '');
-  if (tel) { window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return true; }
-  try { navigator.clipboard.writeText(texto); toast('No tiene teléfono: mensaje copiado'); } catch (e) { /* nada */ }
-  return false;
-}
-// Sin pregunta abierta (lo normal): la cápsula trae sus dos preguntas de
-// opción y tú ves en esta columna si quedó alguna confusión, sin leer nada.
-function capMensaje(c, capId, pregunta) {
-  if (capEsGuia(capId)) {
-    return `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app un capítulo de la guía de alimentación para profundizar: «${capTitulo(capId)}» (lo tienes en Hoy).\n${capEnlace(c, capId)}`
-      + (pregunta ? `\n\nCuando lo leas, cuéntame: ${pregunta}` : '');
-  }
-  return pregunta
-    ? `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId, true)}\n\nCuando la leas, cuéntame: ${pregunta}`
-    : `Hola ${capNombre(c)}, ¿cómo vas? Te dejé en tu app una cápsula corta que te va a servir: «${capTitulo(capId)}» (la tienes en Hoy).\n${capEnlace(c, capId)}\n\nSon un par de minutos y al final tiene dos preguntas rápidas para ver si te quedó claro.`;
-}
 const capConPregunta = () => { const k = document.getElementById('cp-con-preg'); return !!(k && k.checked); };
 function capRepintar() { _tq.datos = null; _tq.leido = 0; if (_currentView === 'toques') rerenderView(); }
 
+// ── Dejar una lectura en su app ──────────────────────────────────────────
+// Sin WhatsApp: queda en su Hoy y le llega el aviso al teléfono (si no apagó
+// los avisos de su coach). «Copiar mensaje» la deja igual en su app, sin el
+// aviso, y te copia el texto para que se lo escribas tú.
+const _capm = { id: null, cap: null };
+function capOpcionesHTML(id, sel) {
+  const x = capDe(id);
+  const sugs = (x.sugs || []).filter(s => s.porque);
+  const yaSug = new Set(sugs.map(s => s.cap.id));
+  const pend = new Set(_capt.pedidos.filter(p => String(p.cliente_id) === String(id) && !p.respondio_en && !x.leidas.has(p.capsula_id)).map(p => p.capsula_id));
+  const op = (cid, titulo, tag, cls) => `<div class="cp-op${cid === sel ? ' on' : ''}" data-cp-op="${escapeHtml(cid)}" onclick="capElegir('${id}','${escapeHtml(cid)}')"><span>${escapeHtml(titulo)}</span>${tag ? `<span class="cp-tag${cls ? ' ' + cls : ''}">${escapeHtml(tag)}</span>` : ''}</div>`;
+  return sugs.map((s, k) => op(s.cap.id, s.cap.title, k === 0 ? `Sugerida · ${s.porque}` : s.porque, k === 0 ? 's' : ''))
+    + capCatalogo().filter(c => !yaSug.has(c.id)).map(c => op(c.id, c.title, x.leidas.has(c.id) ? 'Ya la leyó' : pend.has(c.id) ? 'Sin leer' : '', ''))
+    + CAP_GUIA.map(c => op(c.id, c.title, x.leidas.has(c.id) ? 'Ya lo leyó' : 'Guía', ''));
+}
+function capMensajeCorto(porque) {
+  if (!porque || /^Volver a recomendar/.test(porque)) return 'Esta es cortita y te va a servir.';
+  return `Vi esto en tu semana: ${porque.charAt(0).toLowerCase()}${porque.slice(1)}. Esta es cortita y te va a servir.`;
+}
 window.capEnviar = async (id) => {
   const c = await capCliente(id);
   const x = capDe(id);
-  const opciones = `<optgroup label="Cápsulas">` + capCatalogo().map(k => `<option value="${k.id}"${x.sugerida && x.sugerida.id === k.id ? ' selected' : ''}>${escapeHtml(k.title)}${x.leidas.has(k.id) ? ' · ya la leyó' : ''}</option>`).join('') + `</optgroup>`
-    + `<optgroup label="Guía de alimentación · para profundizar">` + CAP_GUIA.map(k => `<option value="${k.id}">${escapeHtml(k.title)}${x.leidas.has(k.id) ? ' · ya lo leyó' : ''}</option>`).join('') + `</optgroup>`;
   const ini = (x.sugerida || capCatalogo()[0] || {}).id;
-  openModal(modalShell(`Enviar lectura · ${escapeHtml(c.nombre)}`, `<div data-cp-modal="${id}">
-    <label class="block text-sm font-semibold text-slate-700 mb-1">Cápsula o capítulo de la guía</label>
-    <select id="cp-cap" class="input w-full" onchange="capCambiar('${id}')">${opciones}</select>
-    <label class="flex items-center gap-2 mt-4 text-sm font-semibold text-slate-700"><input type="checkbox" id="cp-con-preg" data-cp-con-preg onchange="capArmar('${id}')"> Incluir una pregunta abierta</label>
-    <p class="text-xs text-slate-500 mt-1">Sin ella, la cápsula termina con dos preguntas de opción y aquí ves si quedó alguna confusión. Con ella, te escribe su respuesta y tienes que leerla.</p>
-    <div id="cp-preg-caja" hidden><input id="cp-preg" class="input w-full mt-2" value="${escapeHtml(CAP_PREGUNTA[ini] || '¿qué te llevas de la cápsula?')}" oninput="capArmar('${id}')"></div>
-    <label class="block text-sm font-semibold text-slate-700 mt-4 mb-1">Mensaje</label>
-    <p class="text-xs text-slate-500 mb-1">Funciona mejor si al inicio dices por qué se la mandas, con algo real de su semana: «Vi que esta semana la proteína quedó corta…».</p>
-    <textarea id="cp-msj" class="input w-full" rows="7">${escapeHtml(capMensaje(c, ini, ''))}</textarea>
-  </div>`, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" data-cp-confirmar onclick="capConfirmar('${id}')">Enviar por WhatsApp</button>`));
+  _capm.id = id; _capm.cap = ini;
+  const pend = _capt.pedidos.filter(p => String(p.cliente_id) === String(id) && !p.respondio_en && !x.leidas.has(p.capsula_id)).length;
+  openModal(modalShell(`Dejar lectura · ${escapeHtml(c.nombre)}`, `<div data-cp-modal="${id}">
+    <label class="block text-sm font-semibold text-slate-700 mb-1">Elige la lectura</label>
+    <div class="cp-lista" id="cp-lista">${capOpcionesHTML(id, ini)}</div>
+    ${pend ? `<p class="text-sm text-slate-600 mt-3" data-cp-pend style="background:#F3F1EB;border-radius:10px;padding:8px 10px"><b>Tiene ${pend} sin leer.</b> No te bloquea: la nueva se suma en su app y la otra sigue ahí.</p>` : ''}
+    <label class="block text-sm font-semibold text-slate-700 mt-4 mb-1">Mensaje que verá con la lectura (opcional)</label>
+    <textarea id="cp-msj" class="input w-full" rows="3">${escapeHtml(capMensajeCorto(x.porque))}</textarea>
+    <label class="flex items-center gap-2 mt-3 text-sm font-semibold text-slate-700"><input type="checkbox" id="cp-con-preg" data-cp-con-preg onchange="capArmar('${id}')"> Incluir una pregunta abierta</label>
+    <div id="cp-preg-caja" hidden><input id="cp-preg" class="input w-full mt-2" value="${escapeHtml(CAP_PREGUNTA[ini] || '¿qué te llevas de la cápsula?')}"></div>
+    <p class="text-xs text-slate-500 mt-3">«Dejar en su app»: le aparece en Hoy y le llega el aviso. «Copiar mensaje»: también queda en su app, sin el aviso, y te copia el texto para que se lo escribas tú.</p>
+  </div>`, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-secondary" data-cp-copiar onclick="capConfirmar('${id}','copiar')">Copiar mensaje</button><button class="btn btn-primary" data-cp-confirmar onclick="capConfirmar('${id}','app')">Dejar en su app</button>`));
 };
-window.capCambiar = async (id) => {
-  const cap = document.getElementById('cp-cap').value;
-  document.getElementById('cp-preg').value = CAP_PREGUNTA[cap] || (capEsGuia(cap) ? '¿qué te llevas del capítulo?' : '¿qué te llevas de la cápsula?');
-  await capArmar(id);
+window.capElegir = (id, cap) => {
+  _capm.cap = cap;
+  document.querySelectorAll('#cp-lista [data-cp-op]').forEach(el => el.classList.toggle('on', el.dataset.cpOp === cap));
+  const sug = (capDe(id).sugs || []).find(s => s.cap.id === cap);
+  const t = document.getElementById('cp-msj'); if (t) t.value = capMensajeCorto(sug && sug.porque);
+  const pr = document.getElementById('cp-preg'); if (pr) pr.value = CAP_PREGUNTA[cap] || (capEsGuia(cap) ? '¿qué te llevas del capítulo?' : '¿qué te llevas de la cápsula?');
 };
-window.capArmar = async (id) => {
-  const c = await capCliente(id);
-  const cap = document.getElementById('cp-cap').value, con = capConPregunta(), preg = con ? document.getElementById('cp-preg').value.trim() : '';
-  const caja = document.getElementById('cp-preg-caja'); if (caja) caja.hidden = !con;
-  document.getElementById('cp-msj').value = capMensaje(c, cap, preg);
+window.capCambiar = (id) => capElegir(id, (document.getElementById('cp-cap') || {}).value || _capm.cap);
+window.capArmar = (id) => {
+  const caja = document.getElementById('cp-preg-caja'); if (caja) caja.hidden = !capConPregunta();
 };
-window.capConfirmar = async (id) => {
-  const c = await capCliente(id);
-  const cap = document.getElementById('cp-cap').value, preg = capConPregunta() ? document.getElementById('cp-preg').value.trim() : '';
-  const texto = document.getElementById('cp-msj').value.trim();
-  if (!texto) return toast('Escribe el mensaje');
+// Avisar a su teléfono (la misma tubería del push manual del coach).
+async function capAviso(c, title, body) {
+  if (typeof mtApiPost !== 'function') return false;
   try {
-    const { error } = await sb.from('capsulas_pedidas').insert({ cliente_id: id, capsula_id: cap, capsula_titulo: capTitulo(cap), pregunta: preg || null, enviada_en: new Date().toISOString() });
-    if (error) { if (/capsulas_pedidas|relation|schema cache/i.test(error.message || '')) { _capt.sinTabla = true; toast(`Falta correr ${CAP_SQL} en Supabase`); } else toast('No pude guardarlo'); return; }
-  } catch (e) { toast('No pude guardarlo'); return; }
-  capAbrirWa(c, texto);
+    const mtId = typeof resolverMealtrackerId === 'function' ? await resolverMealtrackerId(c).catch(() => null) : null;
+    const r = await mtApiPost('/api/push-send', { user_id: mtId || undefined, name: c.nombre, tipo: 'coach', title, body: String(body || '').slice(0, 180), url: '/?ir=dash' });
+    return !!(r && r.ok && (r.sent == null || r.sent > 0));
+  } catch (e) { return false; }
+}
+// Guarda la lectura pedida. Sin las columnas nuevas todavía, guarda lo de
+// siempre (no se pierde nada).
+async function capGuardarPedido(fila) {
+  let { error } = await sb.from('capsulas_pedidas').insert(fila);
+  if (error && /mensaje|motivo|fuera_app|column/i.test(error.message || '')) {
+    const { mensaje, motivo, fuera_app, ...base } = fila;
+    ({ error } = await sb.from('capsulas_pedidas').insert(base));
+  }
+  if (error) {
+    if (/capsulas_pedidas|relation|schema cache/i.test(error.message || '')) { _capt.sinTabla = true; toast(`Falta correr ${CAP_SQL} en Supabase`); }
+    else toast('No pude guardarlo');
+    return false;
+  }
+  return true;
+}
+// Dejar una lectura (también la usa «Recomendé una cápsula» de las celdas).
+//   enApp: false → la recomendaste por tu WhatsApp; queda registrada para no
+//   volver a sugerírtela, pero no sale en su app.
+window.capDejar = async (id, cap, { mensaje = '', pregunta = '', motivo = null, enApp = true, avisar = true } = {}) => {
+  const c = await capCliente(id);
+  const ok = await capGuardarPedido({ cliente_id: id, capsula_id: cap, capsula_titulo: capTitulo(cap), pregunta: pregunta || null, mensaje: mensaje || null, motivo: motivo || null, fuera_app: enApp ? null : true, enviada_en: new Date().toISOString() });
+  if (!ok) return { ok: false };
+  let aviso = false;
+  if (enApp && avisar) aviso = await capAviso(c, 'Tu coach te dejó una lectura', `«${capTitulo(cap)}»${mensaje ? ` · ${mensaje}` : ''}`);
+  return { ok: true, aviso, c };
+};
+window.capConfirmar = async (id, modo = 'app') => {
+  const cap = _capm.cap || (document.getElementById('cp-cap') || {}).value;
+  if (!cap) return toast('Elige una lectura');
+  const preg = capConPregunta() ? (document.getElementById('cp-preg').value || '').trim() : '';
+  const msj = ((document.getElementById('cp-msj') || {}).value || '').trim();
+  const sug = (capDe(id).sugs || []).find(s => s.cap.id === cap);
+  const r = await capDejar(id, cap, { mensaje: msj, pregunta: preg, motivo: sug ? sug.motivo : null, avisar: modo === 'app' });
+  if (!r.ok) return;
+  if (modo === 'copiar') {
+    const texto = `Hola ${capNombre(r.c)}, ${msj ? msj.charAt(0).toLowerCase() + msj.slice(1) : '¿cómo vas?'}\nTe dejé en tu app «${capTitulo(cap)}» (la tienes en Hoy).\n${capEnlace(r.c, cap, !!preg)}${preg ? `\n\nCuando la leas, cuéntame: ${preg}` : ''}`;
+    try { await navigator.clipboard.writeText(texto); } catch (e) { /* sin portapapeles */ }
+  }
   closeModal();
-  toast(`Enviada: ${capTitulo(cap)}`);
+  toast(modo === 'copiar' ? `Copiado. «${capTitulo(cap)}» quedó en su app` : `«${capTitulo(cap)}» quedó en su app${r.aviso ? ' y le llegó el aviso' : ' (el aviso no salió: la verá al abrir la app)'}`);
   capRepintar();
 };
 window.capRecordar = async (id) => {
   const x = capDe(id), p = x.p;
   if (!p) return;
   const c = await capCliente(id);
-  const texto = `Hola ${capNombre(c)}, ¿alcanzaste a ver ${capEsGuia(p.capsula_id) ? 'el capítulo' : 'la cápsula'} «${p.capsula_titulo || capTitulo(p.capsula_id)}»? ${capEsGuia(p.capsula_id) ? 'Es para profundizar, a tu ritmo' : 'Son un par de minutos'}:\n${capEnlace(c, p.capsula_id, !!p.pregunta)}` + (p.pregunta ? `\n\nCuando la leas, cuéntame: ${p.pregunta}` : '');
   try {
     const { error } = await sb.from('capsulas_pedidas').update({ recordada_en: new Date().toISOString() }).eq('id', p.id);
     if (error) { toast('No pude guardarlo'); return; }
   } catch (e) { toast('No pude guardarlo'); return; }
-  capAbrirWa(c, texto);
-  toast('Recordatorio enviado');
+  const aviso = await capAviso(c, 'Te recuerdo una lectura', `«${p.capsula_titulo || capTitulo(p.capsula_id)}» sigue en tu Hoy. Son un par de minutos.`);
+  toast(aviso ? 'Recordatorio enviado a su app' : 'Guardado (el aviso no salió: la verá al abrir la app)');
   capRepintar();
 };
 window.capRespondio = async (id) => {
@@ -298,6 +406,14 @@ window.capGuardarResp = async (id, filaId) => {
   s.textContent = `
   .tq-tabla td[data-tq="capsulas"]{min-width:190px;vertical-align:top}
   .cp-cel .pp-h{margin-bottom:3px}
-  .cp-cel .tq-sub{margin-top:5px}`;
+  .cp-cel .tq-sub{margin-top:5px}
+  .cp-porque{display:inline-block;font-size:12px;font-weight:700;background:#FBEFD9;color:#8A4A12;padding:2px 8px;border-radius:999px;line-height:1.35}
+  .cp-otra{margin-top:8px;padding-top:6px;border-top:1px dashed #E2DFD8}
+  .cp-lista{border:1px solid #E2DFD8;border-radius:10px;max-height:260px;overflow:auto}
+  .cp-op{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #EFECE4;cursor:pointer;font-size:14px}
+  .cp-op:last-child{border-bottom:none}
+  .cp-op.on{background:#FFF8E1;font-weight:800}
+  .cp-tag{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;background:#EFECE4;color:#6E6A63}
+  .cp-tag.s{background:#F2C94C;color:#1F1F1F}`;
   document.head.appendChild(s);
 })();

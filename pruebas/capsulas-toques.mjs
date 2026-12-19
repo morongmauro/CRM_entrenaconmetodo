@@ -67,7 +67,7 @@ function tablasBase() {
     rutinas: [{ id: 'r1', nombre: 'Tren superior' }], fases: [],
     notas_entreno: [{ id: 'n1', cliente_id: 'c1', fecha: mas(HOY, -1), created_at: mas(HOY, -1) + 'T10:00:00Z', texto: 'Me duele la rodilla', leida_en: null }],
     respuestas_coach: [{ id: 'r0', cliente_id: 'c0', created_at: HOY + 'T12:00:00Z', texto: 'Bien' }],
-    comentarios_coach: [], videos_tecnica: [], toques_cliente: [], toques_semana: [], notas_cliente: [],
+    comentarios_coach: [], videos_tecnica: [], toques_cliente: [], toques_semana: [], notas_cliente: [], toques_marcas: [],
     seguimiento_mensajes: [msj('m1', 'c2', mas(HOY, -20)), msj('m2', 'c4', mas(HOY, -10)), msj('m3', 'c0', HOY), ...[0, 1, 2, 3].map(k => msj('ms' + k, 'c5', mas(HOY, -k)))],
     settings: [{ user_id: 'coach-1', usd_cop_rate: 4000, nombre_coach: 'Mauro', mealtracker_app_url: 'https://mt.prueba', mealtracker_coach_password: 'x' }],
     seguimientos: [], seguimiento_pedidos: [], pagos: [], pendientes: [], mediciones_corporales: [],
@@ -98,6 +98,7 @@ const LECTURAS = [
 ];
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 let mal = 0;
+const PUSH = [];
 const ok = (nombre, c, extra = '') => { if (!c) mal++; console.log(`  ${c ? 'ok ' : 'MAL'}  ${nombre}${c ? '' : '  ' + extra}`); };
 async function abrir(ancho, alto) {
   const ctx = await b.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 1 });
@@ -111,6 +112,7 @@ async function abrir(ancho, alto) {
     if (u.includes('cdn.tailwindcss.com')) return ruta.fulfill({ contentType: 'text/javascript', body: `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(tailwind)};document.head.prepend(s);window.tailwind={config:{}};})();` });
     if (u.includes('supabase-js')) return ruta.fulfill({ contentType: 'text/javascript', body: falso });
     if (u.includes('/rest/v1/reading_state')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify(LECTURAS) });
+    if (u.startsWith('https://mt.prueba/api/push-send')) { try { PUSH.push(JSON.parse(ruta.request().postData() || '{}')); } catch (e) { /* nada */ } return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, sent: 1 }) }); }
     if (u.startsWith('https://mt.prueba/api/coach-auth')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ token: 't', expiresAt: Date.now() + 3600e3 }) });
     if (u.startsWith('https://mt.prueba/api/coach-data')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, uso: [], clients: [], reminders: [] }) });
     if (u.includes('fonts.googleapis.com') || u.includes('fonts.gstatic.com')) return ruta.continue().catch(() => ruta.abort());
@@ -121,7 +123,7 @@ async function abrir(ancho, alto) {
   await p.waitForTimeout(800);
   return { ctx, p, errores };
 }
-const foco = async (p, nombre) => { if (!process.env.FOTO) return; await p.addStyleTag({ content: '[data-tq-tabla] tr > :nth-child(3), [data-tq-tabla] tr > :nth-child(4), [data-tq-tabla] tr > :nth-child(6), [data-tq-tabla] tr > :nth-child(7), [data-tq-tabla] tr > :nth-child(8), [data-tq-tabla] tr > :nth-child(n+10) { display:none }' }); await p.waitForTimeout(300); await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, nombre) }); };
+const foco = async (p, nombre) => { if (!process.env.FOTO) return; await p.addStyleTag({ content: '[data-tq-tabla] tr > :nth-child(3), [data-tq-tabla] tr > :nth-child(4), [data-tq-tabla] tr > :nth-child(6), [data-tq-tabla] tr > :nth-child(7), [data-tq-tabla] tr > :nth-child(8), [data-tq-tabla] tr > :nth-child(n+10) { display:none }' }); await p.waitForTimeout(300); await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, nombre) }); await p.evaluate(() => { const st = [...document.querySelectorAll('style')].pop(); if (st && /display:none/.test(st.textContent)) st.remove(); }); };
 const cel = (p, id) => p.locator(`tr[data-tq-cliente="${id}"] [data-tq="capsulas"]`);
 const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute('data-cp-estado');
 {
@@ -132,44 +134,76 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.waitForTimeout(800);
   ok('la tabla trae la columna «Aprendizaje» (cápsulas)', /Aprendizaje/.test(await p.locator('[data-tq-tabla] thead').innerText()));
   let t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
-  ok(`Ana: sugerida la primera que no ha leído, Nutrición primero (${t})`, await est(p, 'c0') === 'sugerida' && /Cuánto de cada macro/.test(t) && /Leídas: 1 de 27/.test(t) && /Enviar cápsula/.test(t), t);
+  ok(`Ana: sugerida la primera que no ha leído, Nutrición primero (${t})`, await est(p, 'c0') === 'sugerida' && /Cuánto de cada macro/.test(t) && /Leídas: 1 de 27/.test(t) && /Dejar en su app/.test(t), t);
   t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
   ok(`Carlos: enviada hace 4 días, la abrió y leyó la mitad → Recordar, pendiente en su app (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · leyó 50 %/.test(t) && /Pendiente en su app/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
   t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
   ok(`Lucía: la leyó ayer (detectado solo, aunque escribió su nombre en minúsculas y sin tilde) → esperando respuesta (${t})`, await est(p, 'c2') === 'leida' && /Leída completa · ayer/.test(t) && /Esperando su respuesta/.test(t) && /Para hablar: Cancela el entreno por una mala noche/.test(t), t);
   await foco(p, 'toques-capsulas.png');
 
-  // Enviar con pregunta (Ana): mensaje con el enlace directo y la pregunta; queda «Enviada».
+  // Dejar en su app (Ana): sin WhatsApp; queda en su app y le llega el aviso.
   await cel(p, 'c0').locator('[data-cp-enviar]').click();
   await p.locator('[data-cp-modal]').waitFor();
   const msj0 = await p.locator('#cp-msj').inputValue();
-  ok('por defecto va sin pregunta abierta: avisa las dos preguntas rápidas y el enlace no la pide', /dos preguntas rápidas/.test(msj0) && !/preg=1/.test(msj0) && !/Cuando la leas, cuéntame/.test(msj0), msj0);
-  await p.locator('[data-cp-con-preg]').check(); await p.waitForTimeout(300);
-  const msj = await p.locator('#cp-msj').inputValue();
-  ok('con la pregunta abierta: va la pregunta y el enlace la pide (mt_preg=1)', /preg=1/.test(msj), msj);
-  ok('el mensaje trae el enlace directo a esa cápsula (con su nombre) y la pregunta', /entrenaconmetodoapp\.vercel\.app\/\?ir=cap:nut-07-cada-macro&n=Ana%20P%C3%A9rez/.test(msj) && /Cuando la leas, cuéntame: ¿qué alimento con proteína/.test(msj), msj);
-  await p.selectOption('#cp-cap', 'ent-02-crece-musculo');
-  await p.waitForTimeout(300);
-  ok('al cambiar de cápsula cambian la pregunta y el enlace', /sorprendió/.test(await p.locator('#cp-preg').inputValue()) && /ir=cap:ent-02-crece-musculo/.test(await p.locator('#cp-msj').inputValue()));
-  await p.selectOption('#cp-cap', 'nut-07-cada-macro');
-  await p.waitForTimeout(300);
+  ok('el mensaje por defecto es corto y sin enlace', /cortita y te va a servir/.test(msj0) && !/https?:/.test(msj0), msj0);
+  ok('la sugerida va arriba en la lista', /Cuánto de cada macro/.test(await p.locator('#cp-lista [data-cp-op].on').innerText()));
+  await p.locator('[data-cp-con-preg]').check(); await p.waitForTimeout(200);
+  ok('con la pregunta abierta aparece la pregunta de esa cápsula', /proteína/.test(await p.locator('#cp-preg').inputValue()));
+  await p.locator('#cp-lista [data-cp-op="ent-02-crece-musculo"]').click(); await p.waitForTimeout(200);
+  ok('al elegir otra cápsula cambia la pregunta', /sorprendió/.test(await p.locator('#cp-preg').inputValue()));
+  await p.locator('#cp-lista [data-cp-op="nut-07-cada-macro"]').click(); await p.waitForTimeout(200);
   if (process.env.FOTO) await p.locator('#modal-box, [id*=modal] > div').first().screenshot({ path: path.join(CAPTURAS, 'toques-capsulas-enviar.png') }).catch(() => {});
   await p.locator('[data-cp-confirmar]').click();
   await p.waitForTimeout(1500);
   const ab = await p.evaluate(() => window.ABIERTOS);
-  ok('se abre su WhatsApp con el mensaje', ab.some(u => /wa\.me\/573000000001\?text=/.test(u) && /Cuánto de cada macro/.test(decodeURIComponent(u))), JSON.stringify(ab));
+  ok('no abre WhatsApp', !ab.some(u => /wa\.me/.test(u)), JSON.stringify(ab));
+  ok('le llega el aviso «Tu coach te dejó una lectura»', PUSH.some(x => x.title === 'Tu coach te dejó una lectura' && /Cuánto de cada macro/.test(x.body) && x.tipo === 'coach'), JSON.stringify(PUSH));
   const fila = await p.evaluate(() => window.TABLAS_FALSAS.capsulas_pedidas.find(x => x.cliente_id === 'c0'));
-  ok('queda guardada (cápsula, título y pregunta)', fila && fila.capsula_id === 'nut-07-cada-macro' && /proteína/.test(fila.pregunta || ''), JSON.stringify(fila));
-  ok('Ana queda «Enviada hoy · sin abrir»', await est(p, 'c0') === 'enviada' && /Enviada hoy · sin abrir/.test(await cel(p, 'c0').innerText()));
+  ok('queda guardada (cápsula, pregunta y mensaje)', fila && fila.capsula_id === 'nut-07-cada-macro' && /proteína/.test(fila.pregunta || '') && /cortita/.test(fila.mensaje || '') && !fila.fuera_app, JSON.stringify(fila));
+  t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
+  ok(`Ana queda «Enviada hoy · sin abrir» y aun así puedes dejarle otra (${t})`, await est(p, 'c0') === 'enviada' && /Enviada hoy · sin abrir/.test(t) && /Dejar otra/.test(t), t);
+  ok('la que le dejaste no se vuelve a sugerir', !/Sugerida: Cuánto de cada macro/.test(t), t);
   const tipos = (await p.locator('tr[data-tq-cliente="c0"] [data-tq-tipos]').innerText().catch(() => '')).replace(/\s+/g, ' ');
   ok(`suma un toque del tipo «Cápsula» (${tipos})`, /Cápsula/.test(tipos), tipos);
+  const barraAp = (await p.locator('tr[data-tq-cliente="c0"] [data-tm-barra="aprende"]').innerText()).replace(/\s+/g, ' ');
+  ok(`Aprendizaje de Ana queda marcado solo («Auto») (${barraAp})`, /Cápsula · Cuánto de cada macro/.test(barraAp) && /Auto/i.test(barraAp), barraAp);
 
-  // Recordar (Carlos).
+  // Recordar (Carlos): aviso a su app, sin WhatsApp.
+  const antes = PUSH.length;
   await cel(p, 'c1').locator('[data-cp-recordar]').click();
   await p.waitForTimeout(1500);
-  const ab2 = await p.evaluate(() => window.ABIERTOS);
-  ok('Recordar: abre su WhatsApp con el recordatorio y el enlace', ab2.some(u => /wa\.me\/573000000002/.test(u) && /alcanzaste a ver la cápsula «Cuándo subir el peso»/.test(decodeURIComponent(u)) && /ir=cap:ent-04-subir-peso/.test(decodeURIComponent(u))));
+  ok('Recordar: le llega el aviso a su app y no abre WhatsApp', PUSH.length === antes + 1 && /Cuándo subir el peso/.test(PUSH[PUSH.length - 1].body) && !(await p.evaluate(() => window.ABIERTOS)).some(u => /wa\.me/.test(u)), JSON.stringify(PUSH.slice(antes)));
   ok('…y queda «Recordada hoy · leyó 50 %»', await est(p, 'c1') === 'enviada' && /Recordada hoy · leyó 50 %/.test(await cel(p, 'c1').innerText()));
+
+  // Marcar el toque en una celda (Marta, Alimentación): «Recomendé una cápsula» por tu WhatsApp.
+  await p.locator('tr[data-tq-cliente="c4"] [data-tm-barra="comida"] button').click();
+  await p.locator('[data-tm-modal="comida"]').waitFor();
+  await p.locator('[data-tm-op="Ajuste de comida"]').click();
+  await p.locator('[data-tm-op="Recomendé una cápsula"]').click();
+  await p.waitForTimeout(200);
+  const capMarta = await p.locator('#tm-cap-sel').inputValue();
+  await p.locator('#tm-cap-app').uncheck();
+  if (process.env.FOTO) await p.locator('#modal-box, [id*=modal] > div').first().screenshot({ path: path.join(CAPTURAS, 'toques-marca-modal.png') }).catch(() => {});
+  const antes2 = PUSH.length;
+  await p.locator('[data-tm-guardar]').click();
+  await p.waitForTimeout(1800);
+  const mk = await p.evaluate(() => window.TABLAS_FALSAS.toques_marcas);
+  ok('la marca queda guardada con el área, lo que le dijiste y la cápsula', mk.length === 1 && mk[0].area === 'comida' && mk[0].motivos.join('|') === 'Ajuste de comida|Recomendé una cápsula' && mk[0].capsula_id === capMarta, JSON.stringify(mk));
+  const capM = await p.evaluate(() => window.TABLAS_FALSAS.capsulas_pedidas.find(x => x.cliente_id === 'c4'));
+  ok('la cápsula queda registrada fuera de su app y sin aviso', capM && capM.capsula_id === capMarta && capM.fuera_app === true && PUSH.length === antes2, JSON.stringify(capM));
+  const barra = (await p.locator('tr[data-tq-cliente="c4"] [data-tm-barra="comida"]').innerText()).replace(/\s+/g, ' ');
+  ok(`la celda de Alimentación de Marta dice lo que marcaste («Tú») (${barra})`, /Ajuste de comida/.test(barra) && /Tú/i.test(barra), barra);
+  const hoyM = (await p.locator('[data-tm-hoy="c4"]').innerText()).replace(/\s+/g, ' ');
+  ok(`el resumen de hoy de Marta: Alimentación ✓ tú (${hoyM})`, /Alimentación ✓ tú/i.test(hoyM), hoyM);
+  const tM = (await cel(p, 'c4').innerText()).replace(/\s+/g, ' ');
+  ok('la cápsula que le recomendaste ya no se le sugiere', !new RegExp(`Sugerida: ${(await p.evaluate((id) => capTitulo(id), capMarta)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(tM), tM);
+  if (process.env.FOTO) { await p.addStyleTag({ content: '[data-tq-tabla] tr > :nth-child(2), [data-tq-tabla] tr > :nth-child(3), [data-tq-tabla] tr > :nth-child(9) { display:none } header, .app-top, #topbar { visibility:hidden }' }); await p.setViewportSize({ width: 2000, height: 1100 }); await p.waitForTimeout(600); await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, 'toques-marcas.png') }); await p.evaluate(() => { const st = [...document.querySelectorAll('style')].pop(); if (st && /display:none/.test(st.textContent)) st.remove(); }); await p.setViewportSize({ width: 1700, height: 1000 }); }
+
+  // Quitar tu marca.
+  await p.locator('tr[data-tq-cliente="c4"] [data-tm-barra="comida"] button').click();
+  await p.locator('[data-tm-quitar]').first().click();
+  await p.waitForTimeout(1500);
+  ok('«quitar» borra tu marca', (await p.evaluate(() => window.TABLAS_FALSAS.toques_marcas.length)) === 0);
 
   // Me respondió (Lucía).
   await cel(p, 'c2').locator('[data-cp-respondio]').click();
@@ -178,7 +212,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.locator('[data-cp-guardar-resp]').click();
   await p.waitForTimeout(1500);
   t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
-  ok(`Lucía: «Respondió hoy» con lo que dijo y «Enviar otra» (${t})`, await est(p, 'c2') === 'respondio' && /Respondió · hoy/.test(t) && /Voy a dejar el celular/.test(t) && /Enviar otra/.test(t), t);
+  ok(`Lucía: «Respondió hoy» con lo que dijo y «Dejar otra» (${t})`, await est(p, 'c2') === 'respondio' && /Respondió · hoy/.test(t) && /Voy a dejar el celular/.test(t) && /Dejar otra/.test(t), t);
 
   await foco(p, 'toques-capsulas-despues.png');
   // Historial.
@@ -199,6 +233,23 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   const h2 = await p.locator('[data-tq-historial]').innerText();
   ok('historial: lo cuenta como mensaje suyo, no como cápsula enviada por ti', /Leyó «Cuánto de cada macro» por su cuenta y te respondió en su app: «Huevos/.test(h2) && !/Le enviaste la cápsula «Cuánto de cada macro»/.test(h2), h2.slice(0, 400));
   await p.evaluate(() => closeModal());
+  // Sugerencia según su semana (Sofía): proteína baja → «Cuánto de cada macro», con el porqué.
+  const sug = await p.evaluate(() => {
+    const lunes = tqLunes(fmt.hoy());
+    _tp.S[`c5|${lunes}`] = { K: { dias: 6, base: 7, macros: { p: { reg: 0.62 }, kcal: { reg: 1 } } }, F: { plan: 3, hechas: 1, faltaron: [{ f: lunes }] }, sobre: [] };
+    const a = capSugerencias('c5').slice(0, 3).map(x => [x.cap.id, x.porque]);
+    // Ya se la recomendaste hace 25 días por lo mismo y sigue igual: vuelve, con el porqué.
+    _capt.pedidos.push({ id: 'k7', cliente_id: 'c5', capsula_id: 'nut-07-cada-macro', capsula_titulo: 'Cuánto de cada macro', motivo: 'proteina', enviada_en: evtSumarDias(fmt.hoy(), -25) + 'T10:00:00Z' });
+    const b = capSugerencias('c5').slice(0, 1).map(x => [x.cap.id, x.porque, !!x.volver]);
+    // Hace 5 días: todavía no se repite.
+    _capt.pedidos.find(x => x.id === 'k7').enviada_en = evtSumarDias(fmt.hoy(), -5) + 'T10:00:00Z';
+    const c = capSugerencias('c5').map(x => x.cap.id);
+    return { a, b, c };
+  });
+  ok(`según su semana: proteína 62 % → «Cuánto de cada macro» primero, con el porqué (${JSON.stringify(sug.a)})`, sug.a[0][0] === 'nut-07-cada-macro' && /Proteína 62 %/.test(sug.a[0][1]) && sug.a[1][0] === 'ent-21-poco-tiempo' && /Faltó a 1 entreno/.test(sug.a[1][1]));
+  ok(`ya recomendada hace 25 días por lo mismo y sigue igual: «Volver a recomendar» (${JSON.stringify(sug.b)})`, sug.b[0][0] === 'nut-07-cada-macro' && sug.b[0][2] && /Volver a recomendar · sigue: proteína 62 %/.test(sug.b[0][1]));
+  ok('recomendada hace 5 días: no se vuelve a sugerir', !sug.c.includes('nut-07-cada-macro'));
+
   ok('sin errores', errores.length === 0, errores.join(' | '));
   await ctx.close();
 }
