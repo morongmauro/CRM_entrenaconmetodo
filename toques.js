@@ -596,7 +596,9 @@ routes.toques = async () => {
         <div data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${f.c.id}')" title="Toca para revisar sus videos">${celdaVid(f)}<div class="tq-sub tq-wa-mas">revisar</div></div></td>
       <td data-tq="dicho">${D.actual && typeof qtCeldaToques === 'function' ? qtCeldaToques(f) : '<span class="tq-cero">—</span>'}</td>
       </tr>`;
-  const tarjeta = (k, n, titulo, sub) => `<button type="button" class="tq-falta-card${_tq.filtro === k ? ' on' : ''}" data-tq-filtro="${k}" onclick="tqFiltro('${_tq.filtro === k ? 'todos' : k}')"><b>${n}</b><span>${titulo}</span><small>${sub}</small></button>`;
+  // dato: el texto chico es una cifra (se ve también en la línea de cifras);
+  // si no, es una explicación (queda al pasar el mouse).
+  const tarjeta = (k, n, titulo, sub, dato = false) => `<button type="button" class="tq-falta-card${_tq.filtro === k ? ' on' : ''}" data-tq-filtro="${k}" title="${escapeHtml(sub)}" onclick="tqFiltro('${_tq.filtro === k ? 'todos' : k}')"><b>${n}</b><span>${titulo}</span><small${dato ? ' class="tq-dato"' : ''}>${sub}</small></button>`;
   view.innerHTML = `
     <div class="mb-3"><h2 class="text-2xl font-bold text-slate-900">Toques de la semana</h2>
       <p class="text-sm text-slate-500">Semana del ${fmt.fechaCorta(D.lunes)} al ${fmt.fechaCorta(evtSumarDias(D.lunes, 6))}. ${D.actual ? 'Qué hiciste con cada cliente y qué te falta.' : 'Así quedó esa semana: lo que hiciste con cada cliente y lo que faltó.'}</p>
@@ -613,9 +615,9 @@ routes.toques = async () => {
     <div class="tq-faltas cinco" data-tq-faltas>
       ${tarjeta('g:responder', D.filas.filter(f => f.grupo === 'responder').length, 'por responder', 'te escribió y no le has contestado')}
       ${tarjeta('g:toca', D.filas.filter(f => f.grupo === 'toca').length, `te toca${D.actual ? '' : 'ba'}`, 'pasó su tiempo sin un toque tuyo')}
-      ${tarjeta('g:aldia', D.filas.filter(f => f.grupo === 'aldia').length, 'al día', `${conSeg} de ${activos.length} con seguimiento ${deSemana}`)}
+      ${tarjeta('g:aldia', D.filas.filter(f => f.grupo === 'aldia').length, 'al día', `${conSeg} de ${activos.length} con seguimiento ${deSemana}`, true)}
       ${tarjeta('revisar', D.filas.filter(TQ_FALTA.revisar).length, 'videos por revisar', 'te llegaron y falta revisarlos')}
-      ${D.actual && typeof ppDe === 'function' ? (() => { const its = activos.flatMap(f => ppDe(f.c.id)); const rec = its.filter(x => x.estado === 'recordar').length; return tarjeta('pendientes', its.filter(x => x.estado === 'toca' || x.estado === 'recordar').length, 'pendientes por pedir', `${its.filter(x => x.estado === 'pedido' || x.estado === 'recordar').length} pedidos sin llegar${rec ? ` · ${rec} por recordar` : ''}`); })() : ''}
+      ${D.actual && typeof ppDe === 'function' ? (() => { const its = activos.flatMap(f => ppDe(f.c.id)); const rec = its.filter(x => x.estado === 'recordar').length; return tarjeta('pendientes', its.filter(x => x.estado === 'toca' || x.estado === 'recordar').length, 'pendientes por pedir', `${its.filter(x => x.estado === 'pedido' || x.estado === 'recordar').length} pedidos sin llegar${rec ? ` · ${rec} por recordar` : ''}`, true); })() : ''}
     </div>
     <div class="tq-buscar" data-tq-buscar-caja><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" data-tq-buscar placeholder="Buscar cliente por nombre" aria-label="Buscar cliente por nombre" value="${escapeHtml(_tq.buscar)}" oninput="tqBuscar(this.value)" autocomplete="off"><button type="button" data-tq-buscar-borrar aria-label="Borrar búsqueda" ${_tq.buscar ? '' : 'hidden'} onclick="const i=this.previousElementSibling; i.value=''; tqBuscar(''); i.focus()">×</button></div>
     <div class="tq-filtros" data-tq-chips>

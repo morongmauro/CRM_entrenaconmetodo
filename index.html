@@ -45,8 +45,11 @@
   <link rel="stylesheet" href="/tailwind.css" />
   <!-- Escala de letra del CRM: 6 tamaños, mínimo 12 px. Después de Tailwind. -->
   <link rel="stylesheet" href="/escala-letra.css?v=20261213a" />
+  <!-- Estilo Portafolio: Montserrat, filtros y botones sobrios, línea de cifras, ventanas con vidrio y ancho completo. EL ÚLTIMO. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="/estilo-portafolio.css?v=20261219c" />
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body class="bg-slate-100 text-slate-800 min-h-screen estilo-p">
 
   <!-- Login -->
   <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4">
@@ -233,10 +236,10 @@
        composicion.js, seguimiento-areas.js y enganche.js. -->
   <script src="/crm-prueba.js?v=20261109e"></script>
   <!-- Toques de la semana (matriz por cliente). DESPUÉS de crm-prueba.js y videos-tecnica.js -->
-  <script src="/toques.js?v=20261219a"></script>
+  <script src="/toques.js?v=20261219b"></script>
   <script src="/pendientes-pedir.js?v=20261115a"></script>
   <!-- Cápsulas que le pides leer a cada cliente (Toques). DESPUÉS de toques.js -->
-  <script src="/capsulas-toques.js?v=20261219a"></script>
+  <script src="/capsulas-toques.js?v=20261219b"></script>
   <!-- Mensajes enviados (registro de todo lo enviado; retirar de su app). DESPUÉS de toques.js -->
   <script src="/mensajes-enviados.js?v=20261112d"></script>
   <!-- Qué tocar y lo que le has dicho por tema (Seguimiento y Toques). DESPUÉS de seguimiento-semana.js, seguimiento-areas.js y toques.js -->
