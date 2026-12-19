@@ -3841,9 +3841,9 @@ async function entVistaClientes() {
     <!-- El agente de rutinas, ARRIBA (antes iba al final y no se encontraba).
          Se monta aquí si asistente-rutinas.js está cargado; si no, queda vacío. -->
     <div id="rut-panel" class="mb-4"></div>
-    <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-4 overflow-x-auto">
+    <div class="em-tabs bg-slate-100 rounded-xl p-1 flex gap-1 mb-4 overflow-x-auto">
       ${subtabs.map(([id, lab]) => `
-        <button class="px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${_ent.subtab === id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}"
+        <button class="px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${_ent.subtab === id ? 'on bg-white shadow-sm text-slate-900' : 'text-slate-500'}"
                 onclick="entSubtab('${id}')">${lab}</button>`).join('')}
     </div>
     ${_ent.subtab === 'calendario' ? entCalendarioHTML(cliente, fase, rutinas, ejerciciosPorRutina)

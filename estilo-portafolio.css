@@ -129,3 +129,76 @@ body.estilo-p .tm-op.on { background: #fff !important; color: var(--ink) !import
 body.estilo-p .lis-tabla td, body.estilo-p .tq-tabla td { font-size: 13px !important; }
 body.estilo-p .tq-tabla .tq-sub, body.estilo-p .tq-tabla .pp-d, body.estilo-p .tq-tabla .tp-tema, body.estilo-p .tm-hoy-f, body.estilo-p .tm-por { font-size: 12px !important; }
 body.estilo-p .tq-buscar input[type="search"] { background: #fff !important; border: 1px solid var(--line-2) !important; }
+
+/* =====================================================
+   REGLA: QUÉ ES BOTÓN Y QUÉ NO
+   · Botón: siempre píldora. Negra = la acción principal; blanca con borde =
+     las demás; amarilla solo «+ Anotar».
+   · Enlace: texto azul con ›.   · Filtro: rectángulo chico con ▾.
+   · Pestaña: texto con línea amarilla debajo, sin caja.
+   · Etiqueta: rectángulo chico de color suave, sin borde (nunca píldora).
+   · Dato o aviso: texto con cifra en negrita y un punto; sin caja.
+   · Casilla: solo el cuadrito.
+   ===================================================== */
+/* Botones */
+body.estilo-p .btn, body.estilo-p .cp-btn, body.estilo-p .pp-b, body.estilo-p .tq-hecho {
+  border-radius: 999px !important; background: #fff !important; color: var(--ink) !important; border: none !important;
+  box-shadow: inset 0 0 0 1px rgba(31,31,31,.22) !important; font-weight: 600 !important; font-size: 12.5px !important;
+  padding: 7px 14px !important; transition: background 120ms, box-shadow 120ms; cursor: pointer; }
+body.estilo-p .btn-sm, body.estilo-p .cp-btn, body.estilo-p .pp-b, body.estilo-p .tq-hecho { padding: 5px 11px !important; font-size: 12px !important; }
+body.estilo-p .btn:hover, body.estilo-p .cp-btn:hover, body.estilo-p .pp-b:hover, body.estilo-p .tq-hecho:hover { background: var(--hover) !important; box-shadow: inset 0 0 0 1px rgba(31,31,31,.45) !important; }
+body.estilo-p .btn-primary, body.estilo-p .btn-dark, body.estilo-p .pp-b.o, body.estilo-p .tq-acc-nom .cp-btn:not(.s) {
+  background: #1F1F1F !important; color: #fff !important; box-shadow: none !important; }
+body.estilo-p .btn-primary:hover, body.estilo-p .btn-dark:hover, body.estilo-p .pp-b.o:hover, body.estilo-p .tq-acc-nom .cp-btn:not(.s):hover { background: #3A3A3A !important; }
+body.estilo-p .btn:disabled, body.estilo-p .btn[disabled] { opacity: .45 !important; cursor: default; }
+
+/* Etiquetas: rectángulo chico, sin borde, no se tocan */
+body.estilo-p .tag, body.estilo-p .tq-sem, body.estilo-p .pp-e, body.estilo-p .tq-ch, body.estilo-p .cp-porque, body.estilo-p .cp-tag {
+  border-radius: 5px !important; border: none !important; box-shadow: none !important; padding: 2px 7px !important;
+  font-size: 11.5px !important; font-weight: 600 !important; line-height: 1.45 !important; cursor: default; }
+body.estilo-p .tq-sem i { width: 6px !important; height: 6px !important; }
+
+/* Pestañas: texto con línea amarilla debajo de la activa */
+body.estilo-p .em-seg, body.estilo-p .em-tabs, body.estilo-p .tq-semsel {
+  background: transparent !important; box-shadow: none !important; border: none !important; border-bottom: 1px solid var(--line) !important;
+  border-radius: 0 !important; padding: 0 !important; gap: 22px !important; display: flex !important; }
+body.estilo-p .em-seg .chip, body.estilo-p .em-tabs > button, body.estilo-p .tq-semsel .tq-semsel-b {
+  background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important;
+  padding: 8px 0 !important; font-size: 13px !important; font-weight: 600 !important; color: var(--muted) !important; }
+body.estilo-p .em-seg .chip:hover, body.estilo-p .em-tabs > button:hover, body.estilo-p .tq-semsel .tq-semsel-b:hover { color: var(--ink) !important; }
+body.estilo-p .em-seg .chip.active, body.estilo-p .em-tabs > button.on, body.estilo-p .tq-semsel .tq-semsel-b.on {
+  color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 -3px 0 var(--amarillo) !important; background: transparent !important; }
+
+/* Avisos: una línea de texto con punto de color, sin caja */
+body.estilo-p [data-aviso-ciclos] { background: transparent !important; border: none !important; padding: 2px 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+body.estilo-p [data-aviso-ciclos] > span:last-child { color: var(--info) !important; }
+body.estilo-p [data-aviso-ciclo-cliente] { background: transparent !important; border: none !important; padding: 2px 0 !important; border-radius: 0 !important; }
+
+/* Casilla «Tocar»: solo el cuadrito y el texto */
+body.estilo-p .tm-barra { background: transparent !important; border: none !important; padding: 2px 0 !important; color: var(--ink) !important; width: auto !important; max-width: 100%; }
+body.estilo-p .tm-barra .tm-txt { font-weight: 700 !important; }
+body.estilo-p .tm-no .tm-cuad { border-color: #8E897F !important; }
+body.estilo-p .tm-falta .tm-cuad { border-color: var(--warn) !important; color: var(--warn); }
+body.estilo-p .tm-falta .tm-tag { background: var(--warn-bg); color: #8A4B14; border-radius: 5px; padding: 1px 6px; letter-spacing: 0; text-transform: none; font-size: 11px; font-weight: 600; opacity: 1; }
+body.estilo-p .tm-auto .tm-tag, body.estilo-p .tm-tu .tm-tag { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--faint); opacity: 1; }
+body.estilo-p .tm-tu .tm-cuad { background: #1F1F1F !important; color: var(--amarillo) !important; }
+body.estilo-p .tm-barra:hover .tm-txt { text-decoration: underline; text-underline-offset: 3px; }
+body.estilo-p .tm-por { color: var(--muted) !important; }
+/* «Hoy»: texto, sin caja */
+body.estilo-p .tm-hoy { background: transparent !important; border: none !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; padding: 7px 0 0 !important; }
+
+/* Enlaces: azules, sin caja */
+body.estilo-p .tp-ver, body.estilo-p .tq-wa-mas, body.estilo-p [data-tq-ir-rutinas] .tq-sub { color: var(--info) !important; font-weight: 700 !important; }
+
+/* Lo que señala el agente */
+.ag-marca { outline: 2px solid #F2C94C !important; outline-offset: 2px; background-color: rgba(242,201,76,.14) !important; border-radius: 6px; transition: outline-color 300ms, background-color 300ms; }
+tr.ag-marca { outline-offset: -2px; }
+tr.ag-marca > td { background-color: rgba(242,201,76,.14) !important; }
+.ag-marca-ahora { outline-width: 3px !important; box-shadow: 0 0 0 6px rgba(242,201,76,.25) !important; }
+
+/* Seguimiento: pestañas y etiquetas con la misma regla */
+body.estilo-p .st-tabs-l, body.estilo-p .es-tog { background: transparent !important; box-shadow: none !important; border: none !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; padding: 0 !important; gap: 22px !important; }
+body.estilo-p .st-tab, body.estilo-p .es-tog button { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 8px 0 !important; font-size: 13px !important; font-weight: 600 !important; color: var(--muted) !important; }
+body.estilo-p .st-tab.on, body.estilo-p .es-tog button.active { color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 -3px 0 var(--amarillo) !important; background: transparent !important; }
+body.estilo-p .st-sel-toca, body.estilo-p span.seg-check { border-radius: 5px !important; border: none !important; box-shadow: none !important; padding: 2px 7px !important; font-size: 11.5px !important; font-weight: 600 !important; }
+body.estilo-p .es-ult-btn, body.estilo-p button.seg-check { border-radius: 999px !important; background: #fff !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px rgba(31,31,31,.22) !important; border: none !important; padding: 5px 11px !important; font-size: 12px !important; font-weight: 600 !important; }
