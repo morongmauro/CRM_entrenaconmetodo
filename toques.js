@@ -172,6 +172,8 @@ function tqCalcular(R, ref) {
   // respuesta desde la app es un mensaje suyo, no algo que hiciste tú.
   const cps = (R.cps || []).flatMap(x => [x.por_su_cuenta ? null : x.enviada_en, x.recordada_en, x.respondio_app ? null : x.respondio_en].filter(t => t && tqDia(t) <= hoy).map(t => ({ cliente_id: x.cliente_id, t })));
   const cpsApp = (R.cps || []).filter(x => x.respondio_app && x.respondio_en && tqDia(x.respondio_en) <= hoy);
+  // «Tengo una duda» desde la cápsula: es un mensaje suyo (le debes respuesta).
+  const cpsDuda = (R.cps || []).filter(x => x.duda && x.duda_en && tqDia(x.duda_en) <= hoy);
   // Los videos como estaban ese día: lo revisado después seguía pendiente.
   const vids = hasta(R.vids, x => x.pedido_en).map(x => (x.revisado_en && tqDia(x.revisado_en) > hoy ? { ...x, estado: 'pedido', revisado_en: null } : x));
   const de = (l, id) => (l || []).filter(x => String(x.cliente_id) === String(id));
@@ -215,6 +217,7 @@ function tqCalcular(R, ref) {
       ...notasSes.map(x => ['app', x.fecha, mom(x.fecha), listo(x, `cierre:${x.id}`)]),
       ...meWa.map(x => ['whatsapp', x.fecha, mom(x.fecha, x.created_at), false]),
       ...de(cpsApp, c.id).map(x => ['app', tqDia(x.respondio_en), mom(0, x.respondio_en), listo(x, `cap:${x.id}`)]),
+      ...de(cpsDuda, c.id).map(x => ['app', tqDia(x.duda_en), mom(0, x.duda_en), false]),
     ].filter(x => x[1]);
     const suyosPend = suyos.filter(x => !x[3]);
     const ultDe = (l, i) => l.map(x => x[i]).sort().pop() || null;

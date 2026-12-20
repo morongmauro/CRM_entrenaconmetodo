@@ -81,6 +81,9 @@ function tablasBase() {
 function tablas() {
   const T = tablasBase();
   T.capsulas_pedidas = [
+    // Sofía (c5): al terminar «Cuándo subir el peso» tocó «Lo voy a hacer» ayer y hoy dejó una duda.
+    { id: 'k5', user_id: 'coach-1', cliente_id: 'c5', capsula_id: 'ent-04-subir-peso', capsula_titulo: 'Cuándo subir el peso', enviada_en: mas(HOY, -3) + 'T10:00:00Z', recordada_en: null, respondio_en: null,
+      compromiso: 'En Press banca: probar 62,5 kg el próximo entreno', compromiso_en: mas(HOY, -1) + 'T10:00:00Z', duda: '¿Y si no llego a 8 repeticiones?', duda_en: HOY + 'T09:00:00Z' },
     { id: 'k1', user_id: 'coach-1', cliente_id: 'c1', capsula_id: 'ent-04-subir-peso', capsula_titulo: 'Cuándo subir el peso', pregunta: '¿en qué ejercicio?', enviada_en: mas(HOY, -4) + 'T10:00:00Z', recordada_en: null, respondio_en: null, respuesta: null },
     { id: 'k2', user_id: 'coach-1', cliente_id: 'c2', capsula_id: 'bie-10-dormir-mejor', capsula_titulo: 'Dormir mejor con lo que tienes', pregunta: '¿qué hábito?', enviada_en: mas(HOY, -2) + 'T10:00:00Z', recordada_en: null, respondio_en: null, respuesta: null },
   ];
@@ -233,6 +236,25 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   const h2 = await p.locator('[data-tq-historial]').innerText();
   ok('historial: lo cuenta como mensaje suyo, no como cápsula enviada por ti', /Leyó «Cuánto de cada macro» por su cuenta y te respondió en su app: «Huevos/.test(h2) && !/Le enviaste la cápsula «Cuánto de cada macro»/.test(h2), h2.slice(0, 400));
   await p.evaluate(() => closeModal());
+  // Lo que hizo al terminar la cápsula (Sofía): compromiso y duda.
+  await p.evaluate(() => routes.toques()); await p.waitForTimeout(2000);
+  let tS = (await cel(p, 'c5').innerText()).replace(/\s+/g, ' ');
+  ok(`Sofía: «Se comprometió» con su paso y «Tiene una duda» (${tS.slice(0, 200)})`, /Se comprometió «En Press banca: probar 62,5 kg/.test(tS) && /Tiene una duda «¿Y si no llego a 8 repeticiones\?»/.test(tS), tS);
+  ok('la duda la pone en «Responder»', (await p.locator('tr[data-tq-cliente="c5"]').getAttribute('data-tq-grupo')) === 'responder');
+  await cel(p, 'c5').locator('[data-cp-resp-duda]').click();
+  await p.locator('[data-cp-duda-modal]').waitFor();
+  await p.fill('#cp-duda-resp', 'Si no llegas a 8, mantén 60 kg y vuelve a intentarlo.');
+  const antes3 = PUSH.length;
+  await p.locator('[data-cp-duda-ok]').click(); await p.waitForTimeout(1800);
+  ok('responderle le llega a su app y queda «Resolví su duda»', PUSH.length === antes3 + 1 && /Tu coach respondió tu duda/.test(PUSH[PUSH.length - 1].title) && (await p.evaluate(() => window.TABLAS_FALSAS.toques_marcas.some(x => x.cliente_id === 'c5' && x.motivos.includes('Resolví su duda')))), JSON.stringify(PUSH.slice(antes3)));
+  tS = (await cel(p, 'c5').innerText()).replace(/\s+/g, ' ');
+  ok(`…y la celda dice «Duda respondida» (${tS.slice(0, 160)})`, /Duda respondida/.test(tS) && !/Tiene una duda/.test(tS), tS);
+  // Tablero de Aprendizaje: qué cápsulas cambian conductas.
+  await p.evaluate(() => navigate('aprendizaje')); await p.waitForTimeout(2500);
+  const ef = (await p.locator('[data-cp-efectividad]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  ok(`Aprendizaje: «Qué cápsulas cambian conductas» con leídas, compromisos y dudas (${ef.slice(0, 200)})`, /Qué cápsulas cambian conductas/.test(ef) && /Cuándo subir el peso/.test(ef), ef);
+  await p.evaluate(() => navigate('toques')); await p.waitForTimeout(1500);
+
   // Sugerencia según su semana (Sofía): proteína baja → «Cuánto de cada macro», con el porqué.
   const sug = await p.evaluate(() => {
     const lunes = tqLunes(fmt.hoy());

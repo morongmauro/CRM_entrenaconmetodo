@@ -47,3 +47,16 @@ notify pgrst, 'reload schema';
 select 'toques_marcas' as que, case when to_regclass('public.toques_marcas') is not null then 'sí' else 'no' end as existe
 union all
 select 'capsulas_pedidas.mensaje', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'capsulas_pedidas' and column_name = 'mensaje') then 'sí' else 'no' end;
+
+-- Cápsulas: lo que el cliente hace al terminarla (desde su app)
+--   · compromiso / compromiso_en → «Lo voy a hacer» (su paso de la semana)
+--   · duda / duda_en             → «Tengo una duda» (te llega para responder)
+do $$ begin
+  if to_regclass('public.capsulas_pedidas') is not null then
+    alter table capsulas_pedidas add column if not exists compromiso text;
+    alter table capsulas_pedidas add column if not exists compromiso_en timestamptz;
+    alter table capsulas_pedidas add column if not exists duda text;
+    alter table capsulas_pedidas add column if not exists duda_en timestamptz;
+  end if;
+end $$;
+notify pgrst, 'reload schema';

@@ -252,6 +252,8 @@ function capCelda(f) {
     else if (x.estado === 'recordar') h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea${p.recordatorio_auto_en ? ' · ya le llegó el recordatorio' : ''}</div><div class="pp-bs">${p.recordatorio_auto_en ? '' : b('Recordar', false, 'data-cp-recordar', `capRecordar('${id}')`)}${resp}</div>${otra}`;
     else h = `<div class="pp-h"><b>${titulo}</b></div><div class="pp-h">${et(`${p.recordada_en ? 'Recordada' : 'Enviada'} ${capCuando(p.recordada_en || p.enviada_en)} · ${capTextoAvance(capAvance(id, p.capsula_id))}`)}</div><div class="pp-d">Pendiente en su app hasta que la lea</div><div class="pp-bs">${resp}</div>${otra}`;
   }
+  // Lo que hizo al terminar la cápsula (desde su app): su compromiso y su duda.
+  h += capAccionesHTML(id);
   const conf = capConfusiones(id).slice(0, 2);
   if (conf.length) h += `<div class="pp-d" data-cp-confusion style="color:#B3392F;font-weight:700">Para hablar: ${conf.map(q => `${escapeHtml(q.err)} («${escapeHtml(capTitulo(q.cap))}»)`).join(' · ')}</div>`;
   const lec = _capt.lecturas ? `<div class="tq-sub" data-cp-total>Leídas: ${x.nLeidas} de ${x.total}</div>` : '<div class="tq-sub">No pude leer el centro</div>';
@@ -380,6 +382,91 @@ window.capRecordar = async (id) => {
   toast(aviso ? 'Recordatorio enviado a su app' : 'Guardado (el aviso no salió: la verá al abrir la app)');
   capRepintar();
 };
+// ── «Lo voy a hacer» y «Tengo una duda» (últimas 3 semanas) ─────────────
+function capAccionesDe(id) {
+  const desde = evtSumarDias(fmt.hoy(), -21);
+  const de = _capt.pedidos.filter(p => String(p.cliente_id) === String(id));
+  const comp = de.filter(p => p.compromiso && capDia(p.compromiso_en) >= desde).sort((a, b) => String(b.compromiso_en).localeCompare(String(a.compromiso_en)));
+  const dudas = de.filter(p => p.duda && capDia(p.duda_en) >= desde).sort((a, b) => String(b.duda_en).localeCompare(String(a.duda_en)));
+  return { comp, dudas };
+}
+// La duda queda respondida cuando marcas «Resolví su duda» en esa área (o le respondes desde aquí).
+function capDudaRespondida(id, p) {
+  const mk = (typeof _tq !== 'undefined' && _tq.crudo && _tq.crudo.mk) || [];
+  return mk.some(x => String(x.cliente_id) === String(id) && (x.motivos || []).includes('Resolví su duda') && String(x.created_at || x.fecha) >= String(p.duda_en).slice(0, 10));
+}
+function capAccionesHTML(id) {
+  const { comp, dudas } = capAccionesDe(id);
+  let h = '';
+  const c0 = comp[0];
+  if (c0) h += `<div class="pp-d cp-acc" data-cp-compromiso><span class="cp-tag cp-ok">Se comprometió</span> «${escapeHtml(c0.compromiso)}» <span class="tq-sub">· ${capCuando(c0.compromiso_en)} · ${escapeHtml(c0.capsula_titulo || capTitulo(c0.capsula_id))}</span></div>`;
+  const d0 = dudas[0];
+  if (d0) {
+    const lista = capDudaRespondida(id, d0);
+    h += `<div class="pp-d cp-acc" data-cp-duda><span class="cp-tag ${lista ? '' : 'cp-warn'}">${lista ? 'Duda respondida' : 'Tiene una duda'}</span> «${escapeHtml(d0.duda)}» <span class="tq-sub">· ${capCuando(d0.duda_en)}</span></div>`
+      + (lista ? '' : `<div class="pp-bs"><button type="button" class="pp-b o" data-cp-resp-duda onclick="capResponderDuda('${id}','${d0.id}')">Responder</button></div>`);
+  }
+  return h;
+}
+window.capResponderDuda = async (id, filaId) => {
+  const p = _capt.pedidos.find(x => String(x.id) === String(filaId));
+  const c = await capCliente(id);
+  if (!p) return;
+  openModal(modalShell(`Su duda · ${escapeHtml(c.nombre)}`, `<div data-cp-duda-modal>
+    <p class="text-sm text-slate-600 mb-2"><b>${escapeHtml(p.capsula_titulo || capTitulo(p.capsula_id))}</b> · «${escapeHtml(p.duda)}»</p>
+    <label class="block text-sm font-semibold text-slate-700 mb-1">Tu respuesta (le llega a su app)</label>
+    <textarea id="cp-duda-resp" class="input w-full" rows="4"></textarea>
+    <p class="text-xs text-slate-500 mt-2">Si ya le respondiste por WhatsApp, deja el campo vacío y toca «Ya le respondí».</p>
+  </div>`, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" data-cp-duda-ok onclick="capDudaGuardar('${id}','${filaId}')">Ya le respondí</button>`));
+};
+window.capDudaGuardar = async (id, filaId) => {
+  const txt = ((document.getElementById('cp-duda-resp') || {}).value || '').trim();
+  const c = await capCliente(id);
+  const p = _capt.pedidos.find(x => String(x.id) === String(filaId)) || {};
+  let aviso = false;
+  if (txt) aviso = await capAviso(c, 'Tu coach respondió tu duda', `«${p.capsula_titulo || capTitulo(p.capsula_id)}»: ${txt}`);
+  try { await sb.from('toques_marcas').insert({ cliente_id: id, fecha: fmt.hoy(), area: 'aprende', motivos: ['Resolví su duda'], capsula_id: p.capsula_id || null }); } catch (e) { /* sin tabla: queda el aviso */ }
+  if (typeof segRegistrar === 'function' && txt) await segRegistrar(id, { origen: 'nota', titulo: 'Respuesta a su duda de la cápsula', texto: txt }).catch(() => {});
+  closeModal();
+  toast(txt ? (aviso ? 'Le llegó tu respuesta a su app' : 'Guardado (el aviso no salió: lo verá al abrir la app)') : 'Listo: duda respondida');
+  capRepintar();
+};
+
+// ── Qué cápsulas cambian conductas (tablero de Aprendizaje) ──────────────
+// Por cápsula: cuántos la leyeron, cuántos se comprometieron con su paso y
+// cuántos tuvieron dudas (de los clientes activos).
+async function capEfectividadHTML() {
+  try {
+    if (!_capt.pedidos.length || !_capt.lecturas) {
+      const clientes = (await db.clientes.list()).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
+      await capCargar(clientes);
+    }
+  } catch (e) { return ''; }
+  const clientes = (await db.clientes.list()).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
+  const filas = capCatalogo().map(k => {
+    const leidas = clientes.filter(c => capLeidas(c.id).has(k.id)).length;
+    const peds = _capt.pedidos.filter(p => p.capsula_id === k.id);
+    const comp = new Set(peds.filter(p => p.compromiso).map(p => String(p.cliente_id))).size;
+    const dudas = new Set(peds.filter(p => p.duda).map(p => String(p.cliente_id))).size;
+    return { k, leidas, comp, dudas };
+  }).filter(f => f.leidas || f.comp || f.dudas).sort((a, b) => b.comp - a.comp || b.leidas - a.leidas);
+  if (!filas.length) return '';
+  const pct = (a, b) => (b ? `${Math.round(a / b * 100)} %` : '—');
+  return `<div class="card mt-4" data-cp-efectividad><h3 class="font-bold text-slate-900 mb-1">Qué cápsulas cambian conductas</h3>
+    <p class="text-xs text-slate-500 mb-3">De tus clientes activos: cuántos la leyeron, cuántos tocaron «Lo voy a hacer» con su paso de la semana y cuántos te dejaron una duda. Una que se lee mucho y nadie se compromete, conviene reescribirla.</p>
+    <table class="lis-tabla"><thead><tr><th>Cápsula</th><th>Leídas</th><th>Se comprometen</th><th>Dudas</th></tr></thead><tbody>
+    ${filas.map(f => `<tr data-cp-ef="${escapeHtml(f.k.id)}"><td>${escapeHtml(f.k.title)}</td><td>${f.leidas}</td><td><b>${f.comp}</b> <span class="tq-sub">${pct(f.comp, f.leidas)}</span></td><td>${f.dudas}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+if (typeof routes !== 'undefined' && typeof routes.aprendizaje === 'function') {
+  const apBase = routes.aprendizaje;
+  routes.aprendizaje = async function () {
+    const r = await apBase.apply(this, arguments);
+    try { const h = await capEfectividadHTML(); if (h && typeof _currentView !== 'undefined' && _currentView === 'aprendizaje') view.insertAdjacentHTML('beforeend', h); } catch (e) { console.warn('efectividad', e); }
+    return r;
+  };
+}
+
 window.capRespondio = async (id) => {
   const x = capDe(id), p = x.p;
   if (!p) return;
@@ -414,6 +501,9 @@ window.capGuardarResp = async (id, filaId) => {
   .cp-op:last-child{border-bottom:none}
   .cp-op.on{background:#FFF8E1;font-weight:800}
   .cp-tag{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;background:#EFECE4;color:#6E6A63}
-  .cp-tag.s{background:#F2C94C;color:#1F1F1F}`;
+  .cp-tag.s{background:#F2C94C;color:#1F1F1F}
+  .cp-tag.cp-ok{background:#E3F1E7;color:#1F6A3E}
+  .cp-tag.cp-warn{background:#FBEBDD;color:#8A4B14}
+  .cp-acc{margin-top:6px;line-height:1.45}`;
   document.head.appendChild(s);
 })();
