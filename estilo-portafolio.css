@@ -209,7 +209,7 @@ body.estilo-p .btn-ghost:hover { background: var(--sunk) !important; color: var(
 /* Rutinas: «Su semana», «No le sirven» y cada rutina, planas, separadas por líneas */
 body.estilo-p .es-franja { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 6px 0 12px !important; border-bottom: 1px solid var(--line) !important; }
 body.estilo-p [data-ns-lista] { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 12px 0 !important; border-bottom: 1px solid var(--line) !important; margin-top: 4px !important; }
-body.estilo-p .ent-rut { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; margin: 0 !important; padding: 14px 4px !important; border-bottom: 1px solid var(--line) !important; }
+body.estilo-p .ent-rut { background: #fff !important; border: none !important; box-shadow: 0 1px 2px rgba(31,31,31,.04) !important; border-radius: 14px !important; margin: 0 0 8px !important; padding: 14px 16px !important; }
 body.estilo-p .ent-rut:hover { background: rgba(31,31,31,.025) !important; }
 /* En cada rutina, un solo botón visible: «Construir». Lo demás, sin caja. */
 body.estilo-p .ent-rut .btn-secondary { background: #1F1F1F !important; color: #fff !important; box-shadow: none !important; }
