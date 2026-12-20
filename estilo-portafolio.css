@@ -224,3 +224,66 @@ body.estilo-p [data-planb-seccion] { background: transparent !important; border:
 body.estilo-p [data-planb-seccion] [style*="F2C94C"] { background: transparent !important; border: none !important; padding: 0 !important; color: var(--warn) !important; }
 /* Cualquier aviso con borde y fondo dentro de una sección: solo texto */
 body.estilo-p .card .rounded-lg[style*="border"], body.estilo-p .card .rounded-xl[style*="border"] { border: none !important; }
+
+/* ══ Lectura cómoda (dic 2026) ══════════════════════════════════════════
+   Todo un escalón más grande, con la misma jerarquía:
+   etiquetas 13 · secundario 14 · texto y celdas 15 · títulos 17 · página 30.
+   Ningún texto queda por debajo de 13 px (salvo las letras L M X… de Toques). */
+html body.estilo-p #view, html body.estilo-p #modal-box { font-size: 15px; line-height: 1.5; }
+html body.estilo-p #view [style*="font-size:9px"], html body.estilo-p #view [style*="font-size:10px"],
+html body.estilo-p #view [style*="font-size:10.5px"], html body.estilo-p #view [style*="font-size:11px"],
+html body.estilo-p #view [style*="font-size:11.5px"], html body.estilo-p #view [style*="font-size: 10px"],
+html body.estilo-p #view [style*="font-size: 11px"], html body.estilo-p #view [style*="font-size: 11.5px"],
+html body.estilo-p #view [class*="text-[9px]"], html body.estilo-p #view [class*="text-[10px]"],
+html body.estilo-p #view [class*="text-[11px]"] { font-size: 13px !important; }
+html body.estilo-p #view [style*="font-size:12px"], html body.estilo-p #view [style*="font-size:12.5px"],
+html body.estilo-p #view [style*="font-size: 12px"], html body.estilo-p #view [style*="font-size: 12.5px"],
+html body.estilo-p #view [class*="text-[12px]"] { font-size: 14px !important; }
+html body.estilo-p #view [style*="font-size:13px"], html body.estilo-p #view [style*="font-size:13.5px"],
+html body.estilo-p #view [style*="font-size: 13px"] { font-size: 14.5px !important; }
+html body.estilo-p #view .text-xs, html body.estilo-p #modal-box .text-xs { font-size: 13.5px !important; line-height: 1.45 !important; }
+html body.estilo-p #view .text-sm, html body.estilo-p #modal-box .text-sm { font-size: 15px !important; }
+html body.estilo-p #view .text-lg { font-size: 20px !important; }
+html body.estilo-p #view h2.text-2xl, html body.estilo-p #view h1 { font-size: 30px !important; }
+html body.estilo-p #view h3, html body.estilo-p #view .sec-title { font-size: 17px !important; }
+html body.estilo-p #view small { font-size: 13.5px !important; }
+
+/* Tablas */
+html body.estilo-p #view table tbody td, html body.estilo-p #view .lis-tabla td { font-size: 15px !important; }
+html body.estilo-p #view .tq-tabla td, html body.estilo-p #view .tq-tabla td div { font-size: 14.5px !important; }
+html body.estilo-p #view table thead th, html body.estilo-p #view .tq-tabla th, html body.estilo-p #view .pay-table th { font-size: 13px !important; }
+html body.estilo-p #view .tq-tabla td.lis-nom b { font-size: 16px !important; }
+
+/* Texto secundario de las celdas y tarjetas */
+html body.estilo-p #view .tq-sub, html body.estilo-p #view .pp-d, html body.estilo-p #view .tp-tema, html body.estilo-p #view .tp-ver,
+html body.estilo-p #view .tm-txt, html body.estilo-p #view .tm-hoy-f, html body.estilo-p #view .tm-por, html body.estilo-p #view .qt-nunca,
+html body.estilo-p #view .an-sub, html body.estilo-p #view .es-vacio, html body.estilo-p #view .sa-m, html body.estilo-p #view .es-franja-d,
+html body.estilo-p #view .pa-v, html body.estilo-p #view .tq-que, html body.estilo-p #view .tq-falta-card span { font-size: 14px !important; }
+html body.estilo-p #view .tq-falta-card b { font-size: 17px !important; }
+html body.estilo-p #view .tq-falta-card small.tq-dato { font-size: 13px !important; }
+
+/* Etiquetas, filtros y botones */
+html body.estilo-p #view .pp-e, html body.estilo-p #view .tq-sem, html body.estilo-p #view .tm-barra, html body.estilo-p #view .es-k,
+html body.estilo-p #view .pa-x, html body.estilo-p #view .chip, html body.estilo-p #view .tq-orden, html body.estilo-p #view .tq-orden select,
+html body.estilo-p #view .tq-semnav select, html body.estilo-p #view .es-franja-k { font-size: 13px !important; }
+html body.estilo-p #view .tq-dia { font-size: 12px !important; }
+html body.estilo-p #view .btn { font-size: 14px !important; }
+html body.estilo-p #view .btn-sm, html body.estilo-p #view .cp-btn, html body.estilo-p #view .pp-b, html body.estilo-p #view .tq-hecho,
+html body.estilo-p #view .tm-op { font-size: 13.5px !important; }
+html body.estilo-p #view .tq-semsel-b, html body.estilo-p #view .st-tab, html body.estilo-p #view .em-tabs button,
+html body.estilo-p #view .em-tabs a, html body.estilo-p #view .tq-buscar input, html body.estilo-p #view .input { font-size: 15px !important; }
+html body.estilo-p .em-side .nav-item, html body.estilo-p.crm-orden .em-side .em-nav .nav-item { font-size: 15px !important; }
+html body.estilo-p .em-nav-grupo { font-size: 12px !important; }
+
+/* ══ Botones junto a su título, no al otro extremo de la pantalla ══ */
+html body.estilo-p #view .es-franja-btn { margin-left: 8px !important; }
+html body.estilo-p #view [data-aviso-ciclos] { width: auto !important; max-width: 100%; }
+html body.estilo-p #view [data-aviso-ciclos] > .flex-1 { flex: 0 1 auto !important; }
+html body.estilo-p #view .ent-cab, html body.estilo-p #view .ent-fase-cab { justify-content: flex-start !important; column-gap: 28px !important; align-items: flex-end !important; }
+
+html body.estilo-p #view .an-sub, html body.estilo-p #view .pa-x, html body.estilo-p #view .pa-sub, html body.estilo-p #view .tq-cero,
+html body.estilo-p #view .pp-l, html body.estilo-p #view .tq-wa-mas, html body.estilo-p #view .es-franja-n { font-size: 14px !important; }
+html body.estilo-p #view .tq-tabla td span:not([class]), html body.estilo-p #view .tq-tabla td b:not([class]) { font-size: inherit !important; }
+html body.estilo-p #view .seg-check, html body.estilo-p #view .st-sig, html body.estilo-p #view .toggle-btn,
+html body.estilo-p #view .es-franja-btn, html body.estilo-p #view .text-xs.uppercase { font-size: 13.5px !important; }
+html body.estilo-p .em-nav-grupo { font-size: 12.5px !important; }

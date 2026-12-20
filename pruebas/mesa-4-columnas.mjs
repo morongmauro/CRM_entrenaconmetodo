@@ -133,7 +133,7 @@ const ocultas = await p.locator(`#m4-alt [data-m4-fila="${press.id}"] [data-m4-o
 ok('alternativas: no sale la que «No le sirve» y se dice cuántas se ocultan', /Ocultas 1/.test(ocultas) && await p.locator(`#m4-alt [data-m4-fila="${press.id}"] [data-m4-alt-ej="${candPress[0]}"]`).count() === 0, ocultas);
 const tag = await p.locator(`#cons-rutina .ent-fila[data-re="${incl.id}"] [data-ns-fila-tag]`).innerText().catch(() => '');
 ok('en la rutina: el ejercicio descartado dice por qué y cuándo, con «Cambiarlo»', /No le sirve · sin implemento: no hay Smith donde entrena/.test(tag) && /Cambiarlo/.test(tag), tag);
-ok('el agente: arriba de las columnas, como un cuadro de escribir', await p.evaluate(() => { const r = document.getElementById('rut-panel'); const g = document.querySelector('.ent-mesa-grid'); return !!r && r.parentElement.id === 'cons-wrap' && r.getBoundingClientRect().bottom <= g.getBoundingClientRect().top + 1 && !!r.querySelector('.rut-escribir'); }));
+ok('constructor: sin barra del agente (se usa el agente general)', await p.locator('#cons-wrap [data-rut-abrir]').count() === 0);
 await p.screenshot({ path: path.join(CAPTURAS, 'mesa-4-columnas.png') });
 // «Usar» cambia el ejercicio en su mismo renglón.
 const orden0 = await p.evaluate(() => _ent.rutina.ejercicios.map(x => x.id).join());
@@ -167,13 +167,10 @@ p = a.p;
 await p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
 await p.waitForTimeout(1000);
 await p.locator('[data-cliente-ent="c0"]').first().click();
-await p.waitForSelector('[data-rut-abrir]', { timeout: 10000 }).catch(() => {});
-await p.waitForTimeout(800);
-const ag = await p.evaluate(() => { const b = document.querySelector('[data-rut-abrir]'); const tabs = [...document.querySelectorAll('button')].find(x => /Calendario/.test(x.textContent)); return b ? { arriba: b.getBoundingClientRect().top < window.innerHeight, antesDeTabs: !tabs || b.getBoundingClientRect().top < tabs.getBoundingClientRect().top, texto: b.innerText } : null; });
-ok('plan del cliente: el agente se ve arriba sin bajar, antes de las pestañas', !!ag && ag.arriba && ag.antesDeTabs, JSON.stringify(ag));
-ok('y se ve como un cuadro de escribir («Escríbele al agente…» + «Escribir»)', !!ag && /Escríbele al agente/.test(ag.texto) && /Escribir/.test(ag.texto));
+await p.waitForTimeout(1500);
+ok('plan del cliente: sin barra «Escríbele al agente» (se usa el agente general)', await p.locator('[data-rut-abrir]').count() === 0);
 await p.screenshot({ path: path.join(CAPTURAS, 'agente-arriba.png') });
-await p.locator('[data-rut-abrir]').click(); await p.waitForTimeout(400);
+await p.evaluate(() => rutToggle()); await p.waitForTimeout(400);
 ok('un toque y ya se está escribiendo (cursor en el cuadro)', await p.evaluate(() => document.activeElement && document.activeElement.id === 'rut-input'));
 ok('sin errores (plan)', a.errores.length === 0, a.errores.join(' | '));
 

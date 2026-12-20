@@ -3763,7 +3763,7 @@ async function entVistaClientes() {
   }
 
   const cabecera = `
-    <div class="flex justify-between items-start mb-4 gap-2 flex-wrap">
+    <div class="ent-cab flex justify-between items-start mb-4 gap-2 flex-wrap">
       <div>
         ${entEnPanelCliente() ? '' : '<button class="btn btn-ghost btn-sm mb-1" onclick="entVerCliente(null)">← Todos los clientes</button>'}
         <div class="font-bold text-lg text-slate-900">${escapeHtml(cliente?.nombre || 'Cliente')}</div>
@@ -3803,7 +3803,7 @@ async function entVistaClientes() {
     body.innerHTML = cabecera + `
       <div id="rut-panel" class="mb-4"></div>
       <div class="card text-center text-slate-500 py-8">
-        Este cliente no tiene ciclos todavía. Pídeselo al agente de arriba, crea
+        Este cliente no tiene ciclos todavía. Pídeselo al botón «Agente», crea
         uno con «+ Nueva fase», o trae uno que armaste para otro cliente.
       </div>`;
     if (typeof rutMontarPanel === 'function') rutMontarPanel();
@@ -4144,7 +4144,7 @@ function entCalendarioArmazon(cliente, fase, rutinas, ejerciciosPorRutina, sesio
 
   const cabecera = `
     <div class="card mb-3">
-      <div class="flex flex-wrap items-start justify-between gap-2">
+      <div class="ent-fase-cab flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="font-bold text-slate-900">${escapeHtml(fase.nombre)} ${(e => { const [bg, col] = ENT_TONO_CICLO[e.tono] || ENT_TONO_CICLO.gris; return e.txt ? `<span class="tag" data-fase-estado="${e.tono}" style="background:${bg};color:${col};font-weight:700">${escapeHtml(e.txt)}</span>` : ''; })(entEstadoCiclo(fase))}</div>
           <div class="text-xs text-slate-500 mt-0.5">

@@ -1613,6 +1613,9 @@ function rutSinCiclos() {
 function rutPanelHTML() {
   const ch = _rut.chat;
   const pendientes = _rut.propuestas.length;
+  // Cerrado no se muestra: el agente general (botón «Agente», arriba) hace lo
+  // mismo, con las mismas herramientas de rutinas.
+  if (!_rut.abierto) return '';
   if (!_rut.abierto) {
     // Cerrado se ve como un cuadro de texto: un toque y ya estás escribiendo
     // (se abre la conversación con el cursor puesto).

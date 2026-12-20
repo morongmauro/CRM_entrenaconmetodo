@@ -91,7 +91,7 @@ for (const [tag, ancho, alto] of [['ancho', 1600, 900], ['telefono', 390, 844]])
   await p.evaluate((id) => entAbrirConstructor(id), push.id);
   await p.waitForSelector('#cons-rutina .ent-fila', { timeout: 15000 });
   await p.evaluate(() => { document.getElementById('cons-col-rutina').dataset.marca = 'sigo'; });
-  await p.locator('[data-rut-abrir]').click();
+  await p.evaluate(() => rutToggle());
   await p.locator('[data-cambiar-solo-ejercicios]').click();
   await p.locator('[data-cambiar-ejercicios] .cx-fila').first().waitFor({ timeout: 5000 });
   const v = await p.evaluate(() => {

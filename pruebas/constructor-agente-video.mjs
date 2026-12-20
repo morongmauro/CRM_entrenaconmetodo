@@ -109,20 +109,12 @@ for (const [tag, ancho, alto] of [['ancho', 1600, 1000], ['telefono', 390, 844]]
   await p.waitForTimeout(300);
 
   // 1. Está en la tercera columna, arriba de la asistencia, y la asistencia sigue.
-  const boton = p.locator('#asi-panel #rut-panel [data-rut-abrir]');
-  ok(`${tag} · el agente está en la columna de asistencia del constructor`, await boton.count() === 1);
-  ok(`${tag} · dice que es sobre esta rutina`, /esta rutina/i.test(await boton.innerText().catch(() => '')));
-  ok(`${tag} · la asistencia sigue debajo (6 filas)`, await p.locator('#asi-panel #asi-contenido [data-asi-ej]').count() === 6);
-  if (tag === 'ancho') {
-    const pos = await p.evaluate(() => {
-      const r = (id) => document.getElementById(id).getBoundingClientRect();
-      return { rut: r('rut-panel').top, asi: r('asi-contenido').top, col: r('cons-col-rutina').right, x: r('rut-panel').left };
-    });
-    ok(`${tag} · arriba del historial y al lado de la rutina`, pos.rut < pos.asi && pos.x >= pos.col - 5, JSON.stringify(pos));
-  }
+  // 1. La barra cerrada ya no se muestra: se usa el agente general.
+  ok(`${tag} · sin barra del agente en el constructor`, await p.locator('#asi-panel #rut-panel [data-rut-abrir]').count() === 0);
+  ok(`${tag} · la asistencia sigue (6 filas)`, await p.locator('#asi-panel #asi-contenido [data-asi-ej]').count() === 6);
 
   // 2. Abierto: ejemplos del constructor.
-  await boton.click();
+  await p.evaluate(() => rutToggle());
   await p.waitForTimeout(200);
   const caja = await p.locator('#rut-panel').innerText();
   ok(`${tag} · ejemplos del constructor`, caja.includes('¿Le falta algún patrón o músculo a esta rutina?') && /Ya sabe qué rutina tienes abierta/.test(caja), caja.slice(0, 300));

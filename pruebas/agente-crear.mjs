@@ -87,7 +87,7 @@ const p = a.p;
 await p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
 await p.waitForTimeout(1000);
 await p.locator('[data-cliente-ent="c0"]').first().click();
-await p.waitForSelector('[data-rut-abrir]', { timeout: 10000 });
+await p.waitForSelector('#rut-panel', { state: 'attached', timeout: 10000 });
 await p.waitForTimeout(600);
 const nombres = await p.evaluate(async () => { const t = await entDb.ejercicios(); const n = (x) => t.find(e => e.nombre === x || entNombres(e).grande === x); return t.filter(e => !e.archivado).slice(0, 40).map(e => e.nombre); });
 const [e1, e2, e3, e4] = nombres;
@@ -159,8 +159,8 @@ ok('…y si nadie coincide, lo dice', await sc.p.locator('[data-ent-sin-resultad
 await sc.p.locator('[data-ent-buscar]').fill('');
 await sc.p.locator('[data-cliente-ent="c1"]').first().click();
 await sc.p.waitForTimeout(1200);
-ok('cliente sin ciclos: el cuadro del agente sale arriba, con un ejemplo para crear el primer ciclo', (await sc.p.locator('#rut-panel [data-rut-abrir]').count()) === 1
-  && /crea el Ciclo 1/.test(await sc.p.locator('#rut-panel').innerText()) && /no tiene ciclos todavía/.test(await sc.p.locator('#ent-body, body').first().innerText()),
+ok('cliente sin ciclos: sin barra del agente (se usa el agente general)', (await sc.p.locator('#rut-panel [data-rut-abrir]').count()) === 0
+  && /no tiene ciclos todavía/.test(await sc.p.locator('#ent-body, body').first().innerText()),
   await sc.p.locator('#rut-panel').innerText().catch(() => 'sin panel'));
 if (process.env.FOTO) await sc.p.screenshot({ path: process.env.FOTO });
 r = await sc.p.evaluate(() => RUT_HERRAMIENTAS.crear_ciclo({ nombre: 'Camilo', nombre_ciclo: 'Ciclo 1', semanas: 4 }));
