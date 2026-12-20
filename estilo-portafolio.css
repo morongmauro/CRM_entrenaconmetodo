@@ -202,3 +202,30 @@ body.estilo-p .st-tab, body.estilo-p .es-tog button { background: transparent !i
 body.estilo-p .st-tab.on, body.estilo-p .es-tog button.active { color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 -3px 0 var(--amarillo) !important; background: transparent !important; }
 body.estilo-p .st-sel-toca, body.estilo-p span.seg-check { border-radius: 5px !important; border: none !important; box-shadow: none !important; padding: 2px 7px !important; font-size: 11.5px !important; font-weight: 600 !important; }
 body.estilo-p .es-ult-btn, body.estilo-p button.seg-check { border-radius: 999px !important; background: #fff !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px rgba(31,31,31,.22) !important; border: none !important; padding: 5px 11px !important; font-size: 12px !important; font-weight: 600 !important; }
+
+/* =====================================================
+   MENOS CAJAS: nada de rectángulo dentro de rectángulo
+   ===================================================== */
+/* Una tarjeta dentro de otra pierde su caja: queda como sección con una línea */
+body.estilo-p .card .card { background: transparent !important; box-shadow: none !important; border: none !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Botón sin fondo (íconos y acciones de texto): sin borde ni caja */
+body.estilo-p .btn-ghost { background: transparent !important; box-shadow: none !important; color: var(--muted) !important; padding-left: 8px !important; padding-right: 8px !important; }
+body.estilo-p .btn-ghost:hover { background: var(--sunk) !important; color: var(--ink) !important; box-shadow: none !important; }
+/* Rutinas: «Su semana», «No le sirven» y cada rutina, planas, separadas por líneas */
+body.estilo-p .es-franja { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 6px 0 12px !important; border-bottom: 1px solid var(--line) !important; }
+body.estilo-p [data-ns-lista] { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 12px 0 !important; border-bottom: 1px solid var(--line) !important; margin-top: 4px !important; }
+body.estilo-p .ent-rut { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; margin: 0 !important; padding: 14px 4px !important; border-bottom: 1px solid var(--line) !important; }
+body.estilo-p .ent-rut:hover { background: rgba(31,31,31,.025) !important; }
+/* En cada rutina, un solo botón visible: «Construir». Lo demás, sin caja. */
+body.estilo-p .ent-rut .btn-secondary { background: #1F1F1F !important; color: #fff !important; box-shadow: none !important; }
+body.estilo-p .ent-rut .btn:not(.btn-secondary) { background: transparent !important; box-shadow: none !important; color: var(--muted) !important; }
+body.estilo-p .ent-rut .btn:not(.btn-secondary):hover { background: var(--sunk) !important; color: var(--ink) !important; }
+/* La barra del agente: un solo campo, sin sombra */
+body.estilo-p .rut-escribir { background: #fff !important; box-shadow: none !important; border: 1px solid var(--line-2) !important; border-radius: 10px !important; }
+body.estilo-p .ent-rut [data-rp-toggle][style*="FFF4D6"] { color: var(--ink) !important; font-weight: 800 !important; }
+body.estilo-p .ent-rut [data-rp-toggle][style*="FFF4D6"]::before { content: '✓ '; color: var(--good); }
+/* Plan B: sección plana (sin caja amarilla ni caja adentro) */
+body.estilo-p [data-planb-seccion] { background: transparent !important; border: none !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; padding: 16px 0 0 !important; }
+body.estilo-p [data-planb-seccion] [style*="F2C94C"] { background: transparent !important; border: none !important; padding: 0 !important; color: var(--warn) !important; }
+/* Cualquier aviso con borde y fondo dentro de una sección: solo texto */
+body.estilo-p .card .rounded-lg[style*="border"], body.estilo-p .card .rounded-xl[style*="border"] { border: none !important; }

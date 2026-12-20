@@ -4948,7 +4948,7 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
     const abierta = _ent.rutinaAbierta === r.id;
     const series = ejs.reduce((a, e) => a + (e.series || 0), 0);
     return `
-      <div class="card mb-2"${esB(r) ? ` data-rutina-planb="${r.id}"` : ''}>
+      <div class="card mb-2 ent-rut"${esB(r) ? ` data-rutina-planb="${r.id}"` : ''}>
         <div class="flex items-center justify-between gap-2 flex-wrap cursor-pointer" onclick="entToggleRutina('${r.id}')">
           <div class="min-w-0 flex items-center gap-2">
             <span class="ent-flecha ${abierta ? 'ent-flecha-abierta' : ''}">▶</span>
