@@ -16,12 +16,7 @@ body.estilo-p {
   background: var(--paper) !important; color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-/* Montserrat en todo el CRM (títulos e interfaz) */
-body.estilo-p, body.estilo-p button, body.estilo-p input, body.estilo-p select, body.estilo-p textarea,
-body.estilo-p h1, body.estilo-p h2, body.estilo-p h3, body.estilo-p h4, body.estilo-p p, body.estilo-p span, body.estilo-p div,
-body.estilo-p td, body.estilo-p th, body.estilo-p a, body.estilo-p label, body.estilo-p b, body.estilo-p small, body.estilo-p li {
-  font-family: 'Montserrat', -apple-system, 'Segoe UI', system-ui, Roboto, Arial, sans-serif !important;
-}
+/* La letra es la de siempre del CRM (Figtree); de este estilo quedan los tamaños, pesos y jerarquía. */
 body.estilo-p { letter-spacing: -0.005em; }
 /* Ancho completo: sin márgenes en blanco a los lados */
 body.estilo-p .em-shell { max-width: none !important; padding-left: 16px !important; padding-right: 24px !important; gap: 20px !important; }
@@ -125,7 +120,7 @@ body.estilo-p .input:focus { border-color: var(--info) !important; box-shadow: 0
 body.estilo-p .tm-op { border-radius: 8px !important; font-size: 12.5px !important; font-weight: 600 !important; border-color: var(--line-2) !important; }
 body.estilo-p .tm-op.on { background: #fff !important; color: var(--ink) !important; border-color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 0 0 .5px var(--ink) !important; }
 
-/* Montserrat es más ancha: tablas un punto más chicas para que quepan */
+/* Tablas: 13 px (la jerarquía del estilo) */
 body.estilo-p .lis-tabla td, body.estilo-p .tq-tabla td { font-size: 13px !important; }
 body.estilo-p .tq-tabla .tq-sub, body.estilo-p .tq-tabla .pp-d, body.estilo-p .tq-tabla .tp-tema, body.estilo-p .tm-hoy-f, body.estilo-p .tm-por { font-size: 12px !important; }
 body.estilo-p .tq-buscar input[type="search"] { background: #fff !important; border: 1px solid var(--line-2) !important; }

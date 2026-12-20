@@ -303,8 +303,6 @@ window.capEnviar = async (id) => {
     ${pend ? `<p class="text-sm text-slate-600 mt-3" data-cp-pend style="background:#F3F1EB;border-radius:10px;padding:8px 10px"><b>Tiene ${pend} sin leer.</b> No te bloquea: la nueva se suma en su app y la otra sigue ahí.</p>` : ''}
     <label class="block text-sm font-semibold text-slate-700 mt-4 mb-1">Mensaje que verá con la lectura (opcional)</label>
     <textarea id="cp-msj" class="input w-full" rows="3">${escapeHtml(capMensajeCorto(x.porque))}</textarea>
-    <label class="flex items-center gap-2 mt-3 text-sm font-semibold text-slate-700"><input type="checkbox" id="cp-con-preg" data-cp-con-preg onchange="capArmar('${id}')"> Incluir una pregunta abierta</label>
-    <div id="cp-preg-caja" hidden><input id="cp-preg" class="input w-full mt-2" value="${escapeHtml(CAP_PREGUNTA[ini] || '¿qué te llevas de la cápsula?')}"></div>
     <p class="text-xs text-slate-500 mt-3">«Dejar en su app»: le aparece en Hoy y le llega el aviso. «Copiar mensaje»: también queda en su app, sin el aviso, y te copia el texto para que se lo escribas tú.</p>
   </div>`, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-secondary" data-cp-copiar onclick="capConfirmar('${id}','copiar')">Copiar mensaje</button><button class="btn btn-primary" data-cp-confirmar onclick="capConfirmar('${id}','app')">Dejar en su app</button>`));
 };
@@ -313,7 +311,6 @@ window.capElegir = (id, cap) => {
   document.querySelectorAll('#cp-lista [data-cp-op]').forEach(el => el.classList.toggle('on', el.dataset.cpOp === cap));
   const sug = (capDe(id).sugs || []).find(s => s.cap.id === cap);
   const t = document.getElementById('cp-msj'); if (t) t.value = capMensajeCorto(sug && sug.porque);
-  const pr = document.getElementById('cp-preg'); if (pr) pr.value = CAP_PREGUNTA[cap] || (capEsGuia(cap) ? '¿qué te llevas del capítulo?' : '¿qué te llevas de la cápsula?');
 };
 window.capCambiar = (id) => capElegir(id, (document.getElementById('cp-cap') || {}).value || _capm.cap);
 window.capArmar = (id) => {
@@ -403,7 +400,7 @@ function capAccionesHTML(id) {
   const d0 = dudas[0];
   if (d0) {
     const lista = capDudaRespondida(id, d0);
-    h += `<div class="pp-d cp-acc" data-cp-duda><span class="cp-tag ${lista ? '' : 'cp-warn'}">${lista ? 'Duda respondida' : 'Tiene una duda'}</span> «${escapeHtml(d0.duda)}» <span class="tq-sub">· ${capCuando(d0.duda_en)}</span></div>`
+    h += `<div class="pp-d cp-acc" data-cp-duda><span class="cp-tag ${lista ? '' : 'cp-warn'}">${lista ? 'Duda respondida' : 'No le quedó claro'}</span> «${escapeHtml(String(d0.duda).replace(/^No me quedó claro:\s*/, ''))}» <span class="tq-sub">· ${capCuando(d0.duda_en)}</span></div>`
       + (lista ? '' : `<div class="pp-bs"><button type="button" class="pp-b o" data-cp-resp-duda onclick="capResponderDuda('${id}','${d0.id}')">Responder</button></div>`);
   }
   return h;
