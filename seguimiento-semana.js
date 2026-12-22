@@ -935,7 +935,7 @@ function esSobrecargaHTML(S) {
     <div class="es-k">Pesos y repeticiones <span class="es-k2">${sube} de ${xs.length} subieron</span></div>
     <div class="es-sb">
       ${xs.map((x, i) => `
-      <div class="es-sb-f" data-es-sobre="${x.tipo}">
+      <div class="es-sb-f" data-es-sobre="${x.tipo}" data-prg-fila="${escapeHtml(String(x.ejercicio_id))}" onclick="window.prgElegir && prgElegir(this.dataset.prgFila, event)">
         ${x.foto ? `<button type="button" class="es-sb-foto" data-es-foto="${i}" onclick="esVerFoto(${i})" title="Ver la foto para mandársela"><img src="${escapeHtml(x.foto)}" alt="" loading="lazy"></button>` : '<span class="es-sb-foto es-sb-sinfoto"></span>'}
         <div class="es-sb-c">
           <div class="es-sb-l"><span class="es-sb-n">${escapeHtml(x.nombre)}</span><span class="es-sb-t ${ES_SOBRE[x.tipo][1]}">${ES_SOBRE[x.tipo][0]}${delta(x)}</span></div>
@@ -1112,6 +1112,7 @@ window.esPintar = async (c, lunes = null) => {
     ${enFuerza ? '' : `<div class="es-card" data-es-sobrecarga>${esSobrecargaHTML(S)}</div>`}
     <div class="es-card" data-es-comentarios>${esComentariosHTML(c, S)}</div>`;
   if (enFuerza) enFuerza.innerHTML = `<div class="es-card" data-es-sobrecarga>${esSobrecargaHTML(S)}</div>`;
+  if (typeof prgMontar === 'function') prgMontar(c, S);
   if (typeof saPintar === 'function' && caja.querySelector('[data-sa-barra]')) saPintar(c, S, D);
   if (msjs) msjs.innerHTML = `<div class="es-k">Mensajes para ${S.cierre ? 'su semana' : 'esta semana'}</div>${esMensajesHTML(_es.mensajes)}`;
   const ciclo = document.querySelector('[data-seg-ciclo]');

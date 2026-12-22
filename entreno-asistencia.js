@@ -440,14 +440,17 @@ function asiPanelHTML(r, an, cliente, cmp, todos, datos) {
     const ultimo = a.ultimo
       ? `${escapeHtml(a.ultimo.txt)} <span class="text-slate-400">· ${asiFechaCorta(a.ultimo.fecha)}${a.ultimo.origen === 'importada' ? ' · Trainerize' : ''}</span>`
       : (a.tz?.fecha ? `${escapeHtml(a.tz.ultimo)} <span class="text-slate-400">· Trainerize</span>` : '<span class="text-slate-400">sin registro</span>');
+    // Serie por serie, sus últimas 3 veces (progresion-series.js).
+    const tabla = typeof prgNotaHTML === 'function' ? prgNotaHTML(datos, r.cliente_id, re.ejercicio_id) : '';
     return `
       <div class="py-2" style="border-bottom:1px solid #eef0f3" data-asi-ej="${re.ejercicio_id}">
         <div class="flex items-start justify-between gap-2">
           <div class="text-[13px] font-bold text-slate-900 leading-tight min-w-0">${nombre(a.ej)}</div>
           <div class="flex gap-1 flex-shrink-0">${a.ciclos > 1 ? chip(`${a.seguidos >= 2 ? a.seguidos + ' ciclos seguidos' : a.ciclos + ' ciclos'}`) : ''}${chipTend(a)}</div>
         </div>
-        <div class="text-[11px] text-slate-600 mt-0.5">Último: ${ultimo}</div>
+        ${tabla || `<div class="text-[11px] text-slate-600 mt-0.5">Último: ${ultimo}</div>`}
         <div class="text-[11px] mt-1 rounded-lg border px-2 py-1 ${T[s.tono]}">${escapeHtml(s.txt)}</div>
+        ${tabla && typeof prgTodasHTML === 'function' ? prgTodasHTML(datos, r.cliente_id, re.ejercicio_id) : ''}
       </div>`;
   }).join('');
 

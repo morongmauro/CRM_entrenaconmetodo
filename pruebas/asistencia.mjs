@@ -92,7 +92,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   const nFilas = await p.locator('#asi-panel [data-asi-ej]').count();
   ok(`${tag} · constructor: una fila de asistencia por ejercicio de la rutina (${nFilas})`, nFilas === 6);
   const txt = await p.locator('#asi-panel').innerText().catch(() => '');
-  ok(`${tag} · constructor: trae el último registro con peso`, /Último: .*@ .*kg/.test(txt), txt.slice(0, 300));
+  ok(`${tag} · constructor: trae sus series con peso y el promedio`, /kg[\s\S]*S1[\s\S]*×[\s\S]*Prom/.test(txt), txt.slice(0, 300));
   ok(`${tag} · constructor: ya no trae la tarjeta de Trainerize (quedó en la ficha)`, (await p.locator('#asi-panel [data-tz-compara]').count()) === 0 && !txt.includes('18/25'), txt.slice(0, 300));
   ok(`${tag} · constructor: hay sugerencias con tono`, await p.locator('#asi-panel [data-asi-ej] .rounded-lg.border').count() === 6);
   if (tag === 'ancho') {

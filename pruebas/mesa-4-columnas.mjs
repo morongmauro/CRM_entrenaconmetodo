@@ -125,7 +125,7 @@ ok('al bajar la rutina, las otras dos columnas bajan con ella', Math.abs(alin2[0
 await p.evaluate(() => { document.getElementById('cons-col-rutina').scrollTop = 0; });
 await p.waitForTimeout(300);
 const hist = await p.locator(`#m4-hist [data-m4-fila="${incl.id}"]`).innerText();
-ok('historial: lo último que hizo y la sugerencia, junto al ejercicio', /Último:/.test(hist), hist.slice(0, 200));
+ok('historial: lo último que hizo y la sugerencia, junto al ejercicio', /Prom\.|Último:/.test(hist), hist.slice(0, 200));
 ok('historial: la nota que dejó el cliente en la app sobre ese ejercicio', /Nota del cliente/.test(hist) && /hombro derecho/.test(hist), hist.slice(0, 300));
 const nAlt = await p.locator(`#m4-alt [data-m4-fila="${press.id}"] .m4-alt`).count();
 ok('alternativas: tarjetas con video y «Usar» que se deslizan de lado', nAlt >= 2 && await p.locator(`#m4-alt [data-m4-fila="${press.id}"] [data-m4-carrusel]`).evaluate(e => e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX === 'auto'), String(nAlt));
