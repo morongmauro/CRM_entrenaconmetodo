@@ -591,6 +591,8 @@ routes.bandeja = async () => {
   cargando('Leyendo lo que hicieron tus clientes…');
   const d = await bdjCargar();
   const vistos = bdjVistos();
+  // Cumpleaños (bandeja-cumples.js): arriba si hay a quién felicitar; si no, más abajo.
+  const cumples = _bdj.filtro === 'todo' && typeof bdcTarjeta === 'function' ? bdcTarjeta(await db.clientes.list(), vistos) : { html: '', arriba: false };
   const pasa = (tipo) => _bdj.filtro === 'todo' || tipo === _bdj.filtro;
   const pendientes = d.atencion.filter(a => !vistos.has(a.id) && pasa(a.tipo));
   const mensajes = pendientes.filter(bdjEsMensaje);
@@ -680,6 +682,7 @@ routes.bandeja = async () => {
           : '<div class="text-sm text-slate-500 py-3">Todavía ninguna.</div>'}
       </div>
     </div>` : `
+    ${cumples.arriba ? cumples.html : ''}
     ${pausasPend.length ? `<div class="card mb-4" data-bdj-pausas style="border:1px solid #F2C94C">
       <div class="flex items-baseline justify-between mb-1">
         <h3 class="font-bold text-slate-900">Pausas por aprobar</h3>
@@ -720,7 +723,7 @@ routes.bandeja = async () => {
         </div>`; }).join('')
         : '<div class="text-sm text-slate-500 py-3">Nada nuevo registrado.</div>'}
     </div>
-    </div>`}
+    ${cumples.arriba ? '' : cumples.html}`}
 
     <details class="card" data-bdj-dia-a-dia>
       <summary class="font-bold text-slate-900 mb-1" style="cursor:pointer">Lo que hicieron en su app · últimos ${BDJ_DIAS_VISTA} días</summary>
@@ -788,12 +791,13 @@ window.bdjDeshacer = async (id, notaId) => {
 };
 
 // El número en el botón de la barra: los MENSAJES y lo que REGISTRARON (peso,
-// composición, fotos) que aún no marcaste (no los demás avisos ni las victorias).
+// composición, fotos) y los cumpleaños de hoy que aún no marcaste (no los demás avisos ni las victorias).
 function bdjPintarContador() {
   const btn = document.querySelector('.nav-item[data-view="bandeja"]');
   if (!btn || !_bdj.datos) return;
   const vistos = bdjVistos();
-  const n = _bdj.datos.atencion.filter(a => (bdjEsMensaje(a) || bdjEsRegistro(a)) && !vistos.has(a.id)).length;
+  const n = _bdj.datos.atencion.filter(a => (bdjEsMensaje(a) || bdjEsRegistro(a)) && !vistos.has(a.id)).length
+    + (typeof bdcPorFelicitar === 'function' ? bdcPorFelicitar(_clientesCache || [], vistos).length : 0);
   btn.textContent = n ? `📥 Bandeja (${n})` : '📥 Bandeja';
 }
 
