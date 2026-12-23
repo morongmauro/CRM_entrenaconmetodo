@@ -265,12 +265,18 @@ async function pzCortesPagos() {
     if (!p || !p.corte_antes || !p.corte_nuevo) return;
     if (!ult[a.cliente_id] || String(p.corte_nuevo) > String(ult[a.cliente_id].p.corte_nuevo)) ult[a.cliente_id] = { a, p };
   });
+  // Los que cambiaste a mano desde su fecha (pagos-corte.js): manda el último.
+  const cls = celdas.length ? await db.clientes.list() : [];
+  cls.forEach(c => (Array.isArray(c.cortes_cambios) ? c.cortes_cambios : []).forEach(p => {
+    const u = ult[c.id];
+    if (!u || String(p.en) >= String(u.p.en || (u.a.pausa_cambios && u.a.pausa_cambios.aprobada_en) || '')) ult[c.id] = { a: null, p };
+  }));
   const f = (x) => (typeof ausCorta === 'function' ? ausCorta(x) : x);
   celdas.forEach(td => {
     const u = ult[td.dataset.pagosDia];
     td.querySelector('.pz-corte')?.remove();
     if (!u) return;
-    const por = u.a.pausa_cambios.sin_fecha ? 'pausa sin fecha' : `${typeof ausMotivo === 'function' ? ausMotivo(u.a.motivo).toLowerCase() : 'pausa'} (${typeof ausRango === 'function' ? ausRango(u.a) : ''})`;
+    const por = !u.a ? 'un cambio tuyo' : u.a.pausa_cambios.sin_fecha ? 'pausa sin fecha' : `${typeof ausMotivo === 'function' ? ausMotivo(u.a.motivo).toLowerCase() : 'pausa'} (${typeof ausRango === 'function' ? ausRango(u.a) : ''})`;
     td.insertAdjacentHTML('beforeend', `<div class="pz-corte" data-pagos-corte-cambio title="Su corte se movió por ${escapeHtml(por)}: era el ${f(u.p.corte_antes)} (día ${u.p.dia_antes}) y pasó al ${f(u.p.corte_nuevo)} (día ${u.p.dia_nuevo})"><span>antes <s>${f(u.p.corte_antes)}</s></span><span>nuevo <b>${f(u.p.corte_nuevo)}</b></span></div>`);
   });
 }

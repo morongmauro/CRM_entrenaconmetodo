@@ -48,6 +48,8 @@
       // Un título que crece y empuja los botones al borde: que mida lo que su texto.
       if (parseFloat(hs.flexGrow) > 0 && !h.querySelector('input, textarea, select, table, canvas, .grid') && (h.textContent || '').trim().length < 220) {
         h.style.setProperty('flex-grow', '0', 'important');
+        // `flex-1` parte de 0 px: sin crecer quedaba en 0 y el nombre no se veía.
+        h.style.setProperty('flex-basis', 'auto', 'important');
       }
     }
   }

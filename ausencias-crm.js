@@ -203,6 +203,36 @@ const AUS_MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'j
 const ausMesNombre = (ym) => AUS_MES_LARGO[Number(ym.slice(5, 7)) - 1];
 const ausPendientesPausa = () => _aus.lista.filter(a => a.pausa === 'pendiente' && !a.anulada_en);
 
+// Mover su corte de una fecha a otra: qué pasa con su día de pago y sus cobros.
+// Solo lee. Lo usan la pausa (aquí) y «Fecha de corte» en Pagos (pagos-corte.js).
+async function ausPagoMover(clienteId, dia, corte, nuevo) {
+  const L = ausMesDe(corte), k = ausMesesEntre(L, ausMesDe(nuevo));
+  const pago = { dia_antes: dia, dia_nuevo: Number(nuevo.slice(8, 10)), corte_antes: corte, corte_nuevo: nuevo, mover: null, ceros: [], avisos: [] };
+  if (k > 0) {
+    const { data: filas } = await sb.from('pagos').select('id,mes,pagado,monto').eq('cliente_id', clienteId).gte('mes', L).lte('mes', ausMasMes(L, k));
+    const de = (m) => (filas || []).find(p => p.mes === m) || null;
+    const filaL = de(L);
+    const meses = [];
+    if (filaL && filaL.pagado) {
+      // Ya pagó ese mes: lo pagado cubre hasta el corte nuevo; los meses que salta quedan en $0.
+      for (let i = 1; i <= k; i++) meses.push(ausMasMes(L, i));
+    } else {
+      // El cobro de ese mes pasa al mes del corte nuevo; los de en medio quedan en $0.
+      if (filaL) { if (de(ausMasMes(L, k))) pago.avisos.push(`${ausMesNombre(ausMasMes(L, k))} ya tiene un cobro: revisa los cobros a mano.`); else pago.mover = { id: filaL.id, de: L, a: ausMasMes(L, k) }; }
+      for (let i = 0; i < k; i++) meses.push(ausMasMes(L, i));
+    }
+    meses.forEach(m => { const f = de(m); if (!f || (pago.mover && f.id === pago.mover.id)) pago.ceros.push(m); else if (!f.pagado && Number(f.monto) > 0) pago.avisos.push(`${ausMesNombre(m)} tiene un cobro sin pagar: revísalo a mano.`); });
+  }
+  return pago;
+}
+// Aplica lo que calculó ausPagoMover.
+async function ausPagoAplicar(p, c, nota) {
+  const err = (r) => { if (r && r.error) throw r.error; return r; };
+  if (p.dia_nuevo !== p.dia_antes) err(await sb.from('clientes').update({ dia_pago: p.dia_nuevo }).eq('id', c.id));
+  if (p.mover) err(await sb.from('pagos').update({ mes: p.mover.a }).eq('id', p.mover.id));
+  for (const m of p.ceros) err(await sb.from('pagos').insert({ cliente_id: c.id, mes: m, pagado: true, monto: 0, moneda: c.moneda || 'COP', nota }));
+}
+
 // Lo que cambiaría si apruebas. Solo lee.
 async function ausPausaImpacto(a) {
   const dias = a.pausa_dias || ausDiasDe(a);
@@ -229,23 +259,7 @@ async function ausPausaImpacto(a) {
     let corte = ausCorte(ausMesDe(a.desde), dia);
     if (corte < a.desde) corte = ausCorte(ausMasMes(ausMesDe(a.desde), 1), dia);
     const nuevo = AUS_SUMAR(corte, dias);
-    const L = ausMesDe(corte), k = ausMesesEntre(L, ausMesDe(nuevo));
-    pago = { dia_antes: dia, dia_nuevo: Number(nuevo.slice(8, 10)), corte_antes: corte, corte_nuevo: nuevo, mover: null, ceros: [], avisos: [] };
-    if (k > 0) {
-      const { data: filas } = await sb.from('pagos').select('id,mes,pagado,monto').eq('cliente_id', a.cliente_id).gte('mes', L).lte('mes', ausMasMes(L, k));
-      const de = (m) => (filas || []).find(p => p.mes === m) || null;
-      const filaL = de(L);
-      const meses = [];
-      if (filaL && filaL.pagado) {
-        // Ya pagó ese mes: lo pagado cubre hasta el corte nuevo; los meses que salta quedan en $0.
-        for (let i = 1; i <= k; i++) meses.push(ausMasMes(L, i));
-      } else {
-        // El cobro de ese mes pasa al mes del corte nuevo; los de en medio quedan en $0.
-        if (filaL) { if (de(ausMasMes(L, k))) pago.avisos.push(`${ausMesNombre(ausMasMes(L, k))} ya tiene un cobro: revisa los cobros a mano.`); else pago.mover = { id: filaL.id, de: L, a: ausMasMes(L, k) }; }
-        for (let i = 0; i < k; i++) meses.push(ausMasMes(L, i));
-      }
-      meses.forEach(m => { const f = de(m); if (!f || (pago.mover && f.id === pago.mover.id)) pago.ceros.push(m); else if (!f.pagado && Number(f.monto) > 0) pago.avisos.push(`${ausMesNombre(m)} tiene un cobro sin pagar: revísalo a mano.`); });
-    }
+    pago = await ausPagoMover(a.cliente_id, dia, corte, nuevo);
   }
   return { a, c, dias, semanas, ciclo, pago };
 }
@@ -293,12 +307,7 @@ window.ausPausaAprobar = async (id) => {
       for (const f of im.ciclo.corridas.slice().sort((x, y) => y.desde.localeCompare(x.desde))) err(await sb.from('fases').update({ fecha_inicio: f.a }).eq('id', f.id));
       err(await sb.from('fases').update({ semanas: im.ciclo.semanas_antes + im.ciclo.semanas_mas }).eq('id', im.ciclo.fase_id));
     }
-    if (im.pago) {
-      const p = im.pago;
-      if (p.dia_nuevo !== p.dia_antes) err(await sb.from('clientes').update({ dia_pago: p.dia_nuevo }).eq('id', a.cliente_id));
-      if (p.mover) err(await sb.from('pagos').update({ mes: p.mover.a }).eq('id', p.mover.id));
-      for (const m of p.ceros) err(await sb.from('pagos').insert({ cliente_id: a.cliente_id, mes: m, pagado: true, monto: 0, moneda: im.c.moneda || 'COP', nota: `Pausa del plan (${ausRango(a)}): el cobro se corrió` }));
-    }
+    if (im.pago) await ausPagoAplicar(im.pago, { id: a.cliente_id, moneda: im.c.moneda }, `Pausa del plan (${ausRango(a)}): el cobro se corrió`);
     const ahora = new Date().toISOString();
     const cambios = { aprobada_en: ahora, dias: im.dias, ciclo: im.ciclo, pago: im.pago };
     err(await sb.from('ausencias').update({ pausa: 'aprobada', pausa_resuelta_en: ahora, pausa_cambios: cambios, vista_en: ahora }).eq('id', id));

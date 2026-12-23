@@ -5929,6 +5929,9 @@ window.togglePendienteCtx = async (id, estado, clienteId, semana) => {
 // =====================================================
 // VIEW: PAGOS
 // =====================================================
+// El día de corte en Pagos se toca para cambiarlo (pagos-corte.js).
+const pagosDiaBoton = (c, antes = '') => `<button type="button" class="pc-dia" data-pagos-corte-editar="${c.id}" onclick="pagCambiarCorte('${c.id}')" title="Cambiar su fecha de corte">${c.dia_pago ? antes + c.dia_pago : 'Poner'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>`;
+
 routes.pagos = async () => {
   cargando();
   if (!_pagosDesde) _pagosDesde = pagSumarMes(fmt.mesActual(), -2);
@@ -6430,7 +6433,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                     <td class="px-2"><select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">
                       ${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}
                     </select></td>
-                    <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.sin_cobro ? '—' : c.dia_pago || '—'}</td>
+                    <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.sin_cobro ? '—' : pagosDiaBoton(c)}</td>
                     ${celdaAvisoApp(c)}
                     ${celdas}
                     <td class="total-cell">${c.sin_cobro && !totalFila ? '—' : fmt.moneyCop(totalFila).replace('COP ', '')}</td>
@@ -6509,7 +6512,7 @@ function renderPagosCards(clientes, map, mesActual) {
               ${helpers.avatar(c.nombre, 12).replace('rounded-full','rounded-2xl')}
               <div class="flex-1 min-w-0">
                 <div class="font-bold text-slate-900 truncate cursor-pointer hover:text-emerald-700" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</div>
-                <div class="text-xs text-slate-500">Día ${c.dia_pago || '—'} · ${c.moneda}</div>
+                <div class="text-xs text-slate-500">${c.sin_cobro ? '' : `${pagosDiaBoton(c, 'Día ')} · `}${c.moneda}</div>
               </div>
             </div>
             <div class="${banner} rounded-xl p-3 mb-3">
