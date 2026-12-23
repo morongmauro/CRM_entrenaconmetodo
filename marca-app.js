@@ -38,6 +38,7 @@
  "k_riesgo": "<svg width=\"20\" height=\"20\" fill=\"currentColor\" viewBox=\"0 0 256 256\"><path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z\"></path></svg>"
 };
   ICONOS["tablero-entreno"] = ICONOS["entrenamiento"];
+  ICONOS["journey"] = "<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.500\"/><circle cx=\"19\" cy=\"5\" r=\"2.500\"/><path d=\"M7.500 19H16a3.500 3.500 0 0 0 0-7H8a3.500 3.500 0 0 1 0-7h8.500\"/></svg>";
   // Un emoji (con su variante y su piel) al comienzo del texto.
   const EMOJI_INICIAL = /^[\s\u200d\ufe0f]*(?:\p{Extended_Pictographic}[\u200d\ufe0f\u{1F3FB}-\u{1F3FF}]*)+\s*/u;
 
@@ -62,7 +63,7 @@
   // (Toques primero: es donde se entra); luego los tableros y tablas globales
   // (la vista de todos, y desde ahí uno a uno); y lo demás.
   const GRUPOS = [
-    ['Principal', ['toques', 'seguimiento', 'bandeja', 'entrenamiento', 'pagos']],
+    ['Principal', ['toques', 'seguimiento', 'journey', 'bandeja', 'entrenamiento', 'pagos']],
     ['Tableros y tablas', ['equipo', 'clientes', 'nutricion', 'tablero-entreno', 'composicion', 'aprendizaje', 'dashboard', 'cartera', 'listado', 'enganche']],
     ['Más', ['hoy', 'asistente', 'dialogos', 'pendientes', 'negocio', 'comunidad']],
     ['', ['ajustes']],

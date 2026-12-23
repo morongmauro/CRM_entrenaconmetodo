@@ -7151,10 +7151,8 @@ routes.clientes = async () => {
               <div class="flex justify-between"><span class="text-slate-500">Inicio</span><span class="font-medium">${c.fecha_inicio ? fmt.fechaCorta(c.fecha_inicio) : '—'}</span></div>
               <div class="flex justify-between"><span class="text-slate-500">Canal</span><span class="font-medium capitalize">${c.canal_adquisicion || '—'}</span></div>
               ${(() => {
-                const j = (c.journey && typeof c.journey === 'object') ? c.journey : {};
-                const n = JOURNEY_STEPS.filter(s => j[s.id]).length;
-                const tot = JOURNEY_STEPS.length;
-                return `<div class="flex justify-between" title="Journey del cliente — abre la ficha para ver el detalle"><span class="text-slate-500">Journey</span><span class="font-medium ${n === tot ? 'text-emerald-600' : n >= tot / 2 ? 'text-amber-600' : 'text-slate-500'}">🚀 ${n}/${tot}</span></div>`;
+                const e = typeof jnEtapaNombre === 'function' ? jnEtapaNombre(c) : '—';
+                return `<div class="flex justify-between" title="En qué etapa del Journey va"><span class="text-slate-500">Journey</span><span class="font-medium">${e}</span></div>`;
               })()}
               <div class="flex justify-between" data-caps-cell="${c.id}" title="Cápsulas informativas abiertas — abre la ficha para ver cuáles"></div>
               <div class="flex justify-between" data-vista-cell="${c.id}" title="Cómo ve la app: completa o compacta (y desde cuándo)">${celdaVista(c)}</div>
@@ -8364,8 +8362,9 @@ window.verCliente = async (id) => {
            llena solo (mediciones, seguimientos, señales de su app); el resto
            lo marca el coach. -->
       <div class="sec sec-violet">
-        <div class="sec-title flex items-center justify-between">🚀 Journey del cliente <span id="journey-prog" class="tag flex-shrink-0">…</span></div>
-        <div id="journey-list" class="space-y-0.5"><div class="text-xs text-slate-400">Cargando…</div></div>
+        <div class="sec-title">Journey del cliente</div>
+        <div class="flex items-center gap-3 flex-wrap text-sm" data-ficha-journey><span>Va en <strong>${typeof jnEtapaNombre === 'function' ? jnEtapaNombre(c) : '—'}</strong></span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal(); jnElegir('${c.id}')">Ver su camino</button></div>
       </div>
 
       <!-- Centro de recursos: qué material ha consumido, pieza por pieza.

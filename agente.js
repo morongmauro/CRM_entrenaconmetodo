@@ -23,7 +23,7 @@
 
 const _ag = { abierto: false, alcance: 'aqui', chat: null, rutAntes: null, ctx: null };
 const AG_VISTAS = {
-  toques: 'Toques', seguimiento: 'Seguimiento', bandeja: 'la Bandeja', entrenamiento: 'Rutinas', pagos: 'Pagos',
+  toques: 'Toques', seguimiento: 'Seguimiento', journey: 'Journey', bandeja: 'la Bandeja', entrenamiento: 'Rutinas', pagos: 'Pagos',
   equipo: 'Equipo', clientes: 'Clientes', nutricion: 'Alimentación (tablero)', 'tablero-entreno': 'Entrenamiento (tablero)',
   composicion: 'Composición', aprendizaje: 'Aprendizaje', ajustes: 'Ajustes',
 };
@@ -33,6 +33,7 @@ async function agContexto() {
   const v = typeof _currentView !== 'undefined' ? _currentView : '';
   let id = null;
   if (v === 'seguimiento') id = _selectedClienteId;
+  else if (v === 'journey' && typeof _jn !== 'undefined') id = _jn.tab === 'uno' ? _jn.id : null;
   else if (v === 'entrenamiento' && typeof _ent !== 'undefined') id = _ent.clienteId;
   else if (v === 'composicion' && typeof _comp !== 'undefined' && (_comp.porCliente || _comp.vistaEquipo === false) && _comp.cliente) id = _comp.clienteId;
   let c = null;
