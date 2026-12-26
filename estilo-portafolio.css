@@ -287,3 +287,34 @@ html body.estilo-p #view .tq-tabla td span:not([class]), html body.estilo-p #vie
 html body.estilo-p #view .seg-check, html body.estilo-p #view .st-sig, html body.estilo-p #view .toggle-btn,
 html body.estilo-p #view .es-franja-btn, html body.estilo-p #view .text-xs.uppercase { font-size: 13.5px !important; }
 html body.estilo-p .em-nav-grupo { font-size: 12.5px !important; }
+
+/* ── Letra cómoda en el menú lateral y el encabezado ── */
+body.estilo-p .em-side .nav-item { font-size: 15.5px !important; }
+body.estilo-p .em-side .em-grp, body.estilo-p .em-side [class*="grupo"] { font-size: 12.5px !important; }
+/* ── Seguimiento: el cliente en UNA sola barra (antes, dos tarjetas de lado a lado) ── */
+body.estilo-p .se-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+body.estilo-p .se-top .st-sel { flex: 0 1 auto; min-width: 340px; }
+body.estilo-p .se-top .st-sel-btn { width: auto; min-width: 340px; }
+body.estilo-p .se-top .st-sel-t b { font-size: 19px !important; font-weight: 800; }
+body.estilo-p .se-top .st-sel-t small { display: none; }
+body.estilo-p .se-top .st-sel-pan { min-width: 420px; }
+body.estilo-p .se-top .seg-cab { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; flex: 1 1 auto; width: auto; gap: 8px 20px; }
+body.estilo-p .se-top .seg-cab > :not(.seg-cab-txt):not(.seg-cab-btns), body.estilo-p .se-top .seg-cab-n { display: none !important; }
+
+/* ── Toques: las 9 columnas a la vista (repartidas; antes se escondían las últimas) ── */
+@media (min-width: 1181px) {
+  html body.estilo-p #view .tq-tabla { table-layout: fixed; width: 100% !important; min-width: 1240px !important; }
+  html body.estilo-p #view .tq-tabla th, html body.estilo-p #view .tq-tabla td { min-width: 0 !important; overflow-wrap: break-word; white-space: normal; padding-left: 9px; padding-right: 9px; }
+  html body.estilo-p #view .tq-tabla td :is(span, b, small, div, p):not(.tq-dia):not(.tm-t) { white-space: normal !important; }
+  html body.estilo-p #view .tq-tabla td [style*="min-width"] { min-width: 0 !important; }
+  html body.estilo-p #view .tq-tabla th { overflow-wrap: normal; }
+  .tq-tabla th:nth-child(1) { width: 12%; }
+  .tq-tabla th:nth-child(2) { width: 8.5%; }
+  .tq-tabla th:nth-child(3) { width: 10%; }
+  .tq-tabla th:nth-child(4) { width: 13%; }
+  .tq-tabla th:nth-child(5) { width: 12%; }
+  .tq-tabla th:nth-child(6) { width: 11.5%; }
+  .tq-tabla th:nth-child(7) { width: 13%; }
+  .tq-tabla th:nth-child(8) { width: 10.5%; }
+  .tq-tabla th:nth-child(9) { width: 9.5%; }
+}

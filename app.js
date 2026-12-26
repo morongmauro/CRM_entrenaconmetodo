@@ -42,7 +42,43 @@ if (!window.supabase || typeof window.supabase.createClient !== 'function') {
 // no pasa" del teléfono. Aquí solo hay un coach en una pestaña, así que
 // serializar con una promesa en memoria es suficiente y no se puede colgar.
 let _authLock = Promise.resolve();
+// ── La misma consulta, una sola vez ─────────────────────────────────────
+// Al abrir un cliente en Seguimiento, sus tarjetas pedían 234 lecturas y más
+// de la mitad eran la misma (sus ciclos, 12 veces). Aquí, a nivel de red: dos
+// lecturas iguales al mismo tiempo comparten la respuesta, y lo leído hace
+// menos de 15 s no se vuelve a pedir. Cualquier escritura (aquí o por /api)
+// borra la memoria, así que después de guardar siempre se lee de nuevo.
+const LECTURA_VIGENTE_MS = 15000;
+const _lecturas = new Map();
+window.olvidarLecturas = () => _lecturas.clear();
+const _fetchBase = window.fetch.bind(window);
+const metodoDe = (u, o) => String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
+window.fetch = (u, o) => {
+  const m = metodoDe(u, o);
+  if (m === 'GET' || m === 'HEAD') return _fetchBase(u, o);
+  _lecturas.clear();
+  return _fetchBase(u, o).finally(() => _lecturas.clear());
+};
+async function fetchLecturas(u, o) {
+  const url = typeof u === 'string' ? u : (u && u.url) || String(u);
+  if (metodoDe(u, o) !== 'GET' || !url.includes('/rest/v1/') || url.includes('/rpc/')) return window.fetch(u, o);
+  const h = new Headers((o && o.headers) || (u && u.headers) || {});
+  const k = [url, h.get('range'), h.get('accept'), h.get('prefer'), h.get('authorization')].join('|');
+  let x = _lecturas.get(k);
+  if (!x || Date.now() - x.en > LECTURA_VIGENTE_MS) {
+    // Sin la señal de cancelar de quien pregunta primero: la respuesta es de todos.
+    const { signal, ...op } = o || {};
+    x = { en: Date.now(), p: _fetchBase(u, op).then(async r => ({ ok: r.ok, status: r.status, statusText: r.statusText, headers: [...r.headers.entries()], cuerpo: await r.text() })) };
+    _lecturas.set(k, x);
+    const quitar = () => { if (_lecturas.get(k) === x) _lecturas.delete(k); };
+    x.p.then(r => { if (!r.ok) quitar(); }, quitar);
+    if (_lecturas.size > 400) _lecturas.delete(_lecturas.keys().next().value);
+  }
+  const r = await x.p;
+  return new Response([204, 205, 304].includes(r.status) ? null : r.cuerpo, { status: r.status, statusText: r.statusText, headers: r.headers.filter(([n]) => !/^content-(encoding|length)$/i.test(n)) });
+}
 const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
+  global: { fetch: fetchLecturas },
   auth: {
     persistSession: true,
     autoRefreshToken: true,

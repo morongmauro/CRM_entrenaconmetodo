@@ -20,6 +20,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Entrena con Método" />
   <!-- Versión fija: «@2» obligaba a preguntar cada vez cuál era la última. -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,14 +28,14 @@
   <link rel="stylesheet" href="/styles.css?v=20261212a" />
   <!-- Ajustes para el teléfono. DESPUÉS de styles.css: anula reglas suyas,
        y todo va dentro de media queries, así que en escritorio no cambia nada. -->
-  <link rel="stylesheet" href="/movil.css" />
+  <link rel="stylesheet" href="/movil.css?v=20261226a" />
   <!-- Capa de marca. SIEMPRE la última: solo redefine color, tipografía,
        radios y sombras para que el CRM se vea como el Meal Tracker y el
        Centro de Recursos. No cambia ninguna clase que use el JS. -->
-  <link rel="stylesheet" href="/marca.css" />
+  <link rel="stylesheet" href="/marca.css?v=20261226a" />
   <!-- Marca de la app (visual nueva): la letra, colores, tarjetas y gráficas
        del Meal Tracker para que el CRM se sienta la misma app. La última. -->
-  <link rel="stylesheet" href="/marca-app.css" />
+  <link rel="stylesheet" href="/marca-app.css?v=20261226a" />
   <link rel="stylesheet" href="/crm-orden.css?v=20261216a" />
   <!-- Diseño: jerarquía, menú en grupos y botones como la app. AL FINAL. -->
   <link rel="stylesheet" href="/diseno.css?v=20261115a" />
@@ -42,11 +43,11 @@
        el navegador, en cada carga y de nuevo con cada cambio de pantalla: era
        lo que más frenaba el CRM. Va AL FINAL del <head>, que es donde el CDN
        ponía sus estilos, para que todo se vea exactamente igual. -->
-  <link rel="stylesheet" href="/tailwind.css" />
+  <link rel="stylesheet" href="/tailwind.css?v=20261226a" />
   <!-- Escala de letra del CRM: 6 tamaños, mínimo 12 px. Después de Tailwind. -->
   <link rel="stylesheet" href="/escala-letra.css?v=20261213a" />
   <!-- Estilo Portafolio: filtros y botones sobrios, línea de cifras, ventanas con vidrio y ancho completo (la letra, Figtree). EL ÚLTIMO. -->
-  <link rel="stylesheet" href="/estilo-portafolio.css?v=20261221b" />
+  <link rel="stylesheet" href="/estilo-portafolio.css?v=20261226a" />
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen estilo-p">
 
@@ -138,7 +139,7 @@
   <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-lg z-50 text-sm"></div>
 
   <script src="/config.js?v=20261104"></script>
-  <script src="/app.js?v=20261223b"></script>
+  <script src="/app.js?v=20261226a"></script>
   <script src="/meta-agente.js?v=20261203a"></script>
   <!-- Figura muscular: dibuja qué trabaja cada ejercicio. ANTES de
        entrenamiento.js, que la usa en la ficha y en el editor. No depende
@@ -211,10 +212,10 @@
   <!-- «Esta semana» arriba de la ficha del cliente: cumplimiento, resumen
        escrito y mensajes con sus números. DESPUÉS de entreno-dias.js,
        eventos.js y dialogos.js. -->
-  <script src="/seguimiento-semana.js?v=20261222a"></script>
+  <script src="/seguimiento-semana.js?v=20261226a"></script>
   <!-- Seguimiento: % de entrenamiento y de alimentación del mes, con el
        mensaje para el cliente. DESPUÉS de seguimiento-semana.js. -->
-  <script src="/seguimiento-mes.js?v=20261206e"></script>
+  <script src="/seguimiento-mes.js?v=20261226a"></script>
   <script src="/seguimiento-areas.js?v=20261212a"></script>
   <script src="/oportunidades.js?v=20261109b"></script>
   <!-- Ausencias (viaje, enfermedad…) y bienestar cada 15 días: en Seguimiento,
@@ -262,9 +263,11 @@
   <script src="/dialogo-tipo.js?v=20261104"></script>
   <!-- Asistencia al armar rutinas + Trainerize al lado de lo tuyo. DESPUÉS
        de entrenamiento.js (usa su capa de datos y sus lecturas). -->
-  <script src="/entreno-asistencia.js?v=20261222a"></script>
+  <script src="/entreno-asistencia.js?v=20261226a"></script>
   <!-- Serie por serie (Seguimiento y constructor). DESPUÉS de entreno-asistencia.js y seguimiento-semana.js -->
-  <script src="/progresion-series.js?v=20261222a"></script>
+  <script src="/progresion-series.js?v=20261226a"></script>
+  <!-- Seguimiento › Entrenamiento: el tablero (cómo viene, cómo progresa, novedades). DESPUÉS de seguimiento-tabs.js y progresion-series.js. -->
+  <script src="/seguimiento-entreno.js?v=20261226a"></script>
   <!-- Progreso de fuerza (sobrecarga por ejercicio y por patrón): en
        Seguimiento y en la ficha. DESPUÉS de entrenamiento.js. -->
   <script src="/progreso-fuerza.js?v=20261104"></script>
@@ -287,7 +290,7 @@
   <script src="/agente.js?v=20261223b"></script>
   <!-- El agente señala en la página lo que cambió o el cliente que nombra. DESPUÉS de agente.js -->
   <script src="/agente-marca.js?v=20261219a"></script>
-  <script src="/legible.js?v=20261223a"></script>
+  <script src="/legible.js?v=20261226a"></script>
   <script src="/journey.js?v=20261223a"></script>
   <script src="/marca-app.js?v=20261223b"></script>
   <!-- Íconos de línea en todo el CRM (en vez de emojis). -->

@@ -119,7 +119,7 @@ function smCalcular(D, dias, { fase, ini, fin, hoy }) {
   }
   const semanas = Number(fase.semanas) > 0 ? Number(fase.semanas) : null;
   const semana = Math.max(1, Math.floor((evtDia(corte) - evtDia(ini)) / 604800000) + 1);
-  return { fase, ini, fin, hoy, cerrado: fin < hoy, semana: semanas ? Math.min(semana, semanas) : semana, semanas, F, C, K };
+  return { dias, fase, ini, fin, hoy, cerrado: fin < hoy, semana: semanas ? Math.min(semana, semanas) : semana, semanas, F, C, K };
 }
 
 // ── El mensaje para el cliente ──────────────────────────────────────────

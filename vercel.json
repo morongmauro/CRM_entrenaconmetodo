@@ -1,5 +1,10 @@
 {
-  "git": { "deploymentEnabled": { "claude/*": false, "claude/**": false } },
+  "git": {
+    "deploymentEnabled": {
+      "claude/*": false,
+      "claude/**": false
+    }
+  },
   "framework": null,
   "buildCommand": null,
   "installCommand": null,
@@ -10,6 +15,32 @@
     {
       "path": "/api/cobros-cron",
       "schedule": "0 11 1 * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)\\.(js|css|svg|png|woff2)",
+      "has": [
+        {
+          "type": "query",
+          "key": "v"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }

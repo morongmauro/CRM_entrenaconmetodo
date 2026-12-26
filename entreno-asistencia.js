@@ -41,9 +41,17 @@ const asiDiasTxt = (dias) => (dias || []).slice().sort((a, b) => ASI_DIAS.indexO
 const asiTandas = (ids, n = 80) => { const t = []; for (let i = 0; i < ids.length; i += n) t.push(ids.slice(i, i + n)); return t; };
 
 // ─── Datos de un cliente (de un viaje, con caché corta) ─────────────────
-async function asiDatos(clienteId, force = false) {
+// Dos pantallas pidiendo lo mismo a la vez leen una sola vez.
+const _asiEnCurso = new Map();
+function asiDatos(clienteId, force = false) {
   const c = _asi.porCliente.get(clienteId);
-  if (c && !force && Date.now() - c.t < ASI_VIGENCIA_MS) return c.datos;
+  if (c && !force && Date.now() - c.t < ASI_VIGENCIA_MS) return Promise.resolve(c.datos);
+  if (!force && _asiEnCurso.has(clienteId)) return _asiEnCurso.get(clienteId);
+  const p = asiLeerDatos(clienteId).finally(() => { if (_asiEnCurso.get(clienteId) === p) _asiEnCurso.delete(clienteId); });
+  _asiEnCurso.set(clienteId, p);
+  return p;
+}
+async function asiLeerDatos(clienteId) {
 
   const { data: fases } = await sb.from('fases')
     .select('id, nombre, fecha_inicio, semanas, orden, estado, visible_cliente, created_at')

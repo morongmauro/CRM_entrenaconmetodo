@@ -2,7 +2,8 @@
 // Cada pantalla trae sus propios tamaños y alineaciones; en vez de corregirlas
 // una por una, esto revisa lo que se pinta en #view y en las ventanas:
 //
-//  1. Letra: ningún texto por debajo de 13,5 px (12 → 13,5 · 13 → 14,5).
+//  1. Letra: todo el texto de trabajo sube un escalón, con mínimo 14,5 px
+//     (12 → 14,5 · 13 → 15 · 14 → 15,5 · 15 → 16). Los títulos no cambian.
 //  2. Botones junto a su título: en filas anchas (≥ 760 px) los botones no se
 //     van al otro extremo de la pantalla; quedan a 24 px de su título.
 //  3. Qué se toca y qué no:
@@ -13,19 +14,27 @@
 // Marca lo que ya revisó (data-lg) para no tocarlo dos veces.
 (function () {
   const ANCHA = 760;
-  const MIN = 13.5;
+  const ESCALA = [[12.1, 14.5], [13.4, 15], [14.6, 15.5], [15.6, 16]];   // hasta → queda
   const SALTA = 'svg, svg *, .tq-dia, .em-side, .em-side *, input, select, textarea, option, canvas, [data-lg-no], [data-lg-no] *';
   const esClic = (el) => el.hasAttribute('onclick') || el.getAttribute('role') === 'button';
   const azul = (c) => { const m = c.match(/\d+(\.\d+)?/g); if (!m) return false; const [r, g, b] = m.map(Number); return b > 150 && b - r > 70 && b - g > 30; };
 
   function letra(el, cs) {
     const fs = parseFloat(cs.fontSize);
-    if (!(fs > 0) || fs >= MIN) return;
+    if (!(fs > 0) || fs > 15.6) return;
+    // Ya subido (vuelve a mirarse cuando cambia de clase): no se sube dos veces.
+    if (el.dataset.lgFs && Math.abs(parseFloat(el.dataset.lgFs) - fs) < 0.2) return;
+    // El tablero de Entrenamiento ya trae sus tamaños.
+    if (el.closest('[data-se]') && fs >= 13.9) return;
     // Solo lo que tiene texto propio (no contenedores vacíos).
     let propio = false;
     for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { propio = true; break; }
     if (!propio) return;
-    const nuevo = fs <= 12 ? MIN : fs < 13.5 ? 14.5 : fs;
+    // En la tabla de Toques y en la nota de la mesa hay poco ancho: sube menos.
+    if (el.closest('.prg-t:not(.prg-c)') && fs >= 13.4) return;
+    if (el.closest('.prg-c') && fs >= 12) { el.dataset.lgFs = 13.5; el.style.setProperty('font-size', '13.5px', 'important'); return; }
+    const nuevo = el.closest('.tq-tabla') ? Math.max(14, fs) : ESCALA.find(x => fs <= x[0])[1];
+    el.dataset.lgFs = nuevo;
     el.style.setProperty('font-size', nuevo + 'px', 'important');
   }
 

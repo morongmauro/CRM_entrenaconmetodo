@@ -91,6 +91,8 @@ for (const [tag, w, h] of [['ancho', 1600, 1000], ['telefono', 390, 844]].filter
   await p.evaluate(() => segIr('c0'));
   await p.locator('[data-st-tabs]').waitFor({ timeout: 15000 });
   await p.locator('[data-st-tab-btn="entreno"]').click();
+  // El tablero nuevo va primero; esta tabla completa (ciclos, otros ejercicios) está en «Gráficas de fuerza».
+  await p.locator('[data-se-mas="graficas"]').click({ timeout: 15000 });
   const det = p.locator('[data-prg-det]');
   await det.locator('[data-prg-tabla]').waitFor({ timeout: 15000 });
   await p.locator('[data-prg-fila="e1"]').click(); await p.waitForTimeout(400);

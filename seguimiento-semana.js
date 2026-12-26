@@ -108,10 +108,15 @@ async function esLeer(c, lunes) {
     && f.fecha_inicio <= hasta && (!fin(f) || fin(f) >= desdePlan));
   const rutinas = vigentes.length ? (await leer(sb.from('rutinas').select('*').in('fase_id', vigentes.map(f => f.id)))) || [] : [];
   const planes = [];
+  // Lo movido de todos los ciclos a la vez (antes, uno esperaba al otro).
+  const cambiosDe = new Map(await Promise.all(vigentes.map(async f => {
+    let x = { movimientos: [], extras: [], quitados: [] };
+    if (typeof fzDb !== 'undefined') { try { x = await fzDb.cambios(f.id); } catch (e) { /* sin tablas: el plan semanal */ } }
+    return [f.id, x];
+  })));
   for (const f of vigentes) {
     const rs = rutinas.filter(r => r.fase_id === f.id && !r.archivada);
-    let cambios = { movimientos: [], extras: [], quitados: [] };
-    if (typeof fzDb !== 'undefined') { try { cambios = await fzDb.cambios(f.id); } catch (e) { /* sin tablas: el plan semanal */ } }
+    const cambios = cambiosDe.get(f.id);
     const porId = Object.fromEntries(rs.map(r => [r.id, r]));
     const extras = (cambios.extras || []).filter(x => porId[x.rutina_id]).map(x => ({ fecha: String(x.fecha).slice(0, 10), rutina: porId[x.rutina_id], origen: x.origen || 'cliente' }));
     const { porDia } = entRepartirRutinas(f, rs);

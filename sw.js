@@ -6,7 +6,7 @@
 // el resultado era el clásico "aprieto un botón y no hace nada… y al rato sí".
 // Ahora la red tiene 3,5 s; pasados esos, se sirve lo que haya en caché y la
 // respuesta de red, cuando llegue, solo se guarda para la próxima.
-const CACHE = 'ecm-crm-v5';
+const CACHE = 'ecm-crm-v6';
 const TIMEOUT_RED = 3500;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -23,6 +23,26 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // Solo GET del propio dominio; las llamadas a Supabase van siempre a la red
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+
+  // Los archivos con versión (app.js?v=…) no cambian nunca: si ya están
+  // guardados se usan al instante, sin preguntarle al servidor. Eran más de
+  // 90 preguntas en cada carga. Uno nuevo trae otra versión y se descarga.
+  if (url.searchParams.has('v') || url.pathname.startsWith('/fonts/')) {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const ya = await cache.match(e.request);
+      if (ya) return ya;
+      const res = await fetch(e.request);
+      if (res && res.ok) {
+        // La versión anterior del mismo archivo sobra.
+        const copia = res.clone();
+        cache.keys().then(ks => Promise.all(ks.filter(k => { const u = new URL(k.url); return u.pathname === url.pathname && u.search !== url.search; }).map(k => cache.delete(k))))
+          .then(() => cache.put(e.request, copia)).catch(() => {});
+      }
+      return res;
+    })());
+    return;
+  }
 
   e.respondWith((async () => {
     const red = fetch(e.request).then(res => {

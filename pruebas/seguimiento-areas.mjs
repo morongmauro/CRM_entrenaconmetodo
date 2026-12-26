@@ -287,9 +287,12 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   if (tag === 'ancho') { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(CAPTURAS, 'seguimiento-resumen.png') }); }
   // Entrenamiento: sus rutinas y «Ver / editar rutinas» (se construyen en Rutinas).
   await tab('entreno');
-  await p.locator('[data-st-ver-rutinas]').waitFor({ timeout: 8000 }).catch(() => {});
-  ok(`${tag} · entrenamiento: sus rutinas con «Ver / editar rutinas»`, await p.locator('[data-st-rutinas] [data-st-ver-rutinas]').isVisible().catch(() => false));
+  // El tablero nuevo trae lo principal; lo de antes sale con «Ver también».
+  await p.locator('[data-se-rutinas]').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(`${tag} · entrenamiento: sus rutinas con «Ver / editar rutinas»`, await p.locator('[data-se-rutinas]').isVisible().catch(() => false));
+  await p.locator('[data-se-mas="graficas"]').click();
   ok(`${tag} · entrenamiento: sin lo de comida en el cumplimiento`, !(await p.locator('[data-sr-macros]').isVisible()) && !(await p.locator('[data-es-comida]').isVisible()) && await p.locator('#sa-fuerza').isVisible());
+  await p.locator('[data-se-mas="mover"]').click();
   await p.locator('[data-st-entcal] .ent-celda').first().waitFor({ timeout: 10000 }).catch(() => {});
   ok(`${tag} · entrenamiento: su calendario del ciclo (el mismo de Rutinas)`, (await p.locator('[data-st-entcal] .ent-celda').count()) >= 28 && await p.locator('[data-st-entcal] .ent-mes').isVisible().catch(() => false));
   if (tag === 'ancho') await p.locator('[data-st-entcal]').screenshot({ path: path.join(CAPTURAS, 'seguimiento-entreno-cal.png') }).catch(() => {});
