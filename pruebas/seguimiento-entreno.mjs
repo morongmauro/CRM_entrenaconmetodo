@@ -31,7 +31,7 @@ const falso = fs.readFileSync(path.join(import.meta.dirname, 'arnes', 'supabase-
 const iso = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + n); return d.toISOString().slice(0, 10); };
 const HOY = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); return d.toISOString().slice(0, 10); })();
 const EJ = [['e1', 'Barbell Bench Press', 'Press banca con barra', 'empuje_horizontal'], ['e2', 'Cable Fly', 'Aperturas en polea', 'empuje_horizontal'], ['e3', 'Barbell Back Squat', 'Sentadilla con barra', 'rodilla'], ['e4', 'Romanian Deadlift', 'Peso muerto rumano', 'cadera'], ['e5', 'Lat Pulldown', 'Jalón al pecho', 'traccion_vertical'], ['e6', 'Seated Cable Row', 'Remo sentado en polea', 'traccion_horizontal'], ['e7', 'Bulgarian Split Squat', 'Sentadilla búlgara', 'rodilla'], ['e8', 'Cat Cow', 'Gato camello', 'movilidad']]
-  .map(([id, nombre, alias, patron]) => ({ id, user_id: 'coach-1', nombre, alias, patron, tipo: 'fuerza', segmento: 'tren_superior', musculos: [], archivado: false, video_fuente: 'ninguno' }));
+  .map(([id, nombre, alias, patron]) => ({ id, user_id: 'coach-1', nombre, alias, patron, tipo: 'fuerza', segmento: 'tren_superior', musculos: [], archivado: false, video_fuente: id === 'e8' ? 'ninguno' : 'youtube', video_ref: id === 'e8' ? null : `yt${id}` }));
 // Ciclo 18: 4 semanas; Ciclo 19: va en la semana 5 de 6. L Push · X Lower · V Pull
 const INI = -28, S0 = -56;
 const RUT = { L: ['Push', ['e1', 'e2', 'e8']], X: ['Lower', ['e3', 'e4', 'e7']], V: ['Pull', ['e5', 'e6']] }, OFF = { L: 0, X: 2, V: 4 };
@@ -41,7 +41,8 @@ const REPS = { e1: [12, 11, 10, 9], e2: [12, 12, 12], e3: [10, 9, 8], e4: [12, 1
 function tablas() {
   const ej = new Map(EJ.map(e => [e.id, e])), sesiones = [], series_log = [];
   for (let w = 0; w < 9; w++) for (const d of ['L', 'X', 'V']) {
-    const fecha = iso(S0 + w * 7 + OFF[d]);
+    // Semana 5: el Lower del miércoles lo movió al jueves en su app. Semana 4: el Pull lo hizo el sábado.
+    const fecha = iso(S0 + w * 7 + OFF[d] + (`${w}${d}` === '5X' || `${w}${d}` === '4V' ? 1 : 0));
     if (fecha > HOY || (fecha === HOY && d === 'L') || FALTA.has(`${w}${d}`)) continue;
     const f = w < 4 ? 'f0' : 'f1', id = `s${w}${d}`;
     sesiones.push({ id, user_id: 'coach-1', cliente_id: 'c0', fecha, estado: 'completada', rutina_id: f + d, fase_id: f, origen: 'cliente', rpe: 7 + ((w + OFF[d]) % 3), created_at: fecha + 'T14:00:00Z', rutinas: { nombre: RUT[d][0] } });
@@ -58,6 +59,12 @@ function tablas() {
     notas_cliente: [nota('n1', 'salud', 'abierto', 'Le molesta la rodilla derecha al bajar en sentadilla.', -5), nota('n2', 'viaje', 'abierto', 'Se va a la playa el puente.', -6, { desde: iso(9), hasta: iso(13) }), nota('n3', 'conversacion', 'cerrado', 'Dice que los viernes sale tarde del trabajo y llega sin energía al gimnasio.', -13), nota('n4', 'fijo', 'abierto', 'Prefiere entrenar en la mañana.', -90), nota('n5', 'conversacion', 'cerrado', 'Está contenta con el ciclo, siente que tiene más fuerza en banca.', -20), nota('n6', 'pendiente', 'abierto', 'Mandarle ideas de desayuno sin huevo.', -5)],
     notas_entreno: [{ id: 'ne1', user_id: 'coach-1', cliente_id: 'c0', texto: '¿El búlgaro lo puedo cambiar? Me cuesta el equilibrio.', ejercicio_id: 'e7', ejercicios: ej.get('e7'), leida_en: null, created_at: iso(-5) + 'T18:00:00Z' }, { id: 'ne2', user_id: 'coach-1', cliente_id: 'c0', texto: 'Hoy subí a 65 y salió bien.', ejercicio_id: 'e1', ejercicios: ej.get('e1'), leida_en: iso(-6), created_at: iso(-7) + 'T18:00:00Z' }],
     comentarios_coach: [{ id: 'cc1', user_id: 'coach-1', cliente_id: 'c0', texto: 'Baja más lento la barra, cuenta 3 segundos.', ejercicio_id: 'e1', tipo: 'una_vez', creado_en: iso(-14) + 'T13:00:00Z', leido_en: iso(-13) }],
+    rutina_movimientos: [{ id: 'm1', cliente_id: 'c0', fase_id: 'f1', rutina_id: 'f1X', desde: iso(-19), hasta: iso(-18), origen: 'cliente', created_at: iso(-19) + 'T10:00:00Z' }], rutina_extras: [], rutina_dias_quitados: [], eventos: [], evento_registros: [],
+    // De vacaciones martes y miércoles de la semana 1 del ciclo; viaje en la última.
+    ausencias: [{ id: 'a1', cliente_id: 'c0', desde: iso(-27), hasta: iso(-26), motivo: 'vacaciones', origen: 'cliente', anulada_en: null }, { id: 'a2', cliente_id: 'c0', desde: iso(9), hasta: iso(13), motivo: 'viaje', origen: 'cliente', anulada_en: null }], bienestar: [],
+    actividades_catalogo: [{ slug: 'cinta', nombre: 'Caminadora', categoria: 'cardio', activo: true, orden: 1 }, { slug: 'caminata', nombre: 'Caminata', categoria: 'cardio', activo: true, orden: 2 }, { slug: 'otro', nombre: 'Otra', categoria: 'otro', activo: true, orden: 9 }],
+    actividades: [['caminata', null, 40, -20], ['cinta', null, 20, -14], ['otro', 'Fútbol', 60, -9], ['caminata', null, 35, -4]].map(([tipo, titulo, duracion_min, d], i) => ({ id: 'ac' + i, cliente_id: 'c0', tipo, titulo, duracion_min, fecha: iso(d), evento_id: null, created_at: iso(d) + 'T20:00:00Z' })),
+    videos_tecnica: [{ id: 'v1', cliente_id: 'c0', ejercicio_id: 'e6', ejercicio_nombre: 'Remo sentado en polea', estado: 'recibido', pedido_en: iso(-9), created_at: iso(-9) + 'T10:00:00Z' }, { id: 'v2', cliente_id: 'c0', ejercicio_id: 'e3', ejercicio_nombre: 'Sentadilla con barra', estado: 'pedido', pedido_en: iso(-4), created_at: iso(-4) + 'T10:00:00Z' }, { id: 'v3', cliente_id: 'c0', ejercicio_id: 'e1', ejercicio_nombre: 'Press banca con barra', estado: 'mejorar', nota: 'Baja más controlado', pedido_en: iso(-20), revisado_en: iso(-15), created_at: iso(-20) + 'T10:00:00Z' }],
     comunidad_posts: [], comunidad_reacciones: [], comunidad_comentarios: [], comunidad_vistas: [],
   };
 }
@@ -108,19 +115,38 @@ for (const [tag, w, h] of [['ancho', 1720, 1050], ['telefono', 390, 844]].filter
   ok(`${tag} · cumplimiento: %, rutinas, por rutina y contra el ciclo anterior`, /\d+ % \d+ de \d+ rutinas/.test(t) && /contra Ciclo 18/.test(t) && /Push/.test(t) && /Pull/.test(t), t);
   ok(`${tag} · lectura: el día que falla y qué proponerle`, /falla los viernes \(\d de \d\)\. Propónle/.test(t) || /Pull es la que más se salta/.test(t), t);
   const cel = await p.locator('[data-se-dia]').first().boundingBox();
-  ok(`${tag} · el calendario es chico (cada día ≤ 34 px)`, cel.width <= 34 && cel.height <= 34, JSON.stringify(cel));
+  ok(`${tag} · cada día es compacto (≤ 88 × 84 px)`, cel.width <= 88 && cel.height <= 84, JSON.stringify(cel));
   await p.locator('[data-se-dia]').first().click();
-  ok(`${tag} · al tocar un día, dice qué pasó`, /Push, hecha · esfuerzo/.test(await limpio(p.locator('[data-se-det]'))));
+  ok(`${tag} · al tocar un día, dice qué pasó`, /hizo Push · esfuerzo/.test(await limpio(p.locator('[data-se-det]'))));
+  { const de = async (n) => { const f = await p.evaluate((x) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + x); return d.toISOString().slice(0, 10); }, n); const c = p.locator(`[data-se-dia="${f}"]`); return `${await limpio(c)} | ${await c.getAttribute('title')}`; };
+    const D = { hecho: await de(-28), vac: await de(-26), de: await de(-19), a: await de(-18), otro: await de(-24), sab: await de(-23), dos: await de(-14), solo: await de(-20), falto: await de(-3 - 7), viaje: await de(9) };
+    ok(`${tag} · calendario: dice la rutina`, /Push/.test(D.hecho) && /Pull/.test(D.falto) && /sin hacer/.test(D.falto), JSON.stringify(D));
+    ok(`${tag} · calendario: vacaciones y viaje, sin contar como falta`, /Vacaciones/.test(D.vac) && /Lower no le cuenta como falta/.test(D.vac) && /Viaje/.test(D.viaje), JSON.stringify(D));
+    ok(`${tag} · calendario: la que movió, de dónde a dónde`, /Lower → jue/.test(D.de) && /la movió al/.test(D.de) && /Lower del mié/.test(D.a) && /Pull → sáb/.test(D.otro) && /Pull del vie/.test(D.sab), JSON.stringify(D));
+    ok(`${tag} · calendario: cardio y deporte`, /Push Caminadora/.test(D.dos) && /además: Caminadora 20 min/.test(D.dos) && /Caminata 40 min/.test(D.solo), JSON.stringify(D));
+    const l = await limpio(p.locator('[data-se-puntos]'));
+    ok(`${tag} · lectura: fuera, lo que movió y lo que hizo además`, /vacaciones, .* no le cuenta como falta/.test(l) && /2 rutinas de día y las hizo todas/.test(l) && /hizo 4 actividades: Caminata ×2/.test(l), l); }
   t = await limpio(p.locator('[data-se-2]'));
   ok(`${tag} · progreso: cuántos mejoran, récord, estancado y el que se salta`, /Mejora en \d de \d ejercicios; el que más, Remo sentado en polea/.test(t) && /Récord/.test(t) && /Se salta Sentadilla búlgara/.test(t), t.slice(0, 500));
   ok(`${tag} · movilidad aparte`, /Movilidad y calentamiento 1/.test(t) && !/Gato camello/.test(t));
   t = await limpio(p.locator('[data-se-ejd]'));
-  ok(`${tag} · el ejercicio: lo mandado, su marca, qué hacer y sus últimas 4 veces`, /Le mandaste \d × 8-12/.test(t) && /Su mejor marca/.test(t) && /Qué hacer:/.test(t) && await p.locator('[data-se-ejd] thead th').count() === 5, t.slice(0, 400));
+  ok(`${tag} · el ejercicio: lo mandado, su marca, qué hacer y sus últimas 4 veces`, /Le mandaste \d × 8-12/.test(t) && /Su mejor marca/.test(t) && /Qué hacer/.test(t) && await p.locator('[data-se-ejd] thead th').count() === 5, t.slice(0, 400));
+  ok(`${tag} · el ejercicio: veces en el ciclo y por qué faltó`, /En este ciclo Lo ha hecho 3 de 5 veces\. 2 veces no hizo la rutina/.test(t), t);
+  ok(`${tag} · el ejercicio: su video, por revisar`, /Su video por revisar Ya te lo mandó/.test(t), t);
+  await p.locator('[data-se-ejd] [data-se-ver]').click();
+  ok(`${tag} · tocar la foto abre el video`, /embed\/yte6/.test(await p.locator('[data-video-grande] iframe').getAttribute('src')));
+  await p.locator('[data-vg-cerrar]').click();
+  await p.locator('[data-se-ej="e5"]').click();
+  ok(`${tag} · si nunca lo pediste, lo dice y se pide ahí`, /Nunca le has pedido video/.test(await limpio(p.locator('[data-se-vid]'))));
+  await p.locator('[data-se-vid] button').click(); await p.locator('[data-vt-menu-pedir]').click(); await p.waitForTimeout(900);
+  ok(`${tag} · al pedirlo queda «por llegar» sin recargar`, /por llegar Se lo pediste/.test(await limpio(p.locator('[data-se-vid]'))), await limpio(p.locator('[data-se-vid]')));
+  if (await p.locator('#modal-box').isVisible().catch(() => false)) await p.evaluate(() => closeModal());
+  await p.locator('[data-se-ej="e6"]').click();
   await p.locator('[data-se-mas-his]').click();
   t = await limpio(p.locator('[data-se-3]'));
   ok(`${tag} · novedades: salud con qué hacer, sin responder, viaje y el historial mezclado`, /Pregúntale cómo sigue antes de subir carga en los ejercicios de pierna/.test(t) && /Sin responder/.test(t) && /Viaje/.test(t) && /Hablaron/.test(t) && /Te escribió/.test(t) && /Le dijiste/.test(t), t.slice(0, 900));
   const chicas = await p.evaluate(() => [...document.querySelectorAll('[data-se] *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13.9).map(e => e.className + ':' + e.textContent.slice(0, 20) + ':' + getComputedStyle(e).fontSize).slice(0, 8));
-  ok(`${tag} · ninguna letra de menos de 14 px`, !chicas.filter(x => !/se-c /.test(x)).length, JSON.stringify(chicas));
+  ok(`${tag} · ninguna letra de menos de 14 px`, !chicas.filter(x => tag !== 'telefono' || !/^se-(n|rt|x|a):/.test(x)).length, JSON.stringify(chicas));
   ok(`${tag} · sin scroll de lado`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   ok(`${tag} · lo de antes no estorba, sigue en «Ver también»`, await p.evaluate(() => ['[data-st-entcal]', '#sa-pedi', '#sa-fuerza', '.sr-top', '[data-st-rutinas]'].every(q => { const e = document.querySelector(q); return !e || !e.offsetParent; })));
   await p.locator('[data-se-dia]').first().click(); await p.mouse.move(5, 5);

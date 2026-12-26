@@ -29,9 +29,12 @@
 
   // ── 1. Cómo viene ───────────────────────────────────────────────────────
   const hizo = (d) => d.fuerza === 'hecho' || d.fuerza === 'cubierto';
+  // Le tocaba y ya pasó (los días de vacaciones o viaje no cuentan).
+  const conto = (d) => d.plan && d.fuerza !== 'pendiente' && d.fuerza !== 'fuera';
+  const motivo = (a) => (a && typeof ausMotivo === 'function' ? ausMotivo(a.motivo) : 'Fuera');
   function porRutina(M) {
     const r = new Map();
-    M.dias.filter(d => d.plan && d.fuerza !== 'pendiente').forEach(d => {
+    M.dias.filter(conto).forEach(d => {
       const k = String(d.plan.id), x = r.get(k) || { nombre: rutN(d.plan), de: 0, si: 0 };
       x.de++; if (hizo(d)) x.si++; r.set(k, x);
     });
@@ -40,7 +43,7 @@
   // El día en que más falla: al menos 2 faltas y 4 de cada 10 veces.
   function diaFlojo(M) {
     const m = {};
-    M.dias.filter(d => d.plan && d.fuerza !== 'pendiente').forEach(d => { const x = (m[d.cod] ||= { cod: d.cod, de: 0, no: 0 }); x.de++; if (!hizo(d)) x.no++; });
+    M.dias.filter(conto).forEach(d => { const x = (m[d.cod] ||= { cod: d.cod, de: 0, no: 0 }); x.de++; if (!hizo(d)) x.no++; });
     return Object.values(m).filter(x => x.no >= 2 && x.no / x.de >= 0.4).sort((a, b) => b.no - a.no)[0] || null;
   }
   function esfuerzo(M) {
@@ -50,9 +53,10 @@
   // La frase de arriba y los puntos: qué pasa hoy, cómo va y qué hacer.
   function lecturaCiclo(M, A, n) {
     const p = [], hoy = M.hoy, d0 = M.dias.find(d => d.f === hoy);
-    if (d0 && d0.plan) p.push(hizo(d0) ? ['Hoy', `ya hizo <b>${esc(rutN(d0.plan))}</b>.`] : ['Hoy', `le toca <b>${esc(rutN(d0.plan))}</b>.`]);
+    if (d0 && d0.aus && !d0.ses.length) p.push(['Hoy', `está fuera (<b>${esc(motivo(d0.aus).toLowerCase())}</b>) hasta el ${corta(d0.aus.hasta)}.`]);
+    else if (d0 && d0.plan) p.push(hizo(d0) ? ['Hoy', `ya hizo <b>${esc(rutN(d0.plan))}</b>.`] : ['Hoy', `le toca <b>${esc(rutN(d0.plan))}</b>.`]);
     else if (d0) { const s = M.dias.find(d => d.f > hoy && d.plan); p.push(['Hoy', `descansa.${s ? ` Le toca <b>${esc(rutN(s.plan))}</b> el ${corta(s.f)}.` : ''}`]); }
-    const sem = M.dias.filter(d => d.f >= esLunes(hoy) && d.f <= evtSumarDias(esLunes(hoy), 6) && d.plan), si = sem.filter(hizo).length, no = sem.filter(d => d.fuerza === 'falto');
+    const sem = M.dias.filter(d => d.f >= esLunes(hoy) && d.f <= evtSumarDias(esLunes(hoy), 6) && d.plan && d.fuerza !== 'fuera'), si = sem.filter(hizo).length, no = sem.filter(d => d.fuerza === 'falto');
     if (!M.cerrado && sem.length) p.push(['Esta semana', `lleva <b>${si} de ${sem.length}</b> rutinas${no.length ? `; se saltó ${esc(lista(no.map(d => rutN(d.plan))))}` : ''}.`]);
     const f = diaFlojo(M);
     if (f) p.push(['Ojo', `falla los <b>${DIA[f.cod]}</b> (${f.no} de ${f.de}). Propónle pasar esa rutina a otro día.`]);
@@ -62,8 +66,17 @@
     if (e && e.ult.length === 3 && e.ult.every(x => x >= 9)) p.push(['Ojo', 'marcó esfuerzo 9 o 10 en sus últimos 3 entrenos. Baja carga o dale una semana suave.']);
     else if (e && e.n >= 3 && e.prom <= 5) p.push(['Idea', `su esfuerzo promedio es ${num(e.prom)} de 10: tiene espacio para subir carga.`]);
     const ult = [...M.dias].reverse().find(d => d.ses && d.ses.length);
-    if (!M.cerrado && ult && entre(ult.f, hoy) >= 5) p.push(['Ojo', `su último entreno fue hace <b>${entre(ult.f, hoy)} días</b>. Escríbele hoy.`]);
+    if (!M.cerrado && !(d0 && d0.aus) && ult && entre(ult.f, hoy) >= 5) p.push(['Ojo', `su último entreno fue hace <b>${entre(ult.f, hoy)} días</b>. Escríbele hoy.`]);
     if (!M.cerrado && M.semanas) { const q = entre(hoy, M.fin); if (q <= 10) p.push(['Prepara', `el ciclo ${q <= 0 ? 'termina <b>hoy</b>' : `termina en <b>${q} día${q === 1 ? '' : 's'}</b>`}. Ten listo el siguiente.`]); }
+    // Vacaciones, cambios de día y actividades: lo que explica el calendario.
+    [...new Map(M.dias.filter(d => d.aus).map(d => [`${d.aus.desde}|${d.aus.hasta}`, d.aus])).values()].forEach(a => {
+      const n = M.dias.filter(d => d.fuerza === 'fuera' && d.aus && d.aus.desde === a.desde && d.aus.hasta === a.hasta).length;
+      p.push(['Fuera', `${esc(motivo(a).toLowerCase())}, ${corta(a.desde)} al ${corta(a.hasta)}.${n ? ` ${n === 1 ? 'La rutina de esos días no le cuenta' : `Las ${n} rutinas de esos días no le cuentan`} como falta.` : ''}`]);
+    });
+    const mov = M.dias.filter(d => d.paso && d.quien !== 'coach'), bien = mov.filter(d => { const g = M.dias.find(x => x.f === d.paso); return g && g.ses.length; }).length;
+    if (mov.length) p.push(['Movió', `${mov.length === 1 ? '1 rutina' : `${mov.length} rutinas`} de día${bien === mov.length ? ` y ${mov.length === 1 ? 'la hizo' : 'las hizo todas'}` : `; hizo ${bien}`}: ${esc(lista(mov.slice(0, 3).map(d => `${rutN(d.base || d.plan)} del ${corta(d.f)} al ${corta(d.paso)}`)))}.`]);
+    const act = M.dias.flatMap(d => d.acts || []), cu = {}; act.forEach(a => { cu[a.n] = (cu[a.n] || 0) + 1; });
+    if (act.length) p.push(['Además', `${act.length === 1 ? 'hizo 1 actividad' : `hizo ${act.length} actividades`}: ${esc(lista(Object.entries(cu).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}${v > 1 ? ` ×${v}` : ''}`)))}.`]);
     const x = M.F.pct, delta = x != null && A && A.F.pct != null ? Math.round(x * 100) - Math.round(A.F.pct * 100) : null;
     const comp = delta == null ? '' : delta >= 5 ? `, mejor que el ciclo anterior (+${delta} puntos)` : delta <= -5 ? `, por debajo del ciclo anterior (${delta} puntos)` : ', igual que el ciclo anterior';
     const frase = x == null ? 'Todavía no le tocaba ninguna rutina en este ciclo.'
@@ -73,37 +86,67 @@
       : `${n} ${M.cerrado ? 'se quedó corto' : 'se está quedando'}: ${M.F.hechas} de ${M.F.plan} rutinas${comp}. Antes de cambiarle el plan, pregúntale qué se le atraviesa.`.replace('se quedó corto', 'se quedó por debajo');
     return { frase, puntos: p };
   }
+  // Un día en palabras: la rutina, qué pasó con ella y qué más hizo.
+  const DC = { L: 'lun', M: 'mar', X: 'mié', J: 'jue', V: 'vie', S: 'sáb', D: 'dom' };
+  const diaC = (f) => DC[evtCodigoDe(f)];
+  const corto = (n) => String(n || '').replace(/^(rutina|entreno|d[ií]a)\s*\d*\s*[·:\-–.]\s*/i, '');
+  const actTxt = (a) => `${a.n}${a.min ? ` ${a.min} min` : ''}${a.km ? ` · ${num(a.km)} km` : ''}`;
+  function queDia(d) {
+    const ses = d.ses || [], acts = d.acts || [], hechas = [...new Set(ses.map(x => (x.rutinas && x.rutinas.nombre) || (d.plan && d.plan.id === x.rutina_id && d.plan.nombre) || 'Entrenó'))];
+    const T = [corta(d.f)]; let e = 'nada', m = '', r = '', s2 = '';
+    if (ses.length) {
+      e = 'hecho'; m = '✓'; r = hechas.map(corto).join(' + '); T.push(`hizo ${lista(hechas)}`);
+      const otra = d.plan && !ses.some(x => x.rutina_id === d.plan.id);
+      if (d.vino) { s2 = `del ${diaC(d.vino)}`; T.push(`era la del ${corta(d.vino)}`); }
+      else if (otra && !d.paso) { s2 = `no ${corto(rutN(d.plan))}`; T.push(`le tocaba ${rutN(d.plan)}`); }
+      const rp = ses.map(x => Number(x.rpe)).find(x => x > 0); if (rp) T.push(`esfuerzo ${rp} de 10`);
+      const an = typeof entAnotadaDespues === 'function' ? ses.map(x => entAnotadaDespues(x, d.f)).find(Boolean) : ''; if (an) T.push(an.replace(' d ', ' días '));
+    } else if (d.fuerza === 'cubierto') { e = 'cubierto'; r = corto(rutN(d.plan)); s2 = d.paso ? `→ ${diaC(d.paso)}` : ''; T.push(`${rutN(d.plan)}: la hizo ${d.paso ? `el ${corta(d.paso)}` : 'otro día'}`); }
+    else if (d.aus) { e = 'aus'; r = motivo(d.aus); T.push(`${motivo(d.aus)} (${corta(d.aus.desde)} al ${corta(d.aus.hasta)})`); if (d.plan) T.push(`${rutN(d.plan)} no le cuenta como falta`); }
+    else if (d.plan) {
+      e = d.fuerza; r = corto(rutN(d.plan)) + (d.segunda ? ` + ${corto(rutN(d.segunda))}` : ''); m = e === 'falto' ? '×' : '';
+      T.push(`${rutN(d.plan)}: ${e === 'falto' ? 'sin hacer' : 'por hacer'}`);
+      if (d.vino) { s2 = `del ${diaC(d.vino)}`; T.push(`movida del ${corta(d.vino)}${d.quien === 'coach' ? ' por ti' : ''}`); }
+    } else if (d.base) {
+      e = 'movida'; r = corto(rutN(d.base)); s2 = d.paso ? `→ ${diaC(d.paso)}` : 'quitada';
+      T.push(d.paso ? `${rutN(d.base)}: ${d.quien === 'coach' ? 'la moviste' : 'la movió'} al ${corta(d.paso)}` : `${rutN(d.base)}: ${d.quien === 'coach' ? 'la quitaste' : 'dijo que no la hacía esa semana'}`);
+    }
+    if (e === 'nada' && !acts.length) T.push('descanso');
+    if (acts.length) { if (e === 'nada') e = 'act'; T.push(`además: ${lista(acts.map(actTxt))}`.replace(/^además: /, e === 'act' ? '' : 'además: ')); }
+    if ((d.actPend || []).length) T.push(`${d.f < _t.M.hoy ? 'no marcó' : 'tiene puesto'} ${lista(d.actPend)}`);
+    return { e, m, r, s: s2, a: acts.length ? `${acts[0].n}${acts.length > 1 ? ` +${acts.length - 1}` : ''}` : '', txt: T.join(' · ') };
+  }
   function calHTML(M) {
     const semanas = [];
     for (let l = esLunes(M.ini); l <= M.fin; l = evtSumarDias(l, 7)) semanas.push(l);
     const por = Object.fromEntries(M.dias.map(d => [d.f, d]));
     const cel = (f) => {
       const d = por[f]; if (!d) return '<i class="se-c se-fuera"></i>';
-      const e = d.plan ? d.fuerza : d.ses && d.ses.length ? 'hecho' : 'nada';
-      const cardio = d.cardio === 'hecho' ? ' se-cardio' : '';
-      const t = d.plan ? `${rutN(d.plan)}: ${{ hecho: 'hecha', cubierto: 'la hizo otro día', falto: 'sin hacer', pendiente: 'por hacer' }[e] || ''}` : e === 'hecho' ? 'Entrenó' : 'Descanso';
-      return `<button type="button" class="se-c se-${e}${f === M.hoy ? ' se-hoy' : ''}${cardio}${_t.dia === f ? ' on' : ''}" data-se-dia="${f}" onclick="seDia('${f}')" title="${esc(`${corta(f)} · ${t}`)}" aria-label="${esc(`${corta(f)}, ${t}`)}">${e === 'hecho' || e === 'cubierto' ? '✓' : e === 'falto' ? '×' : Number(f.slice(8))}</button>`;
+      const x = queDia(d);
+      return `<button type="button" class="se-c se-${x.e}${f === M.hoy ? ' se-hoy' : ''}${_t.dia === f ? ' on' : ''}" data-se-dia="${f}" onclick="seDia('${f}')" title="${esc(x.txt)}" aria-label="${esc(x.txt)}"><span class="se-n">${Number(f.slice(8))}${x.m ? `<b>${x.m}</b>` : ''}</span>${x.r ? `<span class="se-rt">${esc(x.r)}</span>` : ''}${x.s ? `<span class="se-x">${esc(x.s)}</span>` : ''}${x.a ? `<span class="se-a">${esc(x.a)}</span>` : ''}</button>`;
     };
     const filas = semanas.map((l, i) => {
-      const ds = [0, 1, 2, 3, 4, 5, 6].map(k => evtSumarDias(l, k)), con = ds.map(f => por[f]).filter(d => d && d.plan);
+      const ds = [0, 1, 2, 3, 4, 5, 6].map(k => evtSumarDias(l, k)), con = ds.map(f => por[f]).filter(d => d && d.plan && d.fuerza !== 'fuera');
       const ya = l <= M.hoy;
       return `<div class="se-sem${M.hoy >= l && M.hoy <= ds[6] ? ' se-actual' : ''}"><span>S${i + 1}</span>${ds.map(cel).join('')}<b>${con.length && ya ? `${con.filter(hizo).length}/${con.length}` : ''}</b></div>`;
     }).join('');
     const d = _t.dia && por[_t.dia];
-    const det = d ? `<b>${corta(d.f)}</b> · ${d.plan ? `${esc(rutN(d.plan))}, ${{ hecho: 'hecha', cubierto: 'la hizo otro día', falto: 'sin hacer', pendiente: 'por hacer' }[d.fuerza] || ''}` : d.ses && d.ses.length ? 'entrenó sin tenerlo en el plan' : 'descanso'}${d.ses && d.ses[0] && d.ses[0].rpe ? ` · esfuerzo ${d.ses[0].rpe} de 10` : ''}${d.cardio === 'hecho' ? ' · hizo cardio' : ''}`
-      : '<span class="se-ley"><i class="se-c se-hecho">✓</i> hecha</span><span class="se-ley"><i class="se-c se-falto">×</i> sin hacer</span><span class="se-ley"><i class="se-c se-pendiente"></i> por hacer</span><span class="se-ley"><i class="se-pt"></i> cardio</span>';
-    return `<div class="se-cal" data-se-cal><div class="se-sem se-dias"><span></span>${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}<b></b></div>${filas}<div class="se-det" data-se-det>${det}</div></div>`;
+    const L = [['hecho', 'hecha'], ['falto', 'sin hacer'], ['pendiente', 'por hacer'], ['cubierto', 'cambió de día', 1], ['act', 'cardio o deporte', 1], ['aus', 'vacaciones o viaje', 1]];
+    const hay = new Set(M.dias.map(x => queDia(x)).flatMap(x => [x.e === 'movida' ? 'cubierto' : x.e, x.a ? 'act' : '']));
+    const det = d ? (() => { const [f, ...o] = queDia(d).txt.split(' · '); return `<span><b>${f}</b> · ${esc(o.join(' · '))}</span>`; })()
+      : L.filter(([k, , op]) => !op || hay.has(k)).map(([k, t]) => `<span class="se-ley"><i class="se-c se-${k}"></i> ${t}</span>`).join('');
+    return `<div class="se-cal" data-se-cal data-lg-no><div class="se-sem se-dias"><span></span>${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}<b></b></div>${filas}<div class="se-det" data-se-det>${det}</div></div>`;
   }
   const colorDe = (x) => (x == null ? '#55534E' : x >= 0.85 ? '#2F7A45' : x >= 0.6 ? '#8A5A0C' : '#B4442F');
   const barra = (x, col) => `<span class="se-bar"><i style="width:${Math.min(100, Math.round((x || 0) * 100))}%;background:${col}"></i></span>`;
   function cumplHTML(M, A) {
     const cmp = (x, a) => { if (x == null || a == null) return ''; const d = Math.round(x * 100) - Math.round(a * 100); return `<span class="se-cmp ${d > 0 ? 'se-v' : d < 0 ? 'se-r' : ''}">${d > 0 ? `▲ +${d}` : d < 0 ? `▼ −${-d}` : '= igual'}${d ? ' puntos' : ''}</span> <span class="se-g">contra ${esc(smNombre(A.fase))} (${pct(a)})</span>`; };
     const e = esfuerzo(M);
-    return `<div class="se-cum" data-se-cum>
+    return `<div class="se-cum" data-se-cum><div>
       <div class="se-big" style="color:${colorDe(M.F.pct)}">${pct(M.F.pct)}</div>
       <div class="se-big-t"><b>${M.F.hechas} de ${M.F.plan} rutinas</b>${M.F.quedan ? ` · le quedan ${M.F.quedan}` : ''}</div>
       <div class="se-big-c">${cmp(M.F.pct, A && A.F.pct)}</div>
-      <div class="se-ruts">${porRutina(M).map(r => `<div class="se-rut"><span>${esc(r.nombre)}</span>${barra(r.si / r.de, colorDe(r.si / r.de))}<b>${r.si}/${r.de}</b></div>`).join('')}
+      </div><div class="se-ruts">${porRutina(M).map(r => `<div class="se-rut"><span>${esc(r.nombre)}</span>${barra(r.si / r.de, colorDe(r.si / r.de))}<b>${r.si}/${r.de}</b></div>`).join('')}
         ${M.C.plan ? `<div class="se-rut" data-se-cardio><span>Cardio</span>${barra(M.C.pct, '#46965A')}<b>${M.C.hechos}/${M.C.plan}</b></div>` : ''}
         ${e ? `<div class="se-rut"><span>Esfuerzo</span>${barra(e.prom / 10, '#5F6670')}<b>${num(e.prom)}</b></div>` : ''}</div>
     </div>`;
@@ -116,8 +159,8 @@
     const L = lecturaCiclo(M, A, n), i = _t.ciclo, u = ciclos.length - 1;
     const tog = u > 0 ? `<span class="se-tog"><button type="button" class="${i === u ? 'on' : ''}" data-se-ciclo="actual" onclick="seCiclo(${u})">Ciclo actual</button><button type="button" class="${i === u - 1 ? 'on' : ''}" data-se-ciclo="anterior" onclick="seCiclo(${u - 1})">Anterior</button></span>` : '';
     caja.innerHTML = `${cab('Cómo viene', L.frase, `<span class="se-g">${esc(smNombre(M.fase))}${M.semanas ? ` · ${M.cerrado ? `${M.semanas} semanas` : `semana ${M.semana} de ${M.semanas}`}` : ''} · ${corta(M.ini)} al ${corta(M.fin)}</span>${tog}`)}
-      <div class="se-g1">${calHTML(M)}${cumplHTML(M, A)}
-        <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span></li>`).join('')}</ul></div>`;
+      <div class="se-g1">${calHTML(M)}<div class="se-der">${cumplHTML(M, A)}
+        <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span></li>`).join('')}</ul></div></div>`;
   }
 
   // ── 2. Cómo progresa ────────────────────────────────────────────────────
@@ -130,6 +173,12 @@
     const faltan = [...new Set((d.lineas || []).filter(l => fase && faseDe.get(l.rutina_id) === fase.id && !nom.has(l.ejercicio_id)).map(l => l.ejercicio_id))];
     for (const ids of asiTandas(faltan)) { const { data } = await sb.from('ejercicios').select('id, nombre, alias').in('id', ids); (data || []).forEach(e => nom.set(e.id, e)); }
     const an = asiAnalizar(d, { faseId: fase && fase.id, ejercicios: [...nom.values()] });
+    // La foto y el video de cada uno, y en qué va el video que le pediste.
+    const media = new Map();
+    for (const ids of asiTandas([...nom.keys()])) { const { data } = await sb.from('ejercicios').select('id, nombre, alias, video_fuente, video_ref, video_path, video_inicio_seg, poster_url, poster_path').in('id', ids); (data || []).forEach(e => media.set(e.id, e)); }
+    if (entDb.firmarPosters) { try { await entDb.firmarPosters([...media.values()].map(m => m.poster_path).filter(Boolean)); } catch (e) { /* sin foto */ } }
+    _t.vids = typeof vtEtiquetasCliente === 'function' ? await vtEtiquetasCliente(_t.cid, true).catch(() => ({})) : {};
+    const C = fase ? await smLeer(_t.c, fase).catch(() => null) : null;
     const out = [];
     for (const a of an.porEj.values()) {
       const ej = nom.get(a.id); if (!ej) continue;
@@ -143,7 +192,12 @@
         : v && v.sube > v.baja ? 'subio' : a.tendencia === 'baja' || (v && v.baja > v.sube) ? 'bajo' : 'igual';
       const mejor = a.puntos.length ? a.puntos.reduce((m, p) => (p.valor > m.valor ? p : m)) : null;
       const rec = a.puntos.slice(-6), pri = rec[0];
-      out.push({ id: String(a.id), a, pr, veces, suave, est, mejor, nombre: entNombres(ej).grande || ej.nombre, sug: asiSugerencia(a, pr),
+      // En este ciclo: cuántas veces lo hizo de las que le tocaba, y por qué faltó.
+      const suyas = new Set((d.lineas || []).filter(l => l.ejercicio_id === a.id && fase && faseDe.get(l.rutina_id) === fase.id).map(l => l.rutina_id));
+      const enC = C ? veces.filter(z => dia10(z.fecha) >= C.ini && dia10(z.fecha) <= C.fin).length : 0;
+      const toco = C ? C.dias.filter(z => conto(z) && suyas.has(z.plan.id)).length : 0, rutH = C ? C.dias.flatMap(z => z.ses).filter(z => suyas.has(z.rutina_id)).length : 0;
+      const ciclo = pr && C ? { hizo: enC, de: Math.max(toco, enC), sinRut: Math.max(0, toco - Math.max(rutH, enC)), salto: Math.max(0, rutH - enC) } : null;
+      out.push({ id: String(a.id), ej: media.get(a.id) || ej, ciclo, a, pr, veces, suave, est, mejor, nombre: entNombres(ej).grande || ej.nombre, sug: asiSugerencia(a, pr),
         dkg: u && pri && u.kg && pri.kg ? u.kg - pri.kg : 0, drep: u && pri ? u.reps - pri.reps : 0, pct: u && pri && pri.valor ? u.valor / pri.valor - 1 : 0 });
     }
     return out.sort((x, y) => ORDEN.indexOf(x.est) - ORDEN.indexOf(y.est) || y.pct - x.pct || x.nombre.localeCompare(y.nombre));
@@ -162,7 +216,46 @@
     const p = [`Mejora en ${suben} de ${con.length} ejercicios${top ? `; el que más, <b>${esc(top.nombre)}</b>${top.dkg > 0 ? ` (+${num(top.dkg)} kg en sus últimas ${Math.min(6, top.a.puntos.length)} veces)` : top.drep > 0 ? ` (+${top.drep} reps)` : ''}` : ''}.`];
     if (de('estancado').length) p.push(`${de('estancado').length === 1 ? 'Está estancado' : 'Están estancados'}: <b>${esc(lista(de('estancado').slice(0, 3).map(x => x.nombre)))}</b>.`);
     if (de('salta').length) p.push(`Se salta <b>${esc(lista(de('salta').slice(0, 2).map(x => x.nombre)))}</b>.`);
+    const v = es.map(x => (vid(x) || {}).estado), n = (k) => v.filter(z => z === k).length;
+    const tv = [n('recibido') ? `<b>${n('recibido')} por revisar</b>` : '', n('pedido') ? `${n('pedido')} por llegar` : ''].filter(Boolean);
+    if (tv.length) p.push(`Videos: ${tv.join(' y ')}.`);
     return p.join(' ');
+  }
+  // Su video de técnica: qué pasó con el último que le pediste.
+  const vid = (x) => (_t.vids || {})[x.id] || (_t.vids || {})[`n:${x.nombre.toLowerCase()}`] || null;
+  const VID = { pedido: ['por llegar', 'n', 'Marcar que llegó'], recibido: ['por revisar', 'a', 'Revisar'], mejorar: ['a mejorar', 'r', 'Ver o pedir otro'], mal: ['a mejorar', 'r', 'Ver o pedir otro'], bien: ['bien', 'v', 'Ver o pedir otro'] };
+  function vidHTML(x) {
+    if (typeof vtEtiquetaMenu !== 'function') return '';
+    const v = vid(x), k = v && VID[v.estado], f = v && (v.revisado_en || v.updated_at || v.pedido_en);
+    const t = !v ? 'Nunca le has pedido video de este ejercicio.'
+      : v.estado === 'pedido' ? `Se lo pediste el ${corta(v.pedido_en)} (${vtHace(v.pedido_en)}) y no ha llegado.`
+      : v.estado === 'recibido' ? 'Ya te lo mandó. Falta que lo revises.'
+      : v.estado === 'bien' ? `Te lo mandó y quedó bien${f ? ` (${corta(f)})` : ''}.` : `Te lo mandó${f ? ` y lo revisaste el ${corta(f)}` : ''}: hay que corregir.`;
+    return `<div class="se-dato" data-se-vid><b>Su video</b><span>${k ? `<span class="se-tag se-t-${k[1]}">${k[0]}</span> ` : ''}${t}${v && v.nota ? ` «${esc(v.nota)}»` : ''} <button type="button" class="se-lk" onclick="seVidMenu('${esc(x.id)}')">${k ? k[2] : 'Pedir video'} ›</button></span></div>`;
+  }
+  function cicloTxt(x) {
+    const c = x.ciclo, t = x.veces.length;
+    if (!c) return `No está en su ciclo actual. ${t === 1 ? 'Lo ha hecho 1 vez' : `Lo ha hecho ${t} veces`} en total.`;
+    if (!c.de) return `Todavía no le ha tocado en este ciclo.${t ? ` Antes lo hizo ${t} ${t === 1 ? 'vez' : 'veces'}.` : ''}`;
+    const q = [c.sinRut ? `${c.sinRut} ${c.sinRut === 1 ? 'vez' : 'veces'} no hizo la rutina` : '', c.salto ? `${c.salto} ${c.salto === 1 ? 'vez' : 'veces'} hizo la rutina pero no lo registró` : ''].filter(Boolean);
+    return `Lo ha hecho <b>${c.hizo} de ${c.de} ${c.de === 1 ? 'vez' : 'veces'}</b>.${q.length ? ` ${q.join(' y ').replace(/^./, z => z.toUpperCase())}.` : c.hizo ? ' No se ha saltado ninguna.' : ''}${t > c.hizo ? ` Con los ciclos anteriores, ${t} en total.` : ''}`;
+  }
+  const mini = (x, g) => {
+    const f = typeof entMiniatura === 'function' ? entMiniatura(x.ej) : null, v = typeof entTieneVideo === 'function' && entTieneVideo(x.ej);
+    const den = f ? `<img src="${esc(f)}" alt="" loading="lazy">` : '';
+    return v ? `<button type="button" class="se-mini${g ? ' se-mini-g' : ''}" data-se-ver="${esc(x.id)}" onclick="seVer('${esc(x.id)}')" title="Ver el video" aria-label="Ver el video de ${esc(x.nombre)}">${den}<i aria-hidden="true">▶</i></button>`
+      : f || !g ? `<span class="se-mini${g ? ' se-mini-g' : ''}">${den}</span>` : '<span class="se-mini se-mini-g se-mini-no">Sin video en tu galería</span>';
+  };
+  const bajo = (x) => { const v = vid(x), k = v && VID[v.estado]; return [x.ciclo && x.ciclo.de ? `${x.ciclo.hizo} de ${x.ciclo.de} en el ciclo` : '', k && v.estado !== 'bien' ? `video ${k[0]}` : ''].filter(Boolean).join(' · '); };
+  window.seVer = (id) => { const x = _t.ej.find(z => z.id === String(id)), e = x && x.ej; if (e) videoGrande(e.video_fuente === 'youtube' ? { yt: e.video_ref, inicio: e.video_inicio_seg, titulo: x.nombre } : { path: e.video_path, titulo: x.nombre }); };
+  window.seVidMenu = (id) => { const x = _t.ej.find(z => z.id === String(id)); if (x) vtEtiquetaMenu(_t.cid, x.id, x.nombre); };
+  if (typeof vtEtiquetaTermina === 'function') {
+    const fin = vtEtiquetaTermina;
+    vtEtiquetaTermina = async function (cid) {
+      const z = await fin.apply(this, arguments);
+      if (_t.cid === cid && _t.ejListo && document.querySelector('[data-se-2]')) { _t.vids = await vtEtiquetasCliente(cid, true).catch(() => ({})); pintarFuerza(); }
+      return z;
+    };
   }
   function pintarFuerza() {
     const caja = document.querySelector('[data-se-2]'); if (!caja || !_t.ejListo) return;
@@ -176,7 +269,7 @@
     const prev = caja.querySelector('.se-lista'), y = prev ? prev.scrollTop : 0;
     caja.innerHTML = `${cab('Cómo progresa', lecturaFuerza(pri))}
       <div class="se-fil">${f('todos', 'Todos', pri.length)}${cuenta.map(([k, n]) => f(k, EST[k][0], n)).join('')}${sua.length ? f('suave', 'Movilidad y calentamiento', sua.length) : ''}</div>
-      <div class="se-g2"><div class="se-lista">${ver.map(x => `<button type="button" class="se-ej${x.id === _t.id ? ' on' : ''}" data-se-ej="${esc(x.id)}" onclick="seEj('${esc(x.id)}')"><span class="se-ej-n"><b>${esc(x.nombre)}</b><small>${ultTxt(x)}</small></span>${chispa(x.a)}${tag(x.est)}</button>`).join('')}</div>
+      <div class="se-g2"><div class="se-lista">${ver.map(x => `<div class="se-ej${x.id === _t.id ? ' on' : ''}">${mini(x)}<button type="button" class="se-ej-b" data-se-ej="${esc(x.id)}" onclick="seEj('${esc(x.id)}')"><span class="se-ej-n"><b>${esc(x.nombre)}</b><small>${ultTxt(x)}</small>${bajo(x) ? `<small>${bajo(x)}</small>` : ''}</span>${chispa(x.a)}${tag(x.est)}</button></div>`).join('')}</div>
       <div class="se-ejd" data-se-ejd>${ejHTML(_t.ej.find(x => x.id === _t.id))}</div></div>`;
     const l = caja.querySelector('.se-lista'); if (l) l.scrollTop = y;
     caja.querySelectorAll('.prg-w').forEach(w => { w.scrollLeft = w.scrollWidth; });
@@ -186,7 +279,10 @@
     const p = x.pr, m = x.mejor;
     return `<div class="se-ejd-h"><b>${esc(x.nombre)}</b>${tag(x.est)}</div>
       <div class="se-g">${p ? `Le mandaste ${esc(p.series || '?')} × ${esc(p.reps || '?')}` : 'No está en el ciclo actual'}${m ? ` · Su mejor marca: <b>${m.kg ? `${num(m.kg)} kg × ${m.reps}` : `${m.reps} reps`}</b> (${corta(m.fecha)})` : ''}</div>
-      <p class="se-que"><b>Qué hacer:</b> ${esc(x.sug.txt)}</p>
+      <div class="se-ejd-t">${mini(x, true)}<div>
+        <div class="se-dato"><b>Qué hacer</b><span data-se-que>${esc(x.sug.txt)}</span></div>
+        <div class="se-dato" data-se-veces><b>${x.ciclo ? 'En este ciclo' : 'Veces'}</b><span>${cicloTxt(x)}</span></div>
+        ${vidHTML(x)}</div></div>
       ${x.veces.length ? prgTablaHTML(x.veces.slice(-4)) : '<div class="se-g">Todavía no registra series.</div>'}
       ${x.veces.length > 4 ? `<button type="button" class="se-lk" onclick="prgVerTodas('${esc(_t.cid)}','${esc(x.id)}')">Ver sus ${x.veces.length} veces ›</button>` : ''}`;
   }
@@ -322,29 +418,38 @@
     .se-tog button,.se-fil button{border:0;background:none;padding:6px 0;font:inherit;font-size:15px;font-weight:600;color:#55534E;cursor:pointer;border-bottom:3px solid transparent}
     .se-tog button:hover,.se-fil button:hover{color:#1F1F1F}.se-tog .on,.se-fil .on{color:#1F1F1F!important;border-bottom-color:#F2C94C!important;font-weight:800!important}
     .se-fil i{font-style:normal;font-weight:600;color:#6E6A63}
-    .se-g1{display:grid;grid-template-columns:max-content minmax(210px,290px) minmax(260px,1fr);gap:20px 40px;align-items:start}
-    .se-sem{display:grid;grid-template-columns:30px repeat(7,32px) 36px;gap:4px;align-items:center;margin-bottom:4px}
+    .se-g1{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:20px 40px;align-items:start}
+    .se-cum{display:grid;grid-template-columns:max-content minmax(200px,320px);gap:0 36px;align-items:center;padding-bottom:12px;border-bottom:1px solid rgba(31,31,31,.12);margin-bottom:4px}
+    .se-sem{display:grid;grid-template-columns:28px repeat(7,88px) 34px;gap:4px;align-items:stretch;margin-bottom:4px}.se-sem>span,.se-sem>b{align-self:center}
     .se-sem>span{font-size:14px;color:#6E6A63;font-weight:600}.se-sem>b{font-size:14.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
     .se-actual>span{color:#1F1F1F;font-weight:800}.se-dias i{font-style:normal;text-align:center;font-size:14px;font-weight:600;color:#6E6A63}
-    .se-c{position:relative;width:32px;height:32px;border-radius:9px;border:0;background:none;display:grid;place-items:center;font:inherit;font-size:14px;font-style:normal;font-weight:600;color:#6E6A63;padding:0}
+    .se-c{min-height:46px;border-radius:10px;border:0;background:none;display:flex;flex-direction:column;justify-content:flex-start;gap:1px;font:inherit;font-size:14px;font-style:normal;font-weight:600;color:#6E6A63;padding:5px 6px;text-align:left;min-width:0;line-height:1.2}
     button.se-c{cursor:pointer}button.se-c:hover{box-shadow:0 0 0 2px rgba(31,31,31,.35)}
-    .se-hecho{background:#1F1F1F!important;color:#F2C94C!important;font-weight:800}.se-cubierto{background:#5F6670!important;color:#fff!important}
-    .se-falto{background:#FBE9E5!important;color:#B4442F!important;font-size:18px!important;font-weight:700}
+    .se-c span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.se-c .se-n{display:flex;justify-content:space-between;font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}.se-c .se-rt{font-size:14px;font-weight:700}.se-c .se-x{font-size:14px;font-weight:600}
+    .se-c .se-a{font-size:14px;font-weight:700;color:#24663A;background:#E1F0E4;border-radius:5px;padding:0 4px;margin:2px -3px 0;letter-spacing:-.01em}
+    .se-hecho{background:#1F1F1F!important;color:#fff!important}.se-hecho .se-n{color:#D6D3CB}.se-hecho .se-n b{color:#F2C94C}.se-hecho .se-x{color:#F2C94C}
+    .se-cubierto,.se-movida{background:#ECEAE4!important;color:#55534E!important}
+    .se-falto{background:#FBE9E5!important;color:#A03A27!important}.se-aus{background:#DFEAF9!important;color:#23528F!important}
+    .se-act .se-a{margin-top:0}
     .se-pendiente{box-shadow:inset 0 0 0 1.5px #B9B5AC;color:#1F1F1F}.se-hoy{outline:2px solid #F2C94C;outline-offset:1px}.se-c.on{box-shadow:0 0 0 2px #1F1F1F}
-    .se-cardio::after,.se-pt{content:'';width:7px;height:7px;border-radius:9px;background:#46965A}.se-cardio::after{position:absolute;right:-2px;top:-2px;border:1.5px solid #fff}
-    .se-det{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:#55534E;margin-top:10px;max-width:330px;min-height:22px}.se-ley{display:inline-flex;align-items:center;gap:6px}.se-ley .se-c{width:18px;height:18px;border-radius:5px;font-size:12px!important}
-    .se-pt{display:inline-block}
+    .se-det{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:#55534E;margin-top:10px;max-width:660px;min-height:22px}.se-ley{display:inline-flex;align-items:center;gap:6px}.se-ley .se-c{width:16px;height:16px;min-height:0;padding:0;border-radius:5px}.se-ley .se-act{background:#BFE0C6}
     .se-big{font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}.se-big-t{font-size:15.5px;margin-top:6px}.se-big-c{font-size:14.5px;margin-top:2px}.se-cmp{font-weight:700}.se-v{color:#2F7A45}.se-r{color:#B4442F}
-    .se-ruts{margin-top:14px;display:grid;gap:9px}.se-rut{display:grid;grid-template-columns:84px minmax(50px,1fr) 36px;gap:10px;align-items:center;font-size:15px}.se-rut>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.se-rut b{text-align:right;font-variant-numeric:tabular-nums}
+    .se-ruts{display:grid;gap:7px}.se-rut{display:grid;grid-template-columns:84px minmax(50px,1fr) 36px;gap:10px;align-items:center;font-size:15px}.se-rut>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.se-rut b{text-align:right;font-variant-numeric:tabular-nums}
     .se-bar{height:8px;border-radius:9px;background:#ECEAE4;overflow:hidden;display:block}.se-bar i{display:block;height:100%;border-radius:9px}
-    .se-pts{list-style:none;margin:0;padding:0;max-width:62ch}.se-pts li{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:9px 0;font-size:16px;line-height:1.4}.se-pts li+li{border-top:1px solid rgba(31,31,31,.08)}.se-pts li>b{font-weight:800}.se-p-ojo>b{color:#B4442F}.se-p-idea>b{color:#8A5A0C}
-    .se-g2{display:grid;grid-template-columns:minmax(330px,440px) minmax(0,720px);gap:18px 36px;align-items:start}
-    .se-lista{max-height:470px;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
-    .se-ej{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;border-radius:12px;padding:9px 10px;font:inherit;text-align:left;cursor:pointer;color:#1F1F1F}.se-ej:hover{background:rgba(31,31,31,.04)}.se-ej.on{background:#F3F1EB}
+    .se-pts{list-style:none;margin:0;padding:0;max-width:76ch}.se-pts li{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:6px 0;font-size:15.5px;line-height:1.4}.se-pts li+li{border-top:1px solid rgba(31,31,31,.08)}.se-pts li>b{font-weight:800}.se-p-ojo>b{color:#B4442F}.se-p-idea>b{color:#8A5A0C}
+    .se-g2{display:grid;grid-template-columns:minmax(400px,570px) minmax(0,760px);gap:18px 36px;align-items:start}
+    .se-lista{max-height:640px;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
+    .se-ej{display:flex;align-items:center;gap:10px;border-radius:12px;padding:6px 10px 6px 6px}.se-ej:hover{background:rgba(31,31,31,.04)}.se-ej.on{background:#F3F1EB}
+    .se-ej-b{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;padding:4px 0;font:inherit;text-align:left;cursor:pointer;color:#1F1F1F}
+    .se-mini{position:relative;flex:none;display:block;width:80px;aspect-ratio:16/9;border:0;border-radius:8px;overflow:hidden;background:#E6E3DC;padding:0}button.se-mini{cursor:pointer}.se-mini img{width:100%;height:100%;object-fit:cover;display:block}
+    .se-mini i{position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:99px;background:rgba(31,31,31,.72);color:#fff;font-style:normal;font-size:10px;display:grid;place-items:center;padding-left:2px}button.se-mini:hover i{background:#1F1F1F}
+    .se-mini-g{width:236px;border-radius:12px}.se-mini-g i{width:44px;height:44px;font-size:16px}.se-mini-no{display:grid;place-items:center;font-size:14px;color:#55534E;text-align:center;padding:8px}
+    .se-ejd-t{display:flex;gap:20px;align-items:flex-start;margin:12px 0 16px}.se-ejd-t>div{flex:1;min-width:0}
+    .se-dato{display:grid;grid-template-columns:112px 1fr;gap:10px;font-size:15.5px;line-height:1.4;padding:7px 0}.se-dato+.se-dato{border-top:1px solid rgba(31,31,31,.08)}.se-dato:first-child{padding-top:0}.se-dato .se-lk{padding:0 0 0 4px}
     .se-ej-n{flex:1;min-width:0}.se-ej-n b{display:block;font-size:16px;font-weight:700;line-height:1.25}.se-ej-n small{display:block}.se-sp{width:60px;height:24px;flex:none}
-    .se-ej>.se-tag{min-width:96px;text-align:center}.se-tag{flex:none;font-size:14px;font-weight:700;border-radius:7px;padding:3px 9px;line-height:1.3;white-space:nowrap}
+    .se-ej-b>.se-tag{min-width:96px;text-align:center}.se-tag{flex:none;font-size:14px;font-weight:700;border-radius:7px;padding:3px 9px;line-height:1.3;white-space:nowrap}
     .se-t-v{background:#E1F0E4;color:#24663A}.se-t-n{background:#FBE6D3;color:#8A3F0B}.se-t-r{background:#FBE3DE;color:#A03A27}.se-t-a{background:#DFEAF9;color:#23528F}.se-t-g{background:#EFEDE7;color:#4F4B44}
-    .se-ejd-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.se-ejd-h>b{font-size:20px;font-weight:800;letter-spacing:-.01em}.se-que{font-size:16px;margin:10px 0 12px;max-width:66ch}
+    .se-ejd-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.se-ejd-h>b{font-size:20px;font-weight:800;letter-spacing:-.01em}
     #view .se .prg-t th,#view .se .prg-t td span{font-size:14.5px!important}.se-ejd .prg-t{width:auto}.se-ejd .prg-t td b{font-size:17px}
     .se-g3{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.25fr);gap:20px 44px;align-items:start;max-width:1240px}
     #view .se h5{font-size:16px!important;font-weight:800!important;margin:0 0 4px;color:#1F1F1F;text-transform:none}
@@ -352,8 +457,8 @@
     .se-nov p,.se-his p{margin:0;font-size:16px;line-height:1.4;white-space:pre-line}.se-nov small{display:block}.se-his time{font-size:14.5px;color:#6E6A63;font-weight:600}
     .se-lk{border:0;background:none;padding:6px 0;font:inherit;font-size:15px;font-weight:600;color:#2752A8;cursor:pointer}.se-lk:hover{text-decoration:underline;text-underline-offset:3px}
     .se-ver{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.se-ver .on{background:#1F1F1F!important;color:#fff!important}
-    @media (max-width:1280px){.se-g1{grid-template-columns:max-content minmax(210px,1fr)}.se-pts{grid-column:1/-1}}
-    @media (max-width:600px){.se-ej svg{display:none}.se-ej{gap:8px}}@media (max-width:900px){.se{padding:0 16px}.se-g1,.se-g2,.se-g3{grid-template-columns:minmax(0,1fr)}.se-lista{max-height:none}.se-pts li{grid-template-columns:1fr;gap:0}.se-nov{grid-template-columns:1fr;gap:6px}.se-ejd{scroll-margin-top:70px}}`;
+    @media (max-width:1400px){.se-g1{grid-template-columns:minmax(0,1fr)}}
+    @media (max-width:1100px){.se-sem{grid-template-columns:repeat(7,minmax(0,1fr))}.se-sem>span,.se-sem>b{display:none}.se-g1{grid-template-columns:minmax(0,1fr)!important}.se-c{padding:4px}}@media (max-width:600px){.se-ej-b svg{display:none}.se-ej-b{gap:4px 8px;flex-wrap:wrap}.se-ej-b .se-ej-n{flex-basis:100%}.se-ej-b>.se-tag{min-width:0}.se-cum{grid-template-columns:minmax(0,1fr);gap:12px}.se-c .se-rt,.se-c .se-x,.se-c .se-a{font-size:12.5px;letter-spacing:-.02em;text-overflow:clip}.se-c .se-a{padding:0 2px}.se-ejd-t{flex-direction:column}.se-ejd-t>div{width:100%}.se-mini-g{width:100%}.se-dato{grid-template-columns:1fr;gap:0}.se-mini:not(.se-mini-g){width:64px}}@media (max-width:900px){.se{padding:0 16px}.se-g1,.se-g2,.se-g3{grid-template-columns:minmax(0,1fr)}.se-lista{max-height:none}.se-pts li{grid-template-columns:1fr;gap:0}.se-nov{grid-template-columns:1fr;gap:6px}.se-ejd{scroll-margin-top:70px}}`;
   document.head.appendChild(st);
   window._seT = _t;
 })();

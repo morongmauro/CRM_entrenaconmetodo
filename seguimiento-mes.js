@@ -57,10 +57,13 @@ async function smLeerYa(c, fase) {
   // semana trae solo 6 semanas de sesiones y 2 de cardio.
   const D = await esLeer(c, esLunes(corte));
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
-  const [ses, regs, acts] = await Promise.all([
-    leer(sb.from('sesiones').select('id, fecha, estado, rpe, rutina_id, fase_id').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte)),
+  const sesiones = (cols) => leer(sb.from('sesiones').select(cols).eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte));
+  const [ses, regs, acts, cat] = await Promise.all([
+    (async () => (await sesiones('id, fecha, estado, rpe, rutina_id, fase_id, origen, created_at, rutinas(nombre)')) || sesiones('id, fecha, estado, rpe, rutina_id, fase_id'))(),
     typeof evtDb !== 'undefined' ? evtDb.registros(c.id, ini).catch(() => null) : null,
     leer(sb.from('actividades').select('*').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', fin)),
+    typeof evtCatalogo === 'function' ? evtCatalogo().catch(() => []) : [],
+    typeof ausCargar === 'function' ? ausCargar().catch(() => null) : null,
   ]);
   const DM = { ...D, sesiones: ses || D.sesiones, registros: regs || D.registros, actividades: acts || D.actividades };
   const dias = [];
@@ -69,13 +72,52 @@ async function smLeerYa(c, fase) {
   for (let l = esLunes(ini); l <= fin; l = evtSumarDias(l, 7)) {
     esCalcular(DM, l, hoy).dias.forEach(d => { if (d.f >= ini && d.f <= fin) dias.push(d); });
   }
+  smContar(DM, dias, c, cat || []);
   return smCalcular(DM, dias, { fase, ini, fin, hoy });
+}
+
+// Lo que pasó cada día, para leerlo en el calendario: qué rutina hizo, si la
+// cambió de día (y a cuál), si estaba de vacaciones o de viaje, y su cardio o
+// deporte. Un día fuera sin entrenar queda «fuera»: no le cuenta como falta.
+function smContar(D, dias, c, cat) {
+  const dia10 = (x) => String(x || '').slice(0, 10);
+  const nombreAct = (a) => a.titulo || (cat.find(x => x.slug === a.tipo) || {}).nombre || String(a.tipo || 'Actividad').replace(/_/g, ' ');
+  const fuera = typeof ausDeCliente === 'function' ? ausDeCliente(c.id) : [];
+  const por = Object.fromEntries(dias.map(d => [d.f, d]));
+  const semana = (f) => { const l = esLunes(f); return [0, 1, 2, 3, 4, 5, 6].map(k => evtSumarDias(l, k)).filter(x => por[x]); };
+  dias.forEach(d => {
+    const p = D.planes.find(x => d.f >= x.fase.fecha_inicio && (!x.fin || d.f <= x.fin)), fn = p && p.rutinaDe;
+    const id = (r) => (r && r.id) || null;
+    if (fn && fn.base) {
+      const base = fn.base(d.f);
+      d.segunda = fn.segunda ? fn.segunda(d.f) : null;
+      if (id(d.plan) !== id(base)) {
+        d.quien = fn.quien ? fn.quien(d.f) : null;
+        d.base = base;
+        if (d.plan) d.vino = semana(d.f).find(g => g !== d.f && id(fn.base(g)) === d.plan.id && id(fn(g)) !== d.plan.id) || null;
+        if (base) d.paso = semana(d.f).find(g => g !== d.f && id(fn(g)) === base.id && id(fn.base(g)) !== base.id) || null;
+      }
+    }
+    // La hizo otro día sin moverla en el calendario.
+    if (d.fuerza === 'cubierto') {
+      const g = semana(d.f).find(x => x !== d.f && por[x].ses.some(s => s.rutina_id === d.plan.id) && id(por[x].plan) !== d.plan.id);
+      if (g) { d.paso = g; por[g].vino = d.f; }
+    }
+    d.aus = fuera.find(a => dia10(a.desde) <= d.f && dia10(a.hasta) >= d.f) || null;
+    if (d.aus && d.plan && (d.fuerza === 'falto' || d.fuerza === 'pendiente')) d.fuerza = 'fuera';
+    // Cardio y deporte: lo que registró y lo que tenía puesto en el calendario.
+    const suyas = (D.actividades || []).filter(a => dia10(a.fecha) === d.f), evs = (D.eventosPorFecha[d.f] || []).filter(e => e.tipo === 'actividad');
+    const marcado = (e) => (D.registros || []).some(r => r.estado === 'hecho' && r.evento_id === e.id && dia10(r.fecha) === d.f);
+    d.acts = [...suyas.map(a => ({ n: nombreAct(a), min: a.duracion_min || null, km: a.distancia_km || null })),
+      ...evs.filter(e => marcado(e) && !suyas.some(a => a.evento_id === e.id)).map(e => ({ n: e.titulo || 'Cardio', min: e.duracion_min || null }))];
+    d.actPend = evs.filter(e => !marcado(e) && !suyas.some(a => a.evento_id === e.id)).map(e => e.titulo || 'Cardio');
+  });
 }
 
 function smCalcular(D, dias, { fase, ini, fin, hoy }) {
   const dia10 = (x) => String(x || '').slice(0, 10);
   // Fuerza
-  const tocaban = dias.filter(d => d.plan && d.fuerza !== 'pendiente');
+  const tocaban = dias.filter(d => d.plan && d.fuerza !== 'pendiente' && d.fuerza !== 'fuera');
   const hechas = tocaban.filter(d => d.fuerza === 'hecho' || d.fuerza === 'cubierto');
   const F = {
     plan: tocaban.length, hechas: hechas.length,
