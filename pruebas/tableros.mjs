@@ -212,6 +212,23 @@ await p.locator('[data-tb-tabla="ent"]').waitFor({ timeout: 15000 });
 const ent = (await p.locator('[data-tb-tabla="ent"]').innerText()).replace(/\s+/g, ' ');
 ok('entrenamiento: ciclo, entrenos del periodo, cumplimiento del ciclo, esfuerzo y último entreno', /Ciclo 19/.test(ent) && /semana 4 de 8/.test(ent) && /Sin ciclo/.test(ent) && /7/.test(ent), ent.slice(0, 400));
 ok('entrenamiento: en el menú, en Tableros y tablas (y solo él marcado)', await p.locator('#main-nav .nav-item[data-view="tablero-entreno"]').count() === 1 && await p.evaluate(() => document.querySelector('.nav-item[data-view="tablero-entreno"]').classList.contains('active') && !document.querySelector('.nav-item[data-view="nutricion"]').classList.contains('active')), await p.evaluate(() => [...document.querySelectorAll('#main-nav .nav-item')].map(b => b.dataset.view + ':' + b.className + ':' + (b.getAttribute('style')||'')).filter(x => /nutricion|tablero/.test(x)).join(' | ')));
+const titulos = await p.locator('[data-tb-tabla="ent"] thead').innerText();
+ok('entrenamiento: esta semana y la pasada, lado a lado, en entrenos y esfuerzo', (titulos.match(/esta semana/gi) || []).length === 2 && (titulos.match(/semana pasada/gi) || []).length === 2, titulos);
+// «Hoy» es sábado. Ana: esta semana L y V de L X V S (2 de 4); la pasada, igual.
+const celdas = async (n) => (await p.locator('[data-tb-tabla="ent"] tbody tr', { hasText: n }).first().locator('td').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
+{ const c = await celdas('Ana Pérez');
+  ok('entrenamiento: Ana 2 de 4 esta semana y 2 de 4 la pasada, esfuerzo 7 en las dos', /^2 de 4 50 %/.test(c[3]) && /^2 de 4 50 %/.test(c[4]) && /^7 /.test(c[5]) && /^7 /.test(c[6]), JSON.stringify(c)); }
+// Un ciclo que empezó este lunes: la semana pasada se mide con el ciclo anterior.
+{ const ant = await p.evaluate(({ lun }) => { const f = TABLAS_FALSAS.fases.find(x => x.id === 'f1'); const v = [f.fecha_inicio, f.semanas];
+    f.fecha_inicio = lun; TABLAS_FALSAS.fases.find(x => x.id === 'f0').semanas = 7; if (window.olvidarLecturas) olvidarLecturas(); rerenderView(); return v; }, { lun: LUNES });
+  await p.waitForTimeout(1500);
+  const c = await celdas('Ana Pérez');
+  ok('entrenamiento: con ciclo nuevo desde el lunes, la semana pasada usa el plan del anterior (1 día)', /^2 de 4/.test(c[3]) && /^2 de 1/.test(c[4]), JSON.stringify(c));
+  await p.evaluate((v) => { const f = TABLAS_FALSAS.fases.find(x => x.id === 'f1'); [f.fecha_inicio, f.semanas] = v; TABLAS_FALSAS.fases.find(x => x.id === 'f0').semanas = 4; if (window.olvidarLecturas) olvidarLecturas(); rerenderView(); }, ant);
+  await p.waitForTimeout(1500); }
+await p.locator('[data-tb-per="30"]').click(); await p.waitForTimeout(1500);
+ok('entrenamiento: «Últimos 30 días» sigue, con una sola columna', ((await p.locator('[data-tb-tabla="ent"] thead').innerText()).match(/30 días/g) || []).length === 2);
+await p.locator('[data-tb-per="sem"]').click(); await p.waitForTimeout(1500);
 const filaDe = async (n) => (await p.locator('[data-tb-tabla="ent"] tbody tr', { hasText: n }).first().innerText()).replace(/\s+/g, ' ');
 ok('rutinas vs ciclo anterior: Carla «Igual al anterior» (2 de 2 sin cambio)', /Igual al anterior/.test(await filaDe('Carla')) && /2 de 2 sin cambio/.test(await filaDe('Carla')), await filaDe('Carla'));
 ok('rutinas vs ciclo anterior: Carla distingue Plan B cambiado y complementarias iguales', /Plan B cambiada/.test(await filaDe('Carla')) && /Complementarias igual/.test(await filaDe('Carla')), await filaDe('Carla'));

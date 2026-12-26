@@ -11,9 +11,10 @@
 //     global: días dentro de su meta (±10 % de calorías) de todos los días
 //     del periodo (los que no registró cuentan como no cumplidos).
 //     Sale de /api/coach-data (month_days). Sodio: la app no lo registra.
-//   · Entrenamiento: su ciclo, entrenos hechos de los que tocaban en el
-//     periodo y en el ciclo, el esfuerzo promedio y su último entreno. Los
-//     días fuera (vacaciones, viaje) no cuentan.
+//   · Entrenamiento: su ciclo, entrenos hechos de los que tocaban y esfuerzo
+//     promedio, esta semana y la pasada lado a lado (o los últimos 30 días),
+//     el cumplimiento del ciclo y su último entreno. Los días fuera
+//     (vacaciones, viaje) no cuentan.
 //   · Composición: peso, cambio en 30 días y desde la primera medición,
 //     % de grasa, músculo, cintura y si la medición está al día.
 // Carga DESPUÉS de nutricion-plus.js, composicion.js, ciclos-vencen.js,
@@ -22,6 +23,8 @@
 
 const _tb = { per: { nut: 'sem', ent: 'sem' }, orden: {}, filas: {}, cols: {} };
 const TB_PER = [['sem', 'Esta semana'], ['pas', 'Semana pasada'], ['30', 'Últimos 30 días']];
+// Entrenamiento muestra las dos semanas a la vez.
+const TB_PER_ENT = [['sem', 'Esta semana y la pasada'], ['30', 'Últimos 30 días']];
 const TB_TONO = { verde: ['#E4F1E7', '#2F7F45'], amarillo: ['#FDEFD9', '#9A5B12'], rojo: ['#FBE3DE', '#B2402B'], gris: ['#F1EEE8', '#8A8F98'] };
 const tbEsc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s == null ? '' : s));
 const tbNum = (x, d = 0) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
@@ -77,7 +80,7 @@ const tbClienteHTML = (c, sub) => `<div class="tb-cli">${typeof helpers !== 'und
 function tbCabeceraHTML(titulo, sub, id, extra = '') {
   return `<div class="tb-h">
       <div><h2>${titulo}</h2><p>${sub}</p></div>
-      <div class="tb-hr">${id ? `<div class="tb-per">${TB_PER.map(([k, t]) => `<button type="button" class="${_tb.per[id] === k ? 'on' : ''}" data-tb-per="${k}" onclick="tbPeriodo('${id}','${k}')">${t}</button>`).join('')}</div>` : ''}${extra}</div>
+      <div class="tb-hr">${id ? `<div class="tb-per">${(id === 'ent' ? TB_PER_ENT : TB_PER).map(([k, t]) => `<button type="button" class="${_tb.per[id] === k ? 'on' : ''}" data-tb-per="${k}" onclick="tbPeriodo('${id}','${k}')">${t}</button>`).join('')}</div>` : ''}${extra}</div>
     </div>`;
 }
 window.tbPeriodo = (id, k) => { _tb.per[id] = k; rerenderView(); };
@@ -143,60 +146,87 @@ routes['tablero-entreno'] = async () => {
   view.innerHTML = `${tbCabeceraHTML('Entrenamiento', 'Todo el equipo: cuántos entrenos hizo cada cliente de los que le tocaban. Toca un cliente para ver su detalle en Seguimiento.', 'ent', '<button type="button" class="btn btn-secondary btn-sm" onclick="navigate(\'entrenamiento\')">Ir a Rutinas</button>')}
     <div data-tb-ent><div class="card text-sm text-slate-500">Leyendo los entrenos de cada cliente…</div></div>`;
   const caja = view.querySelector('[data-tb-ent]');
-  const [a, b] = tbRango(_tb.per.ent);
+  // Con «Esta semana y la pasada» se leen las dos; cada una es una columna.
+  const dos = _tb.per.ent !== '30';
+  const [a, b] = tbRango(dos ? 'sem' : '30');
+  const [pa, pb] = dos ? tbRango('pas') : [null, null];
+  const desde = pa || a;
   let filasCic = [], resumen = {}, ses = [];
   try { filasCic = typeof cicDatos === 'function' ? await cicDatos() : []; } catch (e) { filasCic = []; }
   try { resumen = typeof entResumenCiclos === 'function' ? await entResumenCiclos(Object.fromEntries(filasCic.map(f => [f.cliente.id, f]))) : {}; } catch (e) { resumen = {}; }
   try { const r = await sb.from('sesiones').select('cliente_id, fecha, estado, rpe').gte('fecha', evtSumarDias(a, -60)).lte('fecha', b); ses = r.data || []; } catch (e) { ses = []; }
   try { if (typeof ausCargar === 'function') await ausCargar(); } catch (e) { /* sin ausencias */ }
+  // Lo que tocaba cada día sale del ciclo que iba ESE día: si el ciclo cambió
+  // el lunes, la semana pasada se mide con el plan del ciclo anterior.
+  const finDe = (x) => (typeof cicFin === 'function' ? cicFin(x) : b);
+  const fasesDe = (fc) => (fc.fases || []).filter(x => x.fecha_inicio && x.fecha_inicio <= b && finDe(x) >= desde);
+  const diasDe = {};
+  try {
+    const ids = [...new Set(filasCic.flatMap(fc => fasesDe(fc).map(x => x.id)))];
+    for (let i = 0; i < ids.length; i += 80) {
+      const { data } = await sb.from('rutinas').select('*').in('fase_id', ids.slice(i, i + 80));
+      (data || []).filter(x => !x.archivada && !x.complementaria).forEach(x => (x.dias_semana || []).forEach(d => { (diasDe[x.fase_id] ||= new Set()).add(d); }));
+    }
+  } catch (e) { /* sin rutinas: no hay plan que comparar */ }
   if (!caja.isConnected) return;
   const hoy = fmt.hoy();
   const filas = filasCic.map(fc => {
     const c = fc.cliente, R = resumen[c.id] || null;
     const fuera = typeof ausFueraDe === 'function' ? ausFueraDe(c.id) : new Set();
-    let plan = 0;
-    if (R) {
-      const porDia = {};
-      R.rutinas.filter(r => !r.complementaria).forEach(r => (r.dias_semana || []).forEach(d => { porDia[d] = 1; }));
-      const fin = typeof cicFin === 'function' ? cicFin(R.fase) : b;
-      tbFechas(a, b).forEach(f => { if (f >= R.fase.fecha_inicio && f <= fin && f <= hoy && porDia[evtCodigoDe(f)] && !fuera.has(f)) plan++; });
-    }
+    const fs = fasesDe(fc).sort((x, y) => (x.fecha_inicio < y.fecha_inicio ? 1 : -1));
     const mias = ses.filter(s => s.cliente_id === c.id && s.estado === 'completada');
-    const enPer = new Set(mias.filter(s => s.fecha >= a && s.fecha <= b).map(s => String(s.fecha).slice(0, 10))).size;
-    const rpes = mias.filter(s => s.fecha >= a && s.fecha <= b).map(s => Number(s.rpe)).filter(v => v > 0);
+    const medir = (x, y) => {
+      const plan = tbFechas(x, y).filter(f => {
+        if (f > hoy || fuera.has(f)) return false;
+        const fase = fs.find(q => f >= q.fecha_inicio && f <= finDe(q));
+        return !!(fase && diasDe[fase.id] && diasDe[fase.id].has(evtCodigoDe(f)));
+      }).length;
+      const suyas = mias.filter(s => String(s.fecha).slice(0, 10) >= x && String(s.fecha).slice(0, 10) <= y);
+      const hechas = new Set(suyas.map(s => String(s.fecha).slice(0, 10))).size;
+      const rpes = suyas.map(s => Number(s.rpe)).filter(v => v > 0);
+      return { plan, hechas, pct: plan ? Math.min(100, Math.round(hechas / plan * 100)) : null, rpe: rpes.length ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null };
+    };
+    const S = medir(a, b), P = pa ? medir(pa, pb) : null;
     const ultimo = mias.map(s => String(s.fecha).slice(0, 10)).filter(f => f <= hoy).sort().pop() || null;
     const semana = R ? Math.floor((tbHace(R.fase.fecha_inicio) || 0) / 7) + 1 : null;
     // Rutinas del ciclo contra las del anterior (cicRutinas en ciclos-vencen.js):
     // cuántas quedaron con los mismos ejercicios.
     const rts = (fc.rutinas || []).filter(x => x.n);
     const iguales = fc.previo ? rts.filter(x => x.igual).length : null;
-    return { c, R, fc, rts, iguales, plan, hechas: enPer, pct: plan ? Math.min(100, Math.round(enPer / plan * 100)) : null,
-      rpe: rpes.length ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null, ultimo, dUlt: tbHace(ultimo), semana,
+    return { c, R, fc, rts, iguales, S, P, ultimo, dUlt: tbHace(ultimo), semana,
       fueraHoy: fuera.has(hoy) };
   });
   const tono = (p) => (p == null ? 'gris' : p >= 80 ? 'verde' : p >= 50 ? 'amarillo' : 'rojo');
+  // Una columna por semana: entrenos hechos y esfuerzo.
+  const colEnt = (k, q, sub, ayuda) => ({ k, t: 'Entrenos', sub, ayuda: `${ayuda} (sin contar los días fuera)`, orden: f => f[q].pct,
+    html: f => { const x = f[q]; return x.plan ? tbCelda(`${x.hechas} de ${x.plan}`, `${x.pct} %`, tono(x.pct)) : tbCelda(x.hechas ? `${x.hechas}` : '—', x.hechas ? 'sin plan' : 'no le tocaba'); } });
+  const colRpe = (k, q, sub) => ({ k, t: 'Esfuerzo', sub, ayuda: 'Promedio del 1 al 10 que marcó al terminar cada rutina', orden: f => f[q].rpe,
+    html: f => { const v = f[q].rpe; return v == null ? tbCelda('—', 'sin dato') : tbCelda(tbNum(v, 1), v >= 9 ? 'muy alto' : v >= 6 ? 'bueno' : 'bajo', v >= 6 && v < 9 ? 'verde' : 'amarillo'); } });
   _tb.cols.ent = [
     { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, f.fueraHoy ? 'Fuera hoy (no cuenta)' : '') },
     { k: 'cic', t: 'Ciclo', orden: f => (f.R ? f.semana : null), html: f => (f.R ? `<div class="tb-tx"><b>${tbEsc(f.R.fase.nombre || 'Ciclo')}</b><small>semana ${Math.min(f.semana, f.R.fase.semanas || f.semana)} de ${f.R.fase.semanas || '?'} · ${f.R.quedan > 0 ? `quedan ${f.R.quedan} días` : 'terminó'}</small></div>` : '<div class="tb-tx"><b>Sin ciclo</b><small>ármalo en Rutinas</small></div>') },
     { k: 'rut', t: 'Rutinas', sub: 'vs ciclo anterior', ayuda: 'Cuántas rutinas del ciclo actual tienen los mismos ejercicios que en el ciclo anterior', orden: f => (f.iguales == null ? -1 : f.rts.length ? f.iguales / f.rts.length : 0), html: f => tbRutHTML(f) },
-    { k: 'per', t: 'Entrenos', sub: 'del periodo', ayuda: 'Entrenos hechos de los que le tocaban en el periodo (sin contar los días fuera)', orden: f => f.pct, html: f => (f.plan ? tbCelda(`${f.hechas} de ${f.plan}`, `${f.pct} %`, tono(f.pct)) : tbCelda(f.hechas ? `${f.hechas}` : '—', f.hechas ? 'sin plan' : 'no le tocaba')) },
+    ...(dos ? [colEnt('per', 'S', 'esta semana', 'Entrenos hechos de los que le tocaban de lunes a hoy'), colEnt('perP', 'P', 'semana pasada', 'Entrenos hechos de los que le tocaban de lunes a domingo pasados')]
+      : [colEnt('per', 'S', 'últimos 30 días', 'Entrenos hechos de los que le tocaban en los últimos 30 días')]),
+    ...(dos ? [colRpe('rpe', 'S', 'esta semana'), colRpe('rpeP', 'P', 'semana pasada')] : [colRpe('rpe', 'S', 'últimos 30 días')]),
     { k: 'ciclo', t: 'Cumplimiento', sub: 'del ciclo', ayuda: 'Entrenos hechos de los que le tocaban desde que empezó el ciclo', orden: f => (f.R ? f.R.pct : null), html: f => (f.R && f.R.planeadas ? tbCelda(`${f.R.pct} %`, `${f.R.hechas} de ${f.R.planeadas}`, tono(f.R.pct)) : tbCelda('—', '')) },
-    { k: 'rpe', t: 'Esfuerzo', sub: 'promedio (1 a 10)', orden: f => f.rpe, html: f => (f.rpe == null ? tbCelda('—', 'sin dato') : tbCelda(tbNum(f.rpe, 1), f.rpe >= 9 ? 'muy alto' : f.rpe >= 6 ? 'bueno' : 'bajo', f.rpe >= 9 ? 'amarillo' : f.rpe >= 6 ? 'verde' : 'amarillo')) },
     { k: 'ult', t: 'Último entreno', orden: f => f.dUlt, html: f => (f.ultimo ? tbCelda(f.dUlt === 0 ? 'Hoy' : f.dUlt === 1 ? 'Ayer' : `Hace ${f.dUlt} días`, typeof fmt.fechaCorta === 'function' ? fmt.fechaCorta(f.ultimo) : f.ultimo, f.dUlt <= 3 ? 'verde' : f.dUlt <= 7 ? 'amarillo' : 'rojo') : tbCelda('Nunca', '', 'rojo')) },
   ];
   _tb.filas.ent = filas;
   if (!_tb.orden.ent) _tb.orden.ent = { k: 'per', asc: true };
-  const conPlan = filas.filter(f => f.plan);
+  if (!_tb.cols.ent.some(c => c.k === _tb.orden.ent.k)) _tb.orden.ent = { k: 'per', asc: true };
   const pr = (xs) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
+  const equipo = (q) => { const v = pr(filas.filter(f => f[q] && f[q].plan).map(f => f[q].pct)); return v == null ? '—' : `${v} %`; };
+  const cero = (q) => filas.filter(f => f[q] && f[q].plan && !f[q].hechas).length;
   caja.innerHTML = `${tbKpis([
-    ['Cumplimiento del equipo', pr(conPlan.map(f => f.pct)) != null ? `${pr(conPlan.map(f => f.pct))} %` : '—', 'entrenos del periodo'],
-    ['Sin entrenar', String(filas.filter(f => f.plan && !f.hechas).length), 'le tocaba y no hizo ninguno', '#B2402B'],
+    ['Cumplimiento del equipo', equipo('S'), dos ? `esta semana · <b class="tb-antes" data-tb-antes>${equipo('P')}</b> la pasada` : 'últimos 30 días'],
+    ['No entrenaron', String(cero('S')), dos ? `esta semana · <b class="tb-antes">${cero('P')}</b> la pasada` : 'en los últimos 30 días', '#B2402B'],
     ['Más de 7 días sin entrenar', String(filas.filter(f => f.dUlt == null || f.dUlt > 7).length), '', '#9A5B12'],
     ['Rutinas sin cambiar', String(filas.filter(f => f.fc && f.fc.sinCambio).length), 'iguales a su ciclo anterior', '#B2402B'],
     ['Sin ciclo', String(filas.filter(f => !f.R).length), 'para armar en Rutinas'],
   ])}
   <div data-tb-cuerpo="ent">${tbTablaHTML('ent')}</div>
-  <div class="tb-pie">Entrenos: los hechos de los que le tocaban por su plan semanal; los días de vacaciones o viaje no cuentan. Esfuerzo: el promedio que marcó al terminar cada rutina.</div>`;
+  <div class="tb-pie">Entrenos: los hechos de los que le tocaban por su plan semanal. Esta semana cuenta de lunes a hoy; la pasada, completa. Los días de vacaciones o viaje no cuentan. Esfuerzo: el promedio que marcó al terminar cada rutina.</div>`;
 };
 
 // La celda «Rutinas vs ciclo anterior»: igual (rojo), en parte (ámbar),
@@ -332,6 +362,7 @@ routes.composicion = async () => {
   .tb-kpi{background:#fff;border:1px solid #ECE9E2;border-radius:16px;padding:12px 14px}
   .tb-kpi small{display:block;font-size:12px;font-weight:700;color:#8A8F98;margin-bottom:2px}
   .tb-kpi b{font-size:24px;color:#1F1F1F}
+  .tb-kpi span .tb-antes{font-size:15px;color:#1F1F1F}
   .tb-kpi span{font-size:12.5px;color:#7A7A7A;margin-left:6px}
   .tb-wrap{background:#fff;border:1px solid #ECE9E2;border-radius:16px;overflow:auto}
   .tb-t{width:100%;border-collapse:collapse;min-width:900px}
@@ -345,6 +376,7 @@ routes.composicion = async () => {
   .tb-c{border-radius:10px;padding:6px 9px;min-width:84px;display:flex;flex-direction:column;line-height:1.2}
   .tb-c b{font-size:14.5px}
   .tb-c small{font-size:11px;opacity:.85;white-space:nowrap}
+  [data-tb-tabla="ent"] td:nth-child(3) .tb-c small{white-space:normal}
   .tb-cli{display:flex;align-items:center;gap:10px;min-width:170px}
   .tb-cli b{display:block;font-size:14px;color:#1F1F1F}
   .tb-cli small{display:block;font-size:11.5px;color:#8A8F98;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
