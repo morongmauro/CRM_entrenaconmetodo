@@ -2280,6 +2280,11 @@ function entPintarTiempos() {
   const t = entEstimarTiempo(r);
   document.querySelectorAll('[data-tiempo-re]').forEach(el => { const s2 = t.porRE[el.dataset.tiempoRe]; el.textContent = s2 ? `≈ ${entMin(s2)}` : ''; });
   document.querySelectorAll('[data-tiempo-bloque]').forEach(el => { const s2 = t.porBloque[el.dataset.tiempoBloque]; el.textContent = s2 ? ` · ≈ ${entMin(s2)}` : ''; });
+  const m = secMomentos(r.ejercicios);
+  document.querySelectorAll('[data-tiempo-sec]').forEach(el => {
+    const seg = r.ejercicios.reduce((a, re) => a + (m[re.id] === el.dataset.tiempoSec ? t.porRE[re.id] || 0 : 0), 0);
+    el.textContent = seg ? ` · ≈ ${entMin(seg)}` : '';
+  });
   const cab = document.querySelector('[data-tiempo-total]');
   if (cab) cab.outerHTML = entTiempoCabHTML(r);
 }
@@ -2336,12 +2341,12 @@ function entCabConstructorHTML(r) {
 }
 
 function entDestinoHTML(r) {
-  if (!r.bloques.length) return '';
   return `
     <div class="card mb-2 flex items-center gap-2 flex-wrap" style="padding:0.7rem 0.9rem">
       <span class="text-xs font-bold text-slate-600">Lo que añada va a:</span>
       <select onchange="entDestino(this.value)" style="width:auto;min-width:150px">
-        <option value="" ${_ent.bloqueDestino === '' ? 'selected' : ''}>Sueltos (sin bloque)</option>
+        <option value="" ${!_ent.bloqueDestino ? 'selected' : ''}>Su parte, según el ejercicio</option>
+        ${SEC_ORDEN.map(s => `<option value="m:${s}" ${secDestino() === s ? 'selected' : ''}>${escapeHtml(s === 'principal' ? 'Fuerza, potencia o agilidad' : SEC_TXT[s].titulo)}</option>`).join('')}
         ${r.bloques.map(b => `<option value="${b.id}" ${_ent.bloqueDestino === b.id ? 'selected' : ''}>${escapeHtml(b.nombre || entLabel(ENT_TIPOS_BLOQUE, b.tipo))}</option>`).join('')}
       </select>
     </div>`;
@@ -2548,30 +2553,38 @@ function entRefrescarAsistencia() {
 // Es la forma de sacar un ejercicio de un circuito arrastrándolo (si todo
 // está en bloques, no hay una fila suelta sobre la que soltarlo). Solo se ve
 // mientras se arrastra.
-function entHueco(pos, fijo = false) {
-  return `<div class="ent-hueco ${fijo ? 'ent-hueco-fijo' : ''}" data-pos="${pos}"
+function entHueco(pos, fijo = false, momento = '') {
+  return `<div class="ent-hueco ${fijo ? 'ent-hueco-fijo' : ''}" data-pos="${pos}" data-momento="${momento}"
        ondragover="entHuecoDragOver(event)" ondragleave="entHuecoDragLeave(event)" ondrop="entHuecoDrop(event)">
-    ${fijo ? 'Rutina vacía. Arrastra aquí ejercicios de la galería, o toca “+ Añadir”.' : 'Suéltalo aquí · queda como ejercicio individual'}</div>`;
+    ${fijo ? escapeHtml(typeof fijo === 'string' ? fijo : 'Rutina vacía. Arrastra aquí ejercicios de la galería, o toca “+ Añadir”.') : 'Suéltalo aquí · queda como ejercicio individual'}</div>`;
 }
 
 function entRenderRutina(r) {
-  if (r.ejercicios.length === 0 && r.bloques.length === 0) return entHueco(0, true);
   const porId = Object.fromEntries(r.bloques.map(b => [b.id, b]));
-
-  // Partir en tramos por bloque_id consecutivo
-  const tramos = [];
-  r.ejercicios.forEach((re, i) => {
-    const ultimo = tramos[tramos.length - 1];
-    if (ultimo && ultimo.bloqueId === (re.bloque_id || null)) ultimo.items.push({ re, i });
-    else tramos.push({ bloqueId: re.bloque_id || null, items: [{ re, i }] });
-  });
-
   const total = r.ejercicios.length;
-  let html = (total ? entHueco(0) : entHueco(0, true)) + tramos.map(t => {
-    const filas = t.items.map(({ re, i }) => entFilaRutina(re, i, total, r.bloques)).join('');
-    const fin = t.items[t.items.length - 1].i + 1;
-    if (!t.bloqueId || !porId[t.bloqueId]) return `<div class="flex flex-col gap-2">${filas}</div>${entHueco(fin)}`;
-    return entEnvolverBloque(porId[t.bloqueId], filas, t.items.length) + entHueco(fin);
+  const momentos = secMomentos(r.ejercicios), tiempos = entEstimarTiempo(r);
+  // Las tres partes, siempre a la vista: calentamiento, principal y
+  // enfriamiento (entreno-secciones.js). Es lo mismo que ve el cliente.
+  let pos = 0;
+  let html = SEC_ORDEN.map(s => {
+    const suyos = r.ejercicios.map((re, i) => ({ re, i })).filter(x => momentos[x.re.id] === s);
+    // Partir en tramos por bloque_id consecutivo
+    const tramos = [];
+    suyos.forEach(x => {
+      const ultimo = tramos[tramos.length - 1];
+      if (ultimo && ultimo.bloqueId === (x.re.bloque_id || null)) ultimo.items.push(x);
+      else tramos.push({ bloqueId: x.re.bloque_id || null, items: [x] });
+    });
+    const ini = pos;
+    if (suyos.length) pos = suyos[suyos.length - 1].i + 1;
+    return `<section class="rs-parte" data-seccion="${s}">${secCabHTML(s, suyos.map(x => x.re), tiempos)}`
+      + (suyos.length ? entHueco(ini, false, s) : entHueco(ini, SEC_TXT[s].vacio, s))
+      + tramos.map(t => {
+        const filas = t.items.map(({ re, i }) => entFilaRutina(re, i, total, r.bloques)).join('');
+        const fin = t.items[t.items.length - 1].i + 1;
+        if (!t.bloqueId || !porId[t.bloqueId]) return `<div class="flex flex-col gap-2">${filas}</div>${entHueco(fin, false, s)}`;
+        return entEnvolverBloque(porId[t.bloqueId], filas, t.items.length) + entHueco(fin, false, s);
+      }).join('') + '</section>';
   }).join('');
 
   // Bloques todavía sin ejercicios: si no se pintaran, crearías un circuito
@@ -2797,9 +2810,9 @@ function entFilaRutina(re, i, total, bloques) {
           ${window.nsBotonHTML && _ent.rutina && _ent.rutina.cliente_id ? nsBotonHTML(re) : ''}
           <button class="btn btn-ghost btn-sm ent-alt-btn" data-alternativas onclick="entAlternativas('${re.id}')" title="Alternativas: otro ejercicio parecido en su lugar">⇄<span class="txt"> Alternativas</span></button>
           <button class="btn btn-ghost btn-sm" onclick="entVerFicha('${e.id}')" title="Ver la ficha completa">👁</button>
-          <button class="btn btn-ghost btn-sm" ${i === 0 ? 'disabled' : ''} onclick="entMoverRE('${re.id}', -1)">↑</button>
-          <button class="btn btn-ghost btn-sm" ${i === total - 1 ? 'disabled' : ''} onclick="entMoverRE('${re.id}', 1)">↓</button>
-          <button class="btn btn-ghost btn-sm" data-al-final onclick="entAlFinal('${re.id}')" title="${re.bloque_id ? 'Mandarlo al final de su circuito' : 'Mandarlo al final de la rutina'}">⤓</button>
+          <button class="btn btn-ghost btn-sm" title="Subirlo" ${i === 0 && secParteDe(re.id) === 'calentamiento' ? 'disabled' : ''} onclick="entMoverRE('${re.id}', -1)">↑</button>
+          <button class="btn btn-ghost btn-sm" title="Bajarlo" ${i === total - 1 && secParteDe(re.id) === 'enfriamiento' ? 'disabled' : ''} onclick="entMoverRE('${re.id}', 1)">↓</button>
+          <button class="btn btn-ghost btn-sm" data-al-final onclick="entAlFinal('${re.id}')" title="${re.bloque_id ? 'Mandarlo al final de su circuito' : 'Mandarlo al final de su parte'}">⤓</button>
           <button class="btn btn-ghost btn-sm" onclick="entQuitarRE('${re.id}')">✕</button>
         </div>
       </div>
@@ -2829,6 +2842,10 @@ function entFilaRutina(re, i, total, bloques) {
         </div>
         <div class="mt-2"><label class="text-[0.65rem]">Nota para el cliente</label>
           <input value="${escapeHtml(re.notas || '')}" onchange="entGuardarRE('${re.id}', 'notas', this.value)"></div>
+        <div class="mt-2"><label class="text-[0.65rem]">Parte de la rutina</label>
+          <select data-parte-re onchange="secMover('${re.id}', this.value)">
+            ${SEC_ORDEN.map(s => `<option value="${s}" ${secParteDe(re.id) === s ? 'selected' : ''}>${escapeHtml(s === 'principal' ? 'Fuerza, potencia o agilidad' : SEC_TXT[s].titulo)}</option>`).join('')}
+          </select></div>
         ${(bloques && bloques.length) ? `
           <div class="mt-2"><label class="text-[0.65rem]">Bloque</label>
             <select onchange="entMoverABloque('${re.id}', this.value)">
@@ -2863,19 +2880,25 @@ window.entAgregarARutina = async (ejercicioId, donde = null) => {
   if (window.nsConfirmarUso && _ent.rutina.cliente_id && !nsConfirmarUso(ejercicioId, _ent.rutina.cliente_id)) return;
   const lista = _ent.rutina.ejercicios.slice();
   const pos = donde && donde.pos != null ? Math.max(0, Math.min(donde.pos, lista.length)) : lista.length;
-  const bloque = donde ? (donde.bloque || null) : (_ent.bloqueDestino || null);
+  const bloque = donde ? (donde.bloque || null) : (secDestino() ? null : _ent.bloqueDestino || null);
   const ej = (_ent.ejercicios || []).find(x => x.id === ejercicioId) || null;
+  // En qué parte de la rutina entra: donde lo soltó, la de su circuito, la
+  // elegida en «Añadir aquí» o la de su tipo.
+  const hayPartes = await secHayColumna(), antesM = secMomentos(lista);
+  const delBloque = bloque && lista.find(x => x.bloque_id === bloque);
+  const momento = (delBloque && antesM[delBloque.id]) || (donde && donde.momento) || (!donde && secDestino()) || secParaNuevo(ej);
   const nuevo = await entDb.agregarEjercicio({
     rutina_id: _ent.rutinaId, ejercicio_id: ejercicioId, orden: pos + 1,
     bloque_id: bloque,
     ...entValoresPorDefecto(ej, !!bloque),
+    ...(hayPartes ? { momento } : {}),
   });
   if (!nuevo) return;
   if (!nuevo.id) return entRefrescarRutina({ asistencia: true });
   nuevo.ejercicios = nuevo.ejercicios || (_ent.ejercicios || []).find(x => x.id === ejercicioId) || {};
   if (nuevo.ejercicios.poster_path) await entDb.firmarPosters([nuevo.ejercicios.poster_path]);
   lista.splice(pos, 0, nuevo);
-  await entGuardarOrden(lista);
+  await entGuardarOrden(lista, {}, { [nuevo.id]: momento });
   const fila = document.querySelector(`#cons-rutina .ent-fila[data-re="${nuevo.id}"]`);
   if (fila) { fila.classList.add('ent-fila-nueva'); fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   entRefrescarAsistencia();
@@ -3052,7 +3075,7 @@ window.entReDrop = async (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (fila.dataset.bloque === bl) return;
-    return entMoverBloqueJunto(bl, destinoId, zona === 'antes');
+    return entMoverBloqueJunto(bl, destinoId, zona === 'antes', secMomentos(_ent.rutina.ejercicios)[destinoId]);
   }
   if ((ej || id) && destinoId && zona === 'juntar' && id !== destinoId) {
     e.preventDefault();
@@ -3066,7 +3089,7 @@ window.entReDrop = async (e) => {
     let pos = (_ent.rutina?.ejercicios || []).findIndex(x => x.id === destinoId);
     if (pos < 0) return;
     if (!antes) pos++;
-    return entAgregarARutina(ej, { pos, bloque: fila.dataset.bloque || null });
+    return entAgregarARutina(ej, { pos, bloque: fila.dataset.bloque || null, momento: secMomentos(_ent.rutina.ejercicios)[destinoId] });
   }
   if (!id || !destinoId || id === destinoId) return;
   e.preventDefault();
@@ -3090,6 +3113,7 @@ window.entHuecoDragLeave = (e) => {
 };
 window.entHuecoDrop = async (e) => {
   const pos = Number(e.currentTarget.dataset.pos) || 0;
+  const momento = e.currentTarget.dataset.momento || null;
   const id = _ent.arrastrandoRE;
   const ej = _ent.arrastrandoEj;
   const bl = _ent.arrastrandoBloque;
@@ -3103,24 +3127,26 @@ window.entHuecoDrop = async (e) => {
   if (bl) {
     const lista = _ent.rutina?.ejercicios || [];
     const sig = lista.slice(pos).find(x => x.bloque_id !== bl);
-    if (sig) return entMoverBloqueJunto(bl, sig.id, true);
+    if (sig) return entMoverBloqueJunto(bl, sig.id, true, momento);
     const ult = [...lista].reverse().find(x => x.bloque_id !== bl);
-    return ult ? entMoverBloqueJunto(bl, ult.id, false) : null;
+    return ult ? entMoverBloqueJunto(bl, ult.id, false, momento) : entPonerMomento(lista, momento);
   }
-  if (ej) return entAgregarARutina(ej, { pos, bloque: null });
+  if (ej) return entAgregarARutina(ej, { pos, bloque: null, momento });
   const lista = _ent.rutina?.ejercicios || [];
   const sig = lista.slice(pos).find(x => x.id !== id);
-  if (sig) return entReordenarRE(id, sig.id, true, null);
+  if (sig) return entReordenarRE(id, sig.id, true, null, momento);
   const ult = [...lista].reverse().find(x => x.id !== id);
-  if (ult) return entReordenarRE(id, ult.id, false, null);
-  return entGuardarOrden(lista.slice(), { [id]: null });
+  if (ult) return entReordenarRE(id, ult.id, false, null, momento);
+  return entGuardarOrden(lista.slice(), { [id]: null }, momento ? { [id]: momento } : {});
 };
 
 // Saca el ejercicio de la lista, lo vuelve a meter donde toca y renumera
 // TODO. Renumerar entero (y no solo los de en medio) es lo que mantiene
 // `orden` sin huecos ni empates después de mil movimientos.
-async function entReordenarRE(id, destinoId, antes, bloqueDestino) {
+async function entReordenarRE(id, destinoId, antes, bloqueDestino, momento = null) {
   const lista = (_ent.rutina?.ejercicios || []).slice();
+  // Sin decir otra cosa, queda en la parte del ejercicio junto al que cae.
+  const parte = momento || secMomentos(lista)[destinoId];
   const desde = lista.findIndex(x => x.id === id);
   if (desde < 0) return;
 
@@ -3131,7 +3157,7 @@ async function entReordenarRE(id, destinoId, antes, bloqueDestino) {
   if (!antes) hasta++;
   lista.splice(hasta, 0, movido);
 
-  await entGuardarOrden(lista, { [id]: bloqueDestino || null });
+  await entGuardarOrden(lista, { [id]: bloqueDestino || null }, { [id]: parte });
   // Lo sacaste de su circuito: si quedó con uno solo, el circuito se deshace.
   if (deBloque && deBloque !== (bloqueDestino || null)) await entDeshacerSiSobra(deBloque);
 }
@@ -3141,11 +3167,27 @@ async function entReordenarRE(id, destinoId, antes, bloqueDestino) {
 // verdad: mover el último al penúltimo puesto son dos escrituras, no quince.
 // Si alguna escritura falla, se vuelve a leer la rutina de la base para no
 // dejar en pantalla algo que no quedó guardado.
-async function entGuardarOrden(lista, bloques = {}) {
+const entPonerMomento = (lista, m) => entGuardarOrden(lista.slice(), {}, m ? Object.fromEntries(lista.map(x => [x.id, m])) : {});
+// `momentos` = { id: parte } de los que cambian de parte. Las partes van
+// siempre en orden (calentamiento, principal, enfriamiento) y un circuito
+// está entero en una sola.
+async function entGuardarOrden(lista, bloques = {}, momentos = {}) {
   const escrituras = [];
+  const antes = secMomentos(_ent.rutina?.ejercicios || lista);
+  const hayPartes = _ent.secColumna != null ? _ent.secColumna : await secHayColumna();   // ya sabido: sin esperar, se ve al instante
+  const parte = {};
+  if (hayPartes) {
+    const deBloque = {};
+    const bl = (re) => (re.id in bloques ? bloques[re.id] : re.bloque_id || null);
+    lista.forEach(re => { if (bl(re) && momentos[re.id]) deBloque[bl(re)] = momentos[re.id]; });
+    lista.forEach(re => { const b = bl(re); if (b && !deBloque[b]) deBloque[b] = antes[re.id]; });
+    lista.forEach(re => { parte[re.id] = (bl(re) && deBloque[bl(re)]) || momentos[re.id] || antes[re.id] || 'principal'; });
+    lista = SEC_ORDEN.flatMap(s => lista.filter(re => parte[re.id] === s));
+  } else if (Object.entries(momentos).some(([id, m]) => m && antes[id] && antes[id] !== m)) toast(SEC_FALTA);
   lista.forEach((re, i) => {
     const parche = {};
     if (re.orden !== i + 1) parche.orden = i + 1;
+    if (hayPartes && re.momento !== parte[re.id]) parche.momento = parte[re.id];
     if (re.id in bloques && (re.bloque_id || null) !== bloques[re.id]) {
       parche.bloque_id = bloques[re.id];
       // Al entrar a un circuito, 1 serie: las vueltas las pone el circuito.
@@ -3201,7 +3243,7 @@ window.entBloqueDrop = async (e) => {
     if (!dentro.length) return;
     const r = caja.getBoundingClientRect();
     const antes = (e.clientY - r.top) < r.height / 2;
-    return entMoverBloqueJunto(bl, antes ? dentro[0].id : dentro[dentro.length - 1].id, antes);
+    return entMoverBloqueJunto(bl, antes ? dentro[0].id : dentro[dentro.length - 1].id, antes, secMomentos(_ent.rutina.ejercicios)[dentro[0].id]);
   }
   if (ej) {
     // Al final de ese bloque (o al final de la rutina si está vacío).
@@ -3236,7 +3278,18 @@ window.entMoverRE = async (id, delta) => {
   const lista = _ent.rutina?.ejercicios || [];
   const i = lista.findIndex(x => x.id === id);
   const j = i + delta;
-  if (i < 0 || j < 0 || j >= lista.length) return;
+  if (i < 0) return;
+  // En el borde de su parte, la flecha lo pasa a la de arriba o a la de abajo
+  // (un circuito, entero) sin cambiarle el turno a nadie.
+  if (await secHayColumna()) {
+    const m = secMomentos(lista), otra = SEC_ORDEN[SEC_ORDEN.indexOf(m[id]) + delta];
+    if ((!lista[j] || m[lista[j].id] !== m[id])) {
+      if (!otra) return;
+      const van = lista[i].bloque_id ? lista.filter(x => x.bloque_id === lista[i].bloque_id) : [lista[i]];
+      return entGuardarOrden(lista.slice(), {}, Object.fromEntries(van.map(x => [x.id, otra])));
+    }
+  }
+  if (j < 0 || j >= lista.length) return;
   const nueva = lista.slice();
   [nueva[i], nueva[j]] = [nueva[j], nueva[i]];
   await entGuardarOrden(nueva);
@@ -3274,7 +3327,7 @@ async function entJuntarEnCircuito(destinoId, { reId = null, ejId = null } = {})
     const deBloque = origen.bloque_id || null;
     const lista = r.ejercicios.filter(x => x.id !== reId);
     lista.splice(ultimoDe(lista) + 1, 0, origen);
-    await entGuardarOrden(lista, { [reId]: bloqueId, [destinoId]: bloqueId });
+    await entGuardarOrden(lista, { [reId]: bloqueId, [destinoId]: bloqueId }, { [reId]: secMomentos(r.ejercicios)[destinoId], [destinoId]: secMomentos(r.ejercicios)[destinoId] });
     if (deBloque && deBloque !== bloqueId) await entDeshacerSiSobra(deBloque);
   }
   toast(nuevo ? 'Superserie creada: ajusta vueltas y descansos en «Editar»' : 'Añadido al circuito');
@@ -3298,7 +3351,7 @@ async function entDeshacerSiSobra(bloqueId) {
 // Mover un circuito ENTERO junto a un ejercicio (antes o después). Si ese
 // ejercicio está en otro circuito, va antes o después de ese circuito
 // completo: nunca en medio.
-async function entMoverBloqueJunto(bloqueId, refId, antes) {
+async function entMoverBloqueJunto(bloqueId, refId, antes, momento = null) {
   const lista = (_ent.rutina?.ejercicios || []).slice();
   const mueve = lista.filter(x => x.bloque_id === bloqueId);
   if (!mueve.length) return;
@@ -3313,7 +3366,8 @@ async function entMoverBloqueJunto(bloqueId, refId, antes) {
     k = resto.indexOf(ref) + (antes ? 0 : 1);
   }
   resto.splice(k, 0, ...mueve);
-  await entGuardarOrden(resto);
+  const parte = momento || secMomentos(_ent.rutina.ejercicios)[refId];
+  await entGuardarOrden(resto, {}, Object.fromEntries(mueve.map(x => [x.id, parte])));
 }
 
 window.entBloqueDragStart = (e) => {
@@ -3353,7 +3407,7 @@ window.entBloqueAlFinal = async (bloqueId) => {
   await entGuardarOrden([...lista.filter(x => x.bloque_id !== bloqueId), ...lista.filter(x => x.bloque_id === bloqueId)]);
 };
 
-window.entDestino = (id) => { _ent.bloqueDestino = id || ''; };
+window.entDestino = (id) => { _ent.bloqueDestino = id || ''; entRepintarRutina(); };
 
 // ---------- Bloques: crear, editar, borrar ----------
 function entFormularioBloque(b = {}) {

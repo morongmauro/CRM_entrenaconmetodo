@@ -1,5 +1,4 @@
-/* =====================================================
-   HOJA · la estructura que comparten Seguimiento, Toques, Bandeja,
+/* ==============================================   HOJA · la estructura que comparten Seguimiento, Toques, Bandeja,
    Journey, Rutinas y Pagos: una barra con el título, pestañas con línea
    amarilla, UNA hoja blanca dividida con líneas, una frase que orienta, y
    la lista a la izquierda con el detalle a la derecha.
@@ -225,3 +224,10 @@ html body.estilo-p #view .hj .pay-table [data-pagos-fila="total"] td{font-weight
 @media (max-width:640px){ #view .hj .hj-row .m small{white-space:normal} }
 /* Teléfono: el calendario usa todo el ancho de la hoja. */
 @media (max-width:640px){ .hj .ent-mes-scroll{margin-left:-15px;margin-right:-15px} }
+
+/* ── Las tres partes de una rutina en el constructor (entreno-secciones.js) ── */
+.rs-parte+.rs-parte{margin-top:22px;padding-top:18px;border-top:1px solid rgba(31,31,31,.14)}
+.rs-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 2px 6px}
+#view .rs-cab h4{font-size:21px!important;font-weight:800!important;letter-spacing:-.02em;margin:0;color:#1F1F1F;text-transform:none}
+.rs-n{font-size:14.5px;color:#55534E;font-variant-numeric:tabular-nums}
+.rs-parte .ent-hueco-fijo{min-height:4.2rem;background:#FAF9F6;font-size:14.5px;color:#55534E}

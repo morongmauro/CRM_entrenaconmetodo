@@ -288,6 +288,10 @@ async function mzCrearRutina(nombre, tramos, base) {
     }
     t.items.forEach(re => filas.push({ ...Object.fromEntries(MZ_CAMPOS_RE.map(k => [k, re[k] ?? null])), rutina_id: r.id, bloque_id: bloqueId, orden: ++orden }));
   }
+  // Las partes (calentamiento, principal, enfriamiento) pasan si todos la
+  // traen y siguen en orden; si no, la nueva se separa sola por el tipo.
+  const partes = tramos.flatMap(t => t.items.map(re => (window.SEC_ORDEN || []).indexOf(re.momento)));
+  if (partes.length === filas.length && partes.every((x, i) => x >= 0 && (!i || x >= partes[i - 1]))) filas.forEach((f, i) => { f.momento = SEC_ORDEN[partes[i]]; });
   if (filas.length) {
     const { error } = await sb.from('rutina_ejercicios').insert(filas);
     if (error) { toast('La rutina quedó creada, pero no pude copiar los ejercicios: ' + error.message); return r; }
