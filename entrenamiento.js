@@ -269,12 +269,13 @@ const entDb = {
     return data || [];
   },
   async rutina(id) {
-    const { data: r } = await sb.from('rutinas').select('*').eq('id', id).single();
+    // Las tres a la vez (antes, una esperaba a la otra).
+    const [{ data: r }, { data: bloques }, { data: ejs }] = await Promise.all([
+      sb.from('rutinas').select('*').eq('id', id).single(),
+      sb.from('rutina_bloques').select('*').eq('rutina_id', id).order('orden'),
+      sb.from('rutina_ejercicios').select('*, ejercicios(*)').eq('rutina_id', id).order('orden'),
+    ]);
     if (!r) return null;
-    const { data: bloques } = await sb.from('rutina_bloques').select('*')
-      .eq('rutina_id', id).order('orden');
-    const { data: ejs } = await sb.from('rutina_ejercicios')
-      .select('*, ejercicios(*)').eq('rutina_id', id).order('orden');
     return { ...r, bloques: bloques || [], ejercicios: ejs || [] };
   },
   async crearRutina(row) {
@@ -370,10 +371,11 @@ const entDb = {
   async ejerciciosEnUso(force = false) {
     if (_ent.enUso && !force) return _ent.enUso;
     const enUso = new Map();
-    const { data: clis } = await sb.from('clientes').select('id, estado');
+    const [{ data: clis }, { data: fases }] = await Promise.all([
+      sb.from('clientes').select('id, estado'),
+      sb.from('fases').select('id, cliente_id, nombre, estado, fecha_inicio, semanas, visible_cliente, orden, created_at'),
+    ]);
     const activos = new Set((clis || []).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo').map(c => c.id));
-    const { data: fases } = await sb.from('fases')
-      .select('id, cliente_id, nombre, estado, fecha_inicio, semanas, visible_cliente, orden, created_at');
     const hoy = fmt.hoy();
     const porCli = new Map();
     (fases || []).filter(f => activos.has(f.cliente_id) && f.estado !== 'archivada')
@@ -450,15 +452,31 @@ const entDb = {
         if (!data || data.length < 1000) break;
       }
     };
-    const fasesCli = new Set();
-    await paginas(() => sb.from('fases').select('id, cliente_id').order('id'), f => { if (f.cliente_id) fasesCli.add(f.id); });
-    const rutCli = new Set();
-    await paginas(() => sb.from('rutinas').select('id, fase_id, cliente_id').order('id'),
-      r => { if (r.cliente_id || fasesCli.has(r.fase_id)) rutCli.add(r.id); });
-    await paginas(() => sb.from('rutina_ejercicios').select('rutina_id, ejercicio_id').order('id'),
-      re => { if (rutCli.has(re.rutina_id)) usados.add(re.ejercicio_id); });
-    await paginas(() => sb.from('series_log').select('ejercicio_id').order('id'),
-      sl => { if (sl.ejercicio_id) usados.add(sl.ejercicio_id); });
+    const fasesCli = new Set(), rutCli = new Set(), ruts = [], res = [];
+    const [catalogo] = await Promise.all([
+      this.ejercicios(),
+      paginas(() => sb.from('fases').select('id, cliente_id').order('id'), f => { if (f.cliente_id) fasesCli.add(f.id); }),
+      paginas(() => sb.from('rutinas').select('id, fase_id, cliente_id').order('id'), r => ruts.push(r)),
+      paginas(() => sb.from('rutina_ejercicios').select('rutina_id, ejercicio_id').order('id'), re => res.push(re)),
+    ]);
+    ruts.forEach(r => { if (r.cliente_id || fasesCli.has(r.fase_id)) rutCli.add(r.id); });
+    res.forEach(re => { if (rutCli.has(re.rutina_id)) usados.add(re.ejercicio_id); });
+    // Las series: solo se pregunta por los ejercicios que NO salieron en
+    // ninguna rutina (casi ninguno tiene). Antes se recorrían todas las series
+    // de todos los clientes, de mil en mil: 20 consultas o más, en fila.
+    const conSeries = async (ids) => {
+      let faltan = ids;
+      while (faltan.length) {
+        const { data } = await sb.from('series_log').select('ejercicio_id').in('ejercicio_id', faltan).limit(1000);
+        const vistos = new Set((data || []).map(x => x.ejercicio_id));
+        vistos.forEach(id => usados.add(id));
+        if (!data || data.length < 1000) break;
+        faltan = faltan.filter(id => !vistos.has(id));
+      }
+    };
+    const sin = (catalogo || []).map(e => e.id).filter(id => !usados.has(id)), tandas = [];
+    for (let i = 0; i < sin.length; i += 100) tandas.push(sin.slice(i, i + 100));
+    for (let i = 0; i < tandas.length; i += 5) await Promise.all(tandas.slice(i, i + 5).map(conSeries));
     _ent.usados = usados;
     return usados;
   },
@@ -2107,25 +2125,36 @@ async function entPintarConstructor() {
   if (!body) return;
   body.innerHTML = '<div class="card">Cargando rutina…</div>';
 
-  const r = await entDb.rutina(_ent.rutinaId);
+  // La galería y los cambios no dependen de la rutina: salen de una vez.
+  const abierta = _ent.rutinaId;
+  const galeria = entDb.ejercicios(), cambios = Promise.resolve(entCargarCambios(abierta)).catch(() => {});
+  const r = await entDb.rutina(abierta);
   if (!r) { toast('No encontré esa rutina'); return entCerrarConstructor(); }
   _ent.rutina = r;
   // En qué ciclos anteriores del cliente estuvo cada ejercicio (la etiqueta
   // de cada fila). Si falla, la rutina se abre igual, sin etiqueta.
-  _ent.histCiclos = r.fase_id && r.cliente_id ? await entHistorialCiclos(r).catch(() => null) : null;
+  // Lo que sigue se lee junto: en fila eran 12 esperas antes de ver nada.
+  const deCliente = r.fase_id && r.cliente_id;
+  const [histCiclos, cicloInfo, vidPedidos, faseDe] = await Promise.all([
+    deCliente ? entHistorialCiclos(r).catch(() => null) : null,
+    deCliente ? entInfoCiclo(r).catch(() => null) : null,
+    r.cliente_id ? entVideosPedidos(r.cliente_id).catch(() => null) : null,
+    r.fase_id ? sb.from('fases').select('nombre, cliente_id').eq('id', r.fase_id).single() : null,
+    galeria, cambios,
+  ]);
+  if (_ent.rutinaId !== abierta || !body.isConnected) return; // ya abriste otra cosa
+  _ent.histCiclos = histCiclos;
   // A qué ciclo pertenece y si ya hay uno más nuevo (para no editar el viejo creyendo que es el nuevo).
-  _ent.cicloInfo = r.fase_id && r.cliente_id ? await entInfoCiclo(r).catch(() => null) : null;
+  _ent.cicloInfo = cicloInfo;
   // Los videos que le pediste y aún no llegan (etiqueta en la fila y aviso
   // antes de quitarlo o cambiarlo).
-  _ent.vidPedidos = r.cliente_id ? await entVideosPedidos(r.cliente_id).catch(() => null) : null;
-  await entDb.ejercicios();
-  await entCargarCambios(r.id);
+  _ent.vidPedidos = vidPedidos;
 
   // Contexto: si la rutina vive en la fase de un cliente, decirlo — el
   // riesgo real es editar la rutina equivocada creyendo que es la plantilla.
   let contexto = 'Plantilla de biblioteca';
   if (r.fase_id) {
-    const { data: f } = await sb.from('fases').select('nombre, cliente_id').eq('id', r.fase_id).single();
+    const f = faseDe && faseDe.data;
     if (f) {
       const cli = (await db.clientes.list()).find(c => c.id === f.cliente_id);
       contexto = `${cli ? escapeHtml(cli.nombre) : 'Cliente'} · ${escapeHtml(f.nombre)}`;
@@ -2348,6 +2377,24 @@ function entDestinoHTML(r) {
 }
 
 // La lista de la galería del constructor (lo único que cambia al filtrar).
+const ENT_GAL_TANDA = 48;
+function entGaleriaSigue(caja, galeria, van) {
+  if (_ent.galOjo) _ent.galOjo.disconnect();
+  _ent.galVan = van;
+  if (van >= galeria.length || !('IntersectionObserver' in window)) return;
+  const fin = document.createElement('div');
+  fin.dataset.galSigue = ''; fin.style.cssText = 'grid-column:1/-1;height:1px';
+  caja.appendChild(fin);
+  _ent.galOjo = new IntersectionObserver((v) => {
+    if (!v.some(x => x.isIntersecting) || !fin.isConnected) return;
+    fin.insertAdjacentHTML('beforebegin', galeria.slice(_ent.galVan, _ent.galVan + ENT_GAL_TANDA).map(e => entTarjetaCons(e)).join(''));
+    _ent.galVan += ENT_GAL_TANDA;
+    if (_ent.galVan >= galeria.length) { _ent.galOjo.disconnect(); fin.remove(); return; }
+    // Sigue a la vista (pantalla alta): se vuelve a mirar.
+    _ent.galOjo.unobserve(fin); _ent.galOjo.observe(fin);
+  }, { rootMargin: '600px 0px' });
+  _ent.galOjo.observe(fin);
+}
 async function entPintarGaleriaCons() {
   const seq = _ent.seqGal = (_ent.seqGal || 0) + 1;
   const todos = await entDb.ejercicios();
@@ -2361,6 +2408,12 @@ async function entPintarGaleriaCons() {
   // Si buscó por nombre y no está lo que quiere, que se vea que puede crearlo:
   // al final de los resultados, con ese nombre ya escrito en la ventana.
   const buscado = String(($('#cons-q') || {}).value || '').trim();
+  // Se pintan las primeras y el resto entra al bajar: con toda la biblioteca
+  // de una vez, abrir una rutina se trababa. Si es la misma lista, se
+  // respetan las que ya habías bajado.
+  const firma = galeria.map(e => e.id).join();
+  const cuantas = firma === _ent.galFirma ? Math.max(ENT_GAL_TANDA, _ent.galVan || 0) : ENT_GAL_TANDA;
+  _ent.galFirma = firma;
   const crear = buscado ? `
     <button type="button" data-crear-desde-busqueda onclick="enAbrir('rutina', document.getElementById('cons-q').value)"
       style="grid-column:1/-1;border:1.5px dashed #b9b5aa;border-radius:16px;background:#fff;padding:14px 16px;text-align:left;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:12px">
@@ -2370,7 +2423,8 @@ async function entPintarGaleriaCons() {
     </button>` : '';
   caja.innerHTML = (galeria.length === 0
     ? '<div class="card col-span-2 text-center text-slate-500 py-6 text-sm">Ningún ejercicio con esos filtros.</div>'
-    : galeria.map(e => entTarjetaCons(e)).join('')) + crear;
+    : galeria.slice(0, cuantas).map(e => entTarjetaCons(e)).join('')) + crear;
+  entGaleriaSigue(caja, galeria, cuantas);
   const c = $('#cons-count');
   if (c) c.textContent = `${galeria.length} de ${todos.length}`;
   const n = $('#cons-niveles');
@@ -3617,6 +3671,7 @@ window.entFiltrarClientes = (texto) => {
 };
 
 async function entVistaClientes() {
+  if (!['fases', 'rutinas', 'calendario', 'mezcla'].includes(_ent.subtab)) _ent.subtab = 'rutinas';
   const body = $('#ent-body');
   if (!body) return;
   // Solo ACTIVOS. A un cliente en pausa no se le está armando entrenamiento;
@@ -3699,10 +3754,9 @@ async function entVistaClientes() {
     return;
   }
 
-  const subtabs = [
-    ['calendario', 'Calendario'], ['rutinas', 'Rutinas', rutinas.length || null], ['sesiones', 'Lo que entrenó'],
-    ['lecturas', 'Lecturas'], ['fases', 'Ciclos', fases.length], ['mezcla', 'Unir y separar'],
-  ];
+  // Aquí solo se construye. Lo que entrenó y sus tiempos están en Seguimiento ›
+  // Entrenamiento; unir y separar se abre desde «Editar rutinas».
+  const subtabs = [['fases', 'Editar ciclos', fases.length], ['rutinas', 'Editar rutinas', rutinas.length || null], ['calendario', 'Editar calendario']];
 
   // Sin parpadeo: al repintar el MISMO calendario (después de mover, poner o
   // quitar algo) se deja a la vista el que ya estaba, con sus ✓ y eventos,
@@ -3711,16 +3765,14 @@ async function entVistaClientes() {
   const calPrevio = calAntes && fase && calAntes.dataset.fase === String(fase.id) && calAntes.dataset.mes === entMesVisible(fase) ? calAntes.innerHTML : null;
   const scrolls = [document.scrollingElement, $('#view'), $('main'), $('#rut-hilo')].filter(Boolean).map(el => [el, el.scrollTop]);
   body.innerHTML = `<div class="hj" data-ent-cliente="${_ent.clienteId}">
-    ${hjTabs(subtabs.map(([k, t, n]) => ({ t, n, on: _ent.subtab === k, fn: `entSubtab('${k}')`, attrs: `data-ent-sub="${k}"` })))}
+    ${hjTabs(subtabs.map(([k, t, n]) => ({ t, n, on: _ent.subtab === k || (k === 'rutinas' && _ent.subtab === 'mezcla'), fn: `entSubtab('${k}')`, attrs: `data-ent-sub="${k}"` })))}
     <!-- El agente de rutinas (asistente-rutinas.js) se abre aquí; cerrado no ocupa. -->
     <div id="rut-panel" class="mb-4"></div>
     <div class="se">${rhCicloHTML(cliente, fases, fase, resumen)}
     <section class="se-s rh-cont" data-ent-cont="${_ent.subtab}">
     ${_ent.subtab === 'calendario' ? entCalendarioHTML(cliente, fase, rutinas, ejerciciosPorRutina)
       : _ent.subtab === 'rutinas'  ? entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina)
-      : _ent.subtab === 'sesiones' ? `<div id="ent-sesiones" class="card text-sm text-slate-400">Leyendo lo que registró…</div>`
-      : _ent.subtab === 'lecturas' ? '<div id="ent-lecturas" class="card text-sm text-slate-400">Calculando…</div>'
-      : _ent.subtab === 'mezcla' ? '<div id="ent-mezcla"></div>'
+      : _ent.subtab === 'mezcla' ? `<button type="button" class="hj-b" data-mezcla-volver onclick="entSubtab('rutinas')" style="margin-bottom:14px">‹ Volver a sus rutinas</button><div id="ent-mezcla"></div>`
       : fases.map(f => entTarjetaFase(f, rutinasPorFase[f.id] || [])).join('')}</section>${noSirven}</div></div>`;
 
   if (calPrevio) { const c2 = $('#ent-cal'); if (c2) c2.innerHTML = calPrevio; }
@@ -3728,8 +3780,6 @@ async function entVistaClientes() {
   scrolls.forEach(([el, y]) => { const vivo = el.id ? document.getElementById(el.id) : el; if (vivo) vivo.scrollTop = y; });
   if (_ent.subtab === 'calendario') entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina);
   if (_ent.subtab === 'rutinas') rhProgreso(_ent.clienteId, fase).catch(() => {});
-  if (_ent.subtab === 'sesiones') entPintarSesiones(cliente);
-  if (_ent.subtab === 'lecturas') entPintarLecturas(cliente);
   if (_ent.subtab === 'mezcla' && typeof mzAbrir === 'function') mzAbrir({ caja: '#ent-mezcla', fuentes: rutinas, faseId: fase?.id || null, clienteId: cliente?.id || null });
 }
 
@@ -5686,13 +5736,15 @@ async function entPintarLecturas(cliente) {
       'Puede ser falta de tiempo, una rutina demasiado larga, o que algo le está molestando. Las tres se arreglan distinto.', `${d.sinTerminar}`);
   }
 
-  if (d.estancados.length) {
+  // En Seguimiento, cada ejercicio ya está en «Cómo progresa»: aquí no se repite.
+  const enSeg = caja.dataset.sinTablas != null;
+  if (d.estancados.length && !enSeg) {
     const e = d.estancados[0];
     push('idea', `${e.nombre} lleva ${e.diasEnMax} días sin superar su mejor marca`,
       `${e.marca} desde ${fmt.fecha(e.desde)}, en ${e.sesionesDesde} sesiones: ni más peso ni más reps. ${d.estancados.length > 1 ? `Y no es el único: hay ${d.estancados.length} así.` : ''}`,
       e.marca);
   }
-  if (d.progresando.length) {
+  if (d.progresando.length && !enSeg) {
     const p = d.progresando[0];
     push('bien', `Subió en ${p.nombre}`, `De ${p.de} a ${p.a} en ${p.veces} sesiones. Eso se le dice.`, `+${p.subidaPct}%`);
   }
@@ -5711,6 +5763,12 @@ async function entPintarLecturas(cliente) {
       ${filas.join('')}
     </div>` : '';
 
+  if (enSeg) {
+    const TG = { bien: ['Bien', 'v'], ojo: ['Ojo', 'r'], idea: ['Idea', 'n'] };
+    caja.innerHTML = `${H.map(h => `<div class="se-nov"><span>${hjTag(...TG[h.tono])}</span><div><p><b>${escapeHtml(h.titulo)}</b></p><p>${escapeHtml(h.detalle)}</p></div></div>`).join('') || '<p class="se-g">Todavía no hay suficiente historial.</p>'}
+      ${entIntensidadHTML(d.intensidad)}${tiempos ? entTiemposHTML(tiempos) : ''}`;
+    return;
+  }
   caja.innerHTML = `
     <div class="card mb-4">
       <h3 class="font-bold text-slate-900">🔎 Lecturas de su entrenamiento</h3>

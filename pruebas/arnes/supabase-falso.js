@@ -7,9 +7,29 @@
   const T = () => (window.TABLAS_FALSAS = window.TABLAS_FALSAS || {});
   const tabla = (n) => (T()[n] = T()[n] || []);
   let n = 0;
+  // window.FALSO_RED = 220 → las consultas pasan por la red de la app (el
+  // `fetch` que ella le da a supabase-js, con su memoria de lecturas) y cada
+  // una que de verdad sale tarda esos ms. Sin eso, se resuelven en memoria.
+  let red = null;
+  if (window.FALSO_RED != null) {
+    const nativo = window.fetch.bind(window), espera = {};
+    window.__red = [];
+    window.fetch = async (u, o) => {
+      const url = String((u && u.url) || u), x = espera[url];
+      if (!x) return nativo(u, o);
+      window.__red.push(((o && o.method) || 'GET') + ' ' + url.replace(/^.*\/rest\/v1\//, '')); window.__v = (window.__v || 0) + 1;
+      await new Promise(r => setTimeout(r, window.FALSO_RED)); window.__v--;
+      return new Response(JSON.stringify(x()), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    red = (f, nombre, accion, firma, ejecutar) => {
+      const url = `https://falso.supabase/rest/v1/${nombre}?${encodeURIComponent(firma.join('&'))}`;
+      espera[url] = ejecutar;
+      return f(url, { method: accion === 'select' ? 'GET' : 'POST', headers: { authorization: 'Bearer falso' } }).then(r => r.json());
+    };
+  }
   const id = () => 'f' + Date.now().toString(36) + (n++);
 
-  function consulta(nombre) {
+  function consulta(nombre, buscar) {
     const filtros = [];
     let orden = null, limite = null, desde = 0, uno = null, accion = 'select', cuerpo = null, opts = {};
     const comparar = (a, b) => (a === b ? 0 : a == null ? 1 : b == null ? -1 : a < b ? -1 : 1);
@@ -37,9 +57,11 @@
       upsert(f, o) { accion = 'upsert'; cuerpo = f; opts = { ...opts, onConflict: o && o.onConflict }; return q; },
       update(f) { accion = 'update'; cuerpo = f; return q; },
       delete() { accion = 'delete'; return q; },
-      then(ok, mal) { return Promise.resolve().then(ejecutar).then(ok, mal); },
+      then(ok, mal) { return (red && buscar ? red(buscar, nombre, accion, firma, ejecutar) : Promise.resolve().then(ejecutar)).then(ok, mal); },
       catch(mal) { return q.then(null, mal); },
     };
+    const firma = [];
+    if (red) for (const k of Object.keys(q)) if (k !== 'then' && k !== 'catch') { const f = q[k]; q[k] = (...a) => { firma.push(k + '=' + JSON.stringify(a)); return f(...a); }; }
     function ejecutar() {
       // window.FALLAR_TABLA = { clientes: 2 } → las 2 próximas lecturas de esa tabla fallan (como sin red).
       const F = window.FALLAR_TABLA;
@@ -73,9 +95,10 @@
   }
 
   const sesion = { user: { id: 'coach-1', email: 'coach@prueba.test' }, access_token: 'falso' };
-  function createClient() {
+  function createClient(_u, _k, op) {
+    const buscar = op && op.global && op.global.fetch;
     return {
-      from: consulta,
+      from: (t) => consulta(t, buscar),
       rpc: async (nombre, args) => {
         if (nombre === 'publicar_fase') {
           const f = tabla('fases').find(x => x.id === args.p_fase_id);

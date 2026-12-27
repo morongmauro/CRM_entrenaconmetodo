@@ -517,7 +517,7 @@ window.vtListaGeneral = async (caja) => {
         ${chip('mal')} ${chip('mejorar')} ${chip('recibido')} ${chip('pedido')}
       </div>
       ${vig.length ? `<div class="divide-y divide-slate-100">${vig.map(f => `
-        <div class="flex items-center gap-2 py-1.5 cursor-pointer" data-vtg-fila="${f.id}" onclick="verEntrenamientoCliente('${f.cliente_id}'); _ent.subtab = 'videos';">
+        <div class="flex items-center gap-2 py-1.5 cursor-pointer" data-vtg-fila="${f.id}" onclick="verEntrenamientoCliente('${f.cliente_id}'); _ent.subtab = 'rutinas';">
           <span class="text-[11px] font-bold rounded-full px-2 py-0.5 whitespace-nowrap" style="background:${VT_ESTADO[f.estado].fondo};color:${VT_ESTADO[f.estado].color}">${VT_ESTADO[f.estado].txt}</span>
           <span class="text-sm font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(nombreDe(f))}</span>
           <span class="text-sm text-slate-700 flex-1 min-w-0 truncate">${escapeHtml(f.ejercicio_nombre)}${f.nota ? ` <span class="text-xs text-slate-500">· ${escapeHtml(f.nota)}</span>` : ''}${f.previa ? ` <span class="text-xs" style="color:${VT_ESTADO[f.previa.estado].color}">· de nuevo, antes ${VT_ESTADO[f.previa.estado].txt.toLowerCase()}${f.previa.nota ? ': ' + escapeHtml(f.previa.nota) : ''}</span>` : ''}</span>

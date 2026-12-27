@@ -206,6 +206,7 @@ const ausPendientesPausa = () => _aus.lista.filter(a => a.pausa === 'pendiente' 
 // Mover su corte de una fecha a otra: qué pasa con su día de pago y sus cobros.
 // Solo lee. Lo usan la pausa (aquí) y «Fecha de corte» en Pagos (pagos-corte.js).
 async function ausPagoMover(clienteId, dia, corte, nuevo) {
+  if (window.lecturasFrescas) window.lecturasFrescas('pagos');
   const L = ausMesDe(corte), k = ausMesesEntre(L, ausMesDe(nuevo));
   const pago = { dia_antes: dia, dia_nuevo: Number(nuevo.slice(8, 10)), corte_antes: corte, corte_nuevo: nuevo, mover: null, ceros: [], avisos: [] };
   if (k > 0) {
@@ -235,6 +236,8 @@ async function ausPagoAplicar(p, c, nota) {
 
 // Lo que cambiaría si apruebas. Solo lee.
 async function ausPausaImpacto(a) {
+  // De aquí salen fechas que se van a escribir: se leen de la base.
+  if (window.lecturasFrescas) window.lecturasFrescas('clientes', 'fases');
   const dias = a.pausa_dias || ausDiasDe(a);
   const semanas = Math.ceil(dias / 7);
   const [cr, fr] = await Promise.all([

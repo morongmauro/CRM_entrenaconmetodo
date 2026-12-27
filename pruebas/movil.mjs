@@ -115,7 +115,7 @@ for (const v of ['dashboard', 'seguimiento', 'pagos', 'pendientes', 'clientes', 
   await p.evaluate((v) => navigate(v), v);
   await revisar(v);
 }
-for (const sub of [null, 'rutinas', 'sesiones', 'lecturas']) {
+for (const sub of [null, 'fases', 'rutinas', 'calendario', 'mezcla']) {
   await p.evaluate((sub) => { _ent.tab = 'clientes'; _ent.clienteId = 'c0'; _ent.subtab = sub; return navigate('entrenamiento'); }, sub);
   await revisar(`entrenamiento del cliente · ${sub || 'calendario'}`);
 }

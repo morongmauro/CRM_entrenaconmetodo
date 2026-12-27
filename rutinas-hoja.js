@@ -168,13 +168,14 @@ function rhCicloHTML(cliente, fases, fase, res) {
   const ig = _ent.subtab === 'rutinas' ? _rhIguales(fase) : [];
   if (ig.length) p.push(`<b>${rhLista(ig)}</b> ${ig.length > 1 ? 'siguen' : 'sigue'} igual que en el ciclo anterior: revisa si ${ig.length > 1 ? 'las cambias' : 'la cambias'}.`);
   const boton = pide ? `<button type="button" class="hj-b n c" onclick="${a[0] === 'armar' ? 'entDuplicarCiclo' : 'entEnviarFase'}('${a[1]}')">${a[2]}</button>` : '';
-  const completo = _ent.subtab === 'rutinas' && res && fase;
+  // Aquí se construye: cumplimiento, si abrió la app y su semana están en
+  // Seguimiento. Solo queda lo que cambia lo que vas a armar.
+  const sigue = _ent.subtab === 'rutinas' && fase ? [
+    hjDato('Después', va && e.siguiente ? `${escapeHtml(cicNombre(e.siguiente))}, desde el ${rhFecha(e.siguiente.fecha_inicio)}${e.siguiente.visible_cliente ? '.' : ' (sin enviar).'}` : va ? `Prepara el siguiente ciclo antes del ${rhFecha(fin)}.` : ''),
+    res ? hjDato('Ojo', rhOjo(res)) : ''].join('').trim() : '';
   return `<section class="se-s" data-ent-ciclo>${hjCab('Su ciclo', '', '', `${elegir}${ini ? `<span class="se-g">Del ${rhFecha(ini)} al ${rhFecha(fin)}</span>` : ''}${nuevo}`)}
     <div class="rh-av" ${pide ? 'data-aviso-ciclo-cliente' : ''}><p class="se-frase" data-hj-frase>${p.join(' ')}</p>${boton}</div>
-    ${completo ? `<div class="rh-cic">${rhBarras(res)}<div>${hjDato('En su app', rhEnviado(fase, res))}
-      ${hjDato('Después', va && e.siguiente ? `${escapeHtml(cicNombre(e.siguiente))}, desde el ${rhFecha(e.siguiente.fecha_inicio)}${e.siguiente.visible_cliente ? '.' : ' (sin enviar).'}` : va ? `Prepara el siguiente ciclo antes del ${rhFecha(fin)}.` : '')}
-      ${hjDato('Ojo', rhOjo(res))}</div></div>` : ''}
-    ${['rutinas', 'calendario'].includes(_ent.subtab) && typeof esFranjaHTML === 'function' ? esFranjaHTML(cliente, 'entreno') : ''}</section>`;
+    ${sigue ? `<div class="rh-cic">${sigue}</div>` : ''}</section>`;
 }
 const _rhIguales = (fase) => (!fase ? [] : (_ent.rutinasCache || []).filter(r => ((_ent.cicloComp || {})[r.id] || {}).igual).map(r => escapeHtml(r.nombre)));
 
@@ -187,7 +188,7 @@ function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
   if (!_rh.rut.rutinas.some(r => r.id === _ent.rutinaAbierta)) _ent.rutinaAbierta = _rh.rut.rutinas[0] ? _rh.rut.rutinas[0].id : null;
   const cuenta = rutinas.length ? rhLista([otras.length - nb ? `${otras.length - nb} del ciclo` : '', nb ? `${nb} ${nb === 1 ? 'bloque' : 'bloques'}` : '', deB.length ? `${deB.length} de Plan B` : ''].filter(Boolean)) : 'Esta fase no tiene rutinas todavía';
   const botones = `<button type="button" class="hj-b c" onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}')">+ Rutina nueva</button><button type="button" class="hj-b c" onclick="entAsignarPlantilla('${fase.id}')">Traer de la biblioteca</button>
-    ${otras.length > 1 ? '<button type="button" class="hj-b c" data-ir-mezcla onclick="entSubtab(\'mezcla\')" title="Push + Pull → Upper, Upper + Lower → Full Body, o al revés">Unir o separar</button>' : ''}`;
+    ${otras.length ? '<button type="button" class="hj-b c" data-ir-mezcla onclick="entSubtab(\'mezcla\')" title="Push + Pull → Upper, Upper + Lower → Full Body, o al revés">Unir o separar</button>' : ''}`;
   const fila = (r) => {
     const n = (ejerciciosPorRutina[r.id] || []).length, c = (_ent.cicloComp || {})[r.id];
     const tag = typeof rpAvisoLista === 'function' && rpAvisoLista(r) ? hjTag('¿Plan B?', 'n', 'data-rp-aviso title="Por el nombre parece de respaldo. Ábrela y toca «Pasar a Plan B» para que tu cliente la vea en la app."') : !n ? hjTag('Sin ejercicios', 'r') : esB(r) ? hjTag('Plan B', 'g') : c ? entEtiquetaCicloHTML(c) : esBq(r) ? hjTag('Bloque', 'g') : '';

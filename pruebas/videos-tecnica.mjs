@@ -208,10 +208,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   f = await filas(p);
   ok(`${tag} · desde el 🎥 de un ejercicio sin pedir se pide ahí mismo`, f.filter(x => x.estado === 'pedido').length === 2, JSON.stringify(f.map(x => x.estado)));
   if (tag === 'ancho') await p.locator('.ent-tabla-ejs').first().screenshot({ path: path.join(CAPTURAS, 'videos-etiquetas.png') }).catch(() => {});
-  // «Lo que entrenó» ya no repite el panel, ni la lista de clientes la lista general.
-  await p.evaluate(() => entSubtab('sesiones'));
-  await p.waitForTimeout(1200);
-  ok(`${tag} · «Lo que entrenó» ya no repite los videos`, await p.locator('[data-ses-videos]').count() === 0);
+  // La lista de clientes no repite la lista general.
   await p.evaluate(() => entVerCliente(null));
   await p.waitForTimeout(1500);
   ok(`${tag} · la lista de clientes de Entrenamiento ya no lleva la lista general de videos`, await p.locator('[data-vt-general]').count() === 0);

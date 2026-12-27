@@ -297,7 +297,7 @@ async function tpPintarEntreno(cIn) {
     + tpTarjeta('Pesos y repeticiones · contra la vez anterior', `${ejs}${est.length ? `<div class="tq-sub" style="margin-top:8px;color:#B2402B"><b>Estancados:</b> ${est.map(x => escapeHtml(x.nombre)).join(', ')} (3 sesiones iguales)</div>` : ''}<div class="tq-sub" style="margin-top:6px">Toca la foto de un ejercicio para ver su ficha y su video.</div>`)
     + tpTarjeta('Esfuerzo de sus últimas sesiones', rpeG)
     + tpTarjeta('Ir más a fondo', `<div class="tp-btns">
-        <button type="button" class="tp-btn o" onclick="tpCerrar();_ent.subtab='sesiones';verEntrenamientoCliente('${id}')">Ver todo lo que entrenó ›</button>
+        <button type="button" class="tp-btn o" onclick="tpCerrar();seVerEntrenos('${id}')">Ver todo lo que entrenó ›</button>
         <button type="button" class="tp-btn" onclick="tpCerrar();_ent.subtab='calendario';verEntrenamientoCliente('${id}')">Su calendario</button>
         <button type="button" class="tp-btn" onclick="tpCerrar();_ent.subtab='rutinas';verEntrenamientoCliente('${id}')">Sus rutinas</button>
         ${typeof vtAbrir === 'function' ? `<button type="button" class="tp-btn" onclick="vtAbrir('${id}')">Sus videos</button>` : ''}</div>`)

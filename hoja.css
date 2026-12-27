@@ -97,6 +97,8 @@ html body.estilo-p #view .hj .hj-tb button.on{color:#1F1F1F!important;font-weigh
 .hj-dos{display:grid;gap:18px 34px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 .hj-dos.tabla{grid-template-columns:minmax(0,max-content) minmax(330px,1fr)}.hj-dos.tabla>.hj-lista{overflow-x:auto;scrollbar-width:thin}
 .hj-dos>*{min-width:0}
+/* Una línea separa la lista de lo que cambia al tocarla. */
+@media (min-width:1001px){.hj-dos>.hj-det{border-left:1px solid #DEDACF;padding-left:28px}}
 .hj-lista{max-height:none}
 .hj-det{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto;scrollbar-width:thin;padding-right:4px}
 html body.estilo-p #view .hj .hj-volver{display:none}
@@ -155,7 +157,7 @@ html body.estilo-p #view .hj .bdj-caja:focus{border-color:#1F1F1F!important;outl
 .rh-chip{display:inline-flex;align-items:center;gap:10px;background:#fff;border-radius:99px;padding:3px 5px 3px 4px}.rh-chip>b{font-size:17px;font-weight:800;letter-spacing:-.01em}
 .hj .rh-bar{max-width:520px;margin:4px 0 14px}.rh-bar .se-rut{grid-template-columns:78px minmax(60px,1fr) 52px}
 .rh-av{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:8px 0 4px}.rh-av .se-frase{margin:0}
-.rh-cic{display:grid;grid-template-columns:minmax(260px,520px) minmax(300px,640px);gap:4px 44px;align-items:start;margin-top:14px}.rh-cic .rh-bar{margin-bottom:0}
+.rh-cic{max-width:760px;margin-top:10px}
 html body.estilo-p .hj .es-franja{border:0!important;padding:10px 0 0!important;margin:0!important}
 .rh-ns:has([data-ns-lista-cliente]:empty){display:none}.rh-ns [data-ns-lista]{border:0!important;padding:0!important;margin:0!important}
 .rh-sus{margin-top:14px}.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)}
@@ -174,7 +176,7 @@ html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31
 .cic-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:0 34px;margin-top:8px}
 .cic-c{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;border:0;border-top:1px solid rgba(31,31,31,.08);background:none;font:inherit;color:inherit;text-align:left;padding:16px 10px;cursor:pointer}.cic-c:hover{background:rgba(31,31,31,.03)}
 @media (max-width:1300px){.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}}
-@media (max-width:1000px){.rh-cic,.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr)}}
 
 /* Teléfono: los botones flotantes no tapan las opciones de una ventana abierta. */
 @media (max-width:640px){ body:has(#modal:not(.hidden)) .ag-fab{ display:none !important } }
@@ -225,3 +227,9 @@ html body.estilo-p #view .hj .pay-table [data-pagos-fila="total"] td{font-weight
 @media (max-width:640px){ #view .hj .hj-row .m small{white-space:normal} }
 /* Teléfono: el calendario usa todo el ancho de la hoja. */
 @media (max-width:640px){ .hj .ent-mes-scroll{margin-left:-15px;margin-right:-15px} }
+
+/* Seguimiento › Entrenamiento: «Entrenos uno por uno» y «Tiempos y esfuerzo»,
+   con líneas en vez de cajas. */
+[data-se-ses],[data-se-lec]{scroll-margin-top:76px}
+[data-se-ses] .card,[data-se-lec] .card{border:0!important;border-top:1px solid rgba(31,31,31,.08)!important;border-radius:0!important;box-shadow:none!important;background:none!important;padding:12px 0!important;margin:0!important}
+[data-se-ses] .space-y-2>*{margin:0!important}

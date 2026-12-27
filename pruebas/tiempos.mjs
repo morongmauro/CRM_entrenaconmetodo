@@ -1,5 +1,5 @@
 // Tiempos reales del entreno (entreno-tiempos.js): con la hora de cada serie
-// marcada, «Lo que entrenó» muestra cuánto duró la rutina, cuánto tardó en
+// marcada, «Entrenos uno por uno» (Seguimiento) muestra cuánto duró la rutina, cuánto tardó en
 // cada ejercicio y cuánto descansó frente a la pauta; Lecturas lo suma como
 // indicador. Las marcadas de golpe y las importadas no cuentan.
 //
@@ -134,12 +134,11 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
     TABLAS_FALSAS.rutina_ejercicios.push(...d.re);
     TABLAS_FALSAS.sesiones.push(...d.ses);
     TABLAS_FALSAS.series_log.push(...d.sl);
-    _ent.tab = 'clientes'; _ent.clienteId = 'c0'; _ent.subtab = 'sesiones';
-    return navigate('entrenamiento');
+    navigate('seguimiento'); setTimeout(() => seVerEntrenos('c0'), 300);
   }, entrenos());
   await p.waitForSelector('[data-ses-tiempos="st1"]', { timeout: 15000 }).catch(() => {});
   const st1 = p.locator('[data-ses-tiempos="st1"]');
-  ok(`${tag} · «Lo que entrenó»: la sesión dice cuánto duró de verdad`, /12 min reales/.test(await st1.locator('summary').innerText().catch(() => '')), await st1.locator('summary').innerText().catch(() => 'no está'));
+  ok(`${tag} · «Entrenos uno por uno»: la sesión dice cuánto duró de verdad`, /12 min reales/.test(await st1.locator('summary').innerText().catch(() => '')), await st1.locator('summary').innerText().catch(() => 'no está'));
   await st1.locator('summary').click();
   const filas = await st1.locator('tbody tr').allInnerTexts();
   ok(`${tag} · tiempo de cada ejercicio (suman la rutina)`, filas.length === 2 && /5:35/.test(filas[0]) && /5:20/.test(filas[1]), JSON.stringify(filas));
@@ -153,11 +152,11 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   if (tag === 'ancho') await st1.locator('xpath=..').screenshot({ path: path.join(CAPTURAS, 'tiempos-sesion.png') }).catch(() => {});
 
   // Lecturas: el indicador.
-  await p.evaluate(() => { _ent.subtab = 'lecturas'; return navigate('entrenamiento'); });
+  await p.evaluate(() => seMas('lecturas'));
   await p.waitForSelector('[data-tiempos-crm]', { timeout: 15000 }).catch(() => {});
   const card = await p.locator('[data-tiempos-crm]').innerText().catch(() => '');
-  ok(`${tag} · Lecturas: tarjeta «Tiempos reales» con total, descanso y por ejercicio`, /Rutina total/.test(card) && /Descanso entre series/.test(card) && /Por ejercicio/.test(card) && /1 no cuentan/.test(card), card.slice(0, 300));
-  ok(`${tag} · Lecturas: avisa que descansa más de lo pautado`, /Descansa más de lo pautado/.test(await p.locator('#ent-lecturas').innerText()));
+  ok(`${tag} · Tiempos y esfuerzo: tarjeta «Tiempos reales» con total, descanso y por ejercicio`, /Rutina total/.test(card) && /Descanso entre series/.test(card) && /Por ejercicio/.test(card) && /1 no cuentan/.test(card), card.slice(0, 300));
+  ok(`${tag} · Tiempos y esfuerzo: avisa que descansa más de lo pautado`, /Descansa más de lo pautado/.test(await p.locator('#ent-lecturas').innerText()));
   if (tag === 'ancho') await p.locator('[data-tiempos-crm]').screenshot({ path: path.join(CAPTURAS, 'tiempos-lecturas.png') }).catch(() => {});
   ok(`${tag} · sin errores en la página`, a.errores.length === 0, a.errores.join(' | '));
   await a.ctx.close();

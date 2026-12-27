@@ -449,10 +449,10 @@ async function fzSesionDe(id, fecha) {
 }
 function fzSesionCambiada() {
   // Repintar lo que esté a la vista: el calendario (sin esperar el minuto)
-  // y la pestaña «Lo que entrenó».
+  // y, en Seguimiento, sus entrenos.
   if (typeof closeModal === 'function') closeModal();
   if (typeof _ent.calTick === 'function') _ent.calTick();
-  if (_ent.subtab === 'sesiones' && typeof entVistaClientes === 'function') entVistaClientes();
+  if (typeof window.seSesionCambiada === 'function') window.seSesionCambiada();
 }
 window.fzQuitarSesion = async (id, fecha) => {
   const s = await fzSesionDe(id, fecha);
