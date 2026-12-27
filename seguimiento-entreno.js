@@ -113,8 +113,19 @@
     }
     if (e === 'nada' && !acts.length) T.push('descanso');
     if (acts.length) { if (e === 'nada') e = 'act'; T.push(`además: ${lista(acts.map(actTxt))}`.replace(/^además: /, e === 'act' ? '' : 'además: ')); }
+    const bl = d.bloques || [], re = d.regs || [], g = d.pago, ya = d.f < _t.M.hoy;
+    if (bl.length) { if (e === 'nada') e = 'act'; T.push(lista(bl.map(b => `${b.n} ${b.hecho ? 'hecho' : ya ? 'sin hacer' : 'por hacer'}`))); }
+    if (re.length) T.push(lista(re.map(x => `${x.txt}${x.marca && !x.hecho ? (ya ? ' (no lo registró)' : ' (por registrar)') : ''}`)));
+    if (g) T.push(g.e === 'movido' ? `su corte era este día, pasó al ${corta(g.a)}` : `corte de su mensualidad${g.de ? ` (antes era el ${corta(g.de)})` : ''}: ${g.e === 'si' ? `ya pagó${g.el ? `, el ${corta(g.el)}` : ''}` : g.e === 'libre' ? 'este mes no se cobra' : g.e === 'no' ? 'sin pagar' : g.e === 'nada' ? 'sin cobro registrado ese mes' : 'por pagar'}`);
+    if (T.length > 2 && T[1] === 'descanso') T.splice(1, 1);
+    const mas = [];
+    if (acts.length) mas.push(['a', `${acts[0].n}${acts.length > 1 ? ` +${acts.length - 1}` : ''}`]);
+    else if ((d.actPend || []).length) mas.push([ya ? 'an' : 'ap', d.actPend[0] + (d.actPend.length > 1 ? ` +${d.actPend.length - 1}` : '')]);
+    bl.forEach(b => mas.push([b.hecho ? 'a' : ya ? 'an' : 'ap', corto(b.n)]));
+    if (re.length) mas.push([re.every(x => x.hecho || !x.marca) ? 'r' : ya ? 'rn' : 'rp', re.map(x => x.n).join(', ')]);
+    if (g) mas.push([`g${g.e === 'si' ? ' se-ok' : g.e === 'no' ? ' se-debe' : g.e === 'movido' ? ' se-viejo' : ''}`, g.e === 'si' ? '$ Pagó' : g.e === 'no' ? '$ Debe' : '$ Pago']);
     if ((d.actPend || []).length) T.push(`${d.f < _t.M.hoy ? 'no marcó' : 'tiene puesto'} ${lista(d.actPend)}`);
-    return { e, m, r, s: s2, a: acts.length ? `${acts[0].n}${acts.length > 1 ? ` +${acts.length - 1}` : ''}` : '', txt: T.join(' · ') };
+    return { e, m, r, s: s2, a: acts.length ? 1 : 0, mas, txt: T.join(' · ') };
   }
   function calHTML(M) {
     const semanas = [];
@@ -123,16 +134,16 @@
     const cel = (f) => {
       const d = por[f]; if (!d) return '<i class="se-c se-fuera"></i>';
       const x = queDia(d);
-      return `<button type="button" class="se-c se-${x.e}${f === M.hoy ? ' se-hoy' : ''}${_t.dia === f ? ' on' : ''}" data-se-dia="${f}" onclick="seDia('${f}')" title="${esc(x.txt)}" aria-label="${esc(x.txt)}"><span class="se-n">${Number(f.slice(8))}${x.m ? `<b>${x.m}</b>` : ''}</span>${x.r ? `<span class="se-rt">${esc(x.r)}</span>` : ''}${x.s ? `<span class="se-x">${esc(x.s)}</span>` : ''}${x.a ? `<span class="se-a">${esc(x.a)}</span>` : ''}</button>`;
+      return `<button type="button" class="se-c se-${x.e}${f === M.hoy ? ' se-hoy' : ''}${_t.dia === f ? ' on' : ''}" data-se-dia="${f}" onclick="seDia('${f}')" title="${esc(x.txt)}" aria-label="${esc(x.txt)}"><span class="se-n">${Number(f.slice(8))}${x.m ? `<b>${x.m}</b>` : ''}</span>${x.r ? `<span class="se-rt">${esc(x.r)}</span>` : ''}${x.s ? `<span class="se-x">${esc(x.s)}</span>` : ''}${x.mas.map(([k, t]) => `<span class="se-a se-a-${k}">${esc(t)}</span>`).join('')}</button>`;
     };
     const filas = semanas.map((l, i) => {
       const ds = [0, 1, 2, 3, 4, 5, 6].map(k => evtSumarDias(l, k)), con = ds.map(f => por[f]).filter(d => d && d.plan && d.fuerza !== 'fuera');
       const ya = l <= M.hoy;
-      return `<div class="se-sem${M.hoy >= l && M.hoy <= ds[6] ? ' se-actual' : ''}"><span>S${i + 1}</span>${ds.map(cel).join('')}<b>${con.length && ya ? `${con.filter(hizo).length}/${con.length}` : ''}</b></div>`;
+      return `<div class="se-sem${M.hoy >= l && M.hoy <= ds[6] ? ' se-actual' : ''}"><span>${M.fase._mes ? '' : `S${i + 1}`}</span>${ds.map(cel).join('')}<b>${con.length && ya ? `${con.filter(hizo).length}/${con.length}` : ''}</b></div>`;
     }).join('');
-    const L = [['hecho', 'hecha'], ['falto', 'sin hacer'], ['pendiente', 'por hacer'], ['cubierto', 'cambió de día', 1], ['act', 'cardio o deporte', 1], ['aus', 'vacaciones o viaje', 1]];
-    const hay = new Set(M.dias.map(x => queDia(x)).flatMap(x => [x.e === 'movida' ? 'cubierto' : x.e, x.a ? 'act' : '']));
-    const det = L.filter(([k, , op]) => !op || hay.has(k)).map(([k, t]) => `<span class="se-ley"><i class="se-c se-${k}"></i> ${t}</span>`).join('');
+    const L = [['hecho', 'hecha'], ['falto', 'sin hacer'], ['pendiente', 'por hacer'], ['cubierto', 'cambió de día', 1], ['act', 'cardio o deporte', 1], ['aus', 'vacaciones o viaje', 1], ['rk', 'peso, fotos o cita', 1]];
+    const hay = new Set(M.dias.map(x => queDia(x)).flatMap(x => [x.e === 'movida' ? 'cubierto' : x.e, x.a ? 'act' : '', ...x.mas.map(y => (/^r/.test(y[0]) ? 'rk' : y[0].split(' ')[0]))]));
+    const det = L.filter(([k, , op]) => !op || hay.has(k)).map(([k, t]) => `<span class="se-ley"><i class="se-c se-${k}"></i> ${t}</span>`).join('') + (hay.has('g') ? '<span class="se-ley"><b class="se-dol">$</b> su fecha de pago</span>' : '');
     return `<div class="se-cal" data-se-cal data-lg-no><div class="se-sem se-dias"><span></span>${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}<b></b></div>${filas}<div class="se-det" data-se-det>${det}</div></div>`;
   }
   const colorDe = (x) => (x == null ? '#55534E' : x >= 0.85 ? '#2F7A45' : x >= 0.6 ? '#8A5A0C' : '#B4442F');
@@ -152,13 +163,27 @@
   function pintarCiclo() {
     const caja = document.querySelector('[data-se-1]'); if (!caja) return;
     const { M, A, ciclos } = _t, n = esc(stNom(_t.c));
-    if (!ciclos.length) { caja.innerHTML = cab('Cómo viene', 'No tiene un ciclo activo. Ármaselo en Rutinas para poder medir su cumplimiento.'); return; }
     if (!M) return;
+    if (M.fase._mes) return pintarMes(caja, M, n);
     const L = lecturaCiclo(M, A, n), i = _t.ciclo, u = ciclos.length - 1;
-    const tog = u > 0 ? `<span class="se-tog"><button type="button" class="${i === u ? 'on' : ''}" data-se-ciclo="actual" onclick="seCiclo(${u})">Ciclo actual</button><button type="button" class="${i === u - 1 ? 'on' : ''}" data-se-ciclo="anterior" onclick="seCiclo(${u - 1})">Anterior</button></span>` : '';
+    const tog = _t.mes ? mesTog(u) : u > 0 ? `<span class="se-tog"><button type="button" class="${i === u ? 'on' : ''}" data-se-ciclo="actual" onclick="seCiclo(${u})">Ciclo actual</button><button type="button" class="${i === u - 1 ? 'on' : ''}" data-se-ciclo="anterior" onclick="seCiclo(${u - 1})">Anterior</button></span>` : '';
     caja.innerHTML = `${cab('Cómo viene', L.frase, `<span class="se-g">${esc(smNombre(M.fase))}${M.semanas ? ` · ${M.cerrado ? `${M.semanas} semanas` : `semana ${M.semana} de ${M.semanas}`}` : ''} · ${corta(M.ini)} al ${corta(M.fin)}</span>${tog}`)}
       <div class="se-g1">${calHTML(M)}<div class="se-der">${cumplHTML(M, A)}
         <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span></li>`).join('')}</ul></div></div>${diaHTML(M)}`;
+  }
+  // Sin un ciclo corriendo: el calendario del mes, igual de completo, y qué falta.
+  const mesTog = (u) => (u >= 0 ? `<span class="se-tog"><button type="button" class="${_t.ciclo === 'mes' ? 'on' : ''}" data-se-ciclo="mes" onclick="seCiclo('mes')">Este mes</button><button type="button" class="${_t.ciclo === 'mes' ? '' : 'on'}" data-se-ciclo="ultimo" onclick="seCiclo(${u})">Último ciclo</button></span>` : '');
+  function pintarMes(caja, M, n) {
+    const x = M.fase.prox, u = _t.ciclos.length - 1, k = x ? entre(M.hoy, x.fecha_inicio) : 0, ult = _t.ciclos[u];
+    const frase = x ? `${esc(smNombre(x))} empieza ${k === 1 ? '<b>mañana</b>' : `en <b>${k} días</b>`}, el ${corta(x.fecha_inicio)}.${x.visible_cliente === false || x.estado === 'borrador' ? ' Todavía no se lo has enviado.' : ''}`
+      : ult ? `${n} no tiene un ciclo corriendo: ${esc(smNombre(ult))} terminó el ${corta(smFin(ult))}. Ármale el siguiente.` : `${n} no tiene un ciclo activo. Ármaselo en Rutinas para medir su cumplimiento.`;
+    const p = lecturaCiclo(M, null, n).puntos.filter(([q]) => ['Fuera', 'Además'].includes(q)), g = M.dias.find(d => d.pago && d.pago.e !== 'movido' && d.f >= M.hoy), debe = [...M.dias].reverse().find(d => d.pago && d.pago.e === 'no');
+    if (debe) p.unshift(['Pago', `el corte del <b>${corta(debe.f)}</b> está sin pagar.`]);
+    else if (g) p.unshift(['Pago', `su corte es el <b>${corta(g.f)}</b>${g.pago.e === 'si' ? ' y ya pagó' : ''}.`]);
+    const re = M.dias.filter(d => d.f <= M.hoy).flatMap(d => (d.regs || []).filter(q => q.marca && q.hecho).map(q => `${q.n} el ${corta(d.f)}`));
+    if (re.length) p.push(['Registró', `${esc(lista(re.slice(-4)))}.`]);
+    caja.innerHTML = `${cab('Cómo viene', frase, `<span class="se-g">${corta(M.ini)} al ${corta(M.fin)}</span>${mesTog(u)}`)}
+      <div class="se-g1">${calHTML(M)}<div class="se-der"><ul class="se-pts" data-se-puntos>${p.map(([q, t]) => `<li class="se-p-dato"><b>${q}</b><span>${t}</span></li>`).join('')}</ul></div></div>${diaHTML(M)}`;
   }
   // Lo que hizo un día, ejercicio por ejercicio (foto, series, peso y reps y
   // cómo le fue contra la vez anterior). Sin elegir nada: su último entreno.
@@ -376,7 +401,7 @@
 
   // ── Armazón ─────────────────────────────────────────────────────────────
   function cab(t, frase, der = '') { return `<div class="se-cab"><h4>${t}</h4>${der ? `<div class="se-cab-d">${der}</div>` : ''}</div><p class="se-frase">${frase}</p>`; }
-  const MAS = { mover: ['Mover días del calendario', ['[data-st-entcal]']], pedidos: ['Videos y pedidos', ['#sa-pedi']], graficas: ['Gráficas de fuerza', ['[data-seg-progreso]', '#sa-fuerza']], semana: ['Semana en detalle', ['.sr-top', '[data-op-mejora]', '[data-seg-adherencia]']],
+  const MAS = { mover: ['Calendario grande: mover días', ['[data-st-entcal]']], pedidos: ['Videos y pedidos', ['#sa-pedi']], graficas: ['Gráficas de fuerza', ['[data-seg-progreso]', '#sa-fuerza']], semana: ['Semana en detalle', ['.sr-top', '[data-op-mejora]', '[data-seg-adherencia]']],
     sesiones: ['Entrenos uno por uno', ['[data-se-ses]']], lecturas: ['Tiempos y esfuerzo', ['[data-se-lec]']] };
   function armazon(sem, c) {
     const s = document.createElement('section');
@@ -399,19 +424,21 @@
   async function cargar(c) {
     const yo = ++_t.tanda, vale = () => _t.tanda === yo && _t.cid === c.id;
     const falla = (n, t) => { const x = document.querySelector(`[data-se-${n}]`); if (vale() && x) x.innerHTML = cab(t, 'No pude leer estos datos. Recarga la página.'); };
-    Object.assign(_t, { c, cid: c.id, ciclos: [], M: null, A: null, ej: [], ejListo: false, nov: null, mas: null, dia: null, id: null, filtro: 'todos', datos: null, media: null });
+    Object.assign(_t, { c, cid: c.id, ciclos: [], mes: null, M: null, A: null, ej: [], ejListo: false, nov: null, mas: null, dia: null, id: null, filtro: 'todos', datos: null, media: null });
     leerNovedades(c).then(N => { if (vale()) { _t.nov = N; pintarNovedades(); } }).catch(() => falla(3, 'Novedades y conversaciones'));
     const pd = asiDatos(c.id);
     try { _t.ciclos = await smCiclos(c); } catch (e) { return falla(1, 'Cómo viene'); }
     if (!vale()) return;
     pd.then(d => { if (!vale()) return null; _t.datos = d; pintarCiclo(); return armarEjercicios(d); }).then(es => { if (es && vale()) { _t.ej = es; _t.ejListo = true; pintarFuerza(); pintarCiclo(); } }).catch(() => falla(2, 'Cómo progresa'));
-    await verCiclo(_t.ciclos.length - 1).catch(() => falla(1, 'Cómo viene'));
+    // Si no hay ciclo corriendo, abre en el mes: el calendario nunca falta.
+    const u = _t.ciclos.length - 1, fu = u >= 0 ? smFin(_t.ciclos[u]) : null;
+    if (u < 0 || (fu && fu < fmt.hoy())) { _t.mes = await smMes(c); if (!vale()) return; }
+    await verCiclo(_t.mes ? 'mes' : u).catch(() => falla(1, 'Cómo viene'));
   }
   async function verCiclo(i) {
     const cid = _t.cid, cs = _t.ciclos;
     _t.ciclo = i; _t.dia = null;
-    if (i < 0) return pintarCiclo();
-    const M = await smLeer(_t.c, cs[i]); if (_t.cid !== cid || _t.ciclo !== i) return;
+    const M = await smLeer(_t.c, i === 'mes' ? _t.mes : cs[i]); if (_t.cid !== cid || _t.ciclo !== i) return;
     _t.M = M; _t.A = null; pintarCiclo();
     // La comparación llega después: no se espera para mostrar el ciclo.
     if (i > 0) { const A = await smLeer(_t.c, cs[i - 1]).catch(() => null); if (_t.cid === cid && _t.ciclo === i) { _t.A = A; pintarCiclo(); } }

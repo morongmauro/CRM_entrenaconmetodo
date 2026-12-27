@@ -38,6 +38,19 @@ async function smCiclos(c) {
     .sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
 }
 
+// Sin un ciclo corriendo también hay calendario: el mes en curso y, si ya le
+// armaste el siguiente, hasta que ese termine. `_mes` marca que no es un ciclo.
+async function smMes(c) {
+  const hoy = fmt.hoy();
+  let fases = [];
+  try { const { data, error } = await sb.from('fases').select('*').eq('cliente_id', c.id); if (!error) fases = data || []; } catch (e) { /* sin ciclos */ }
+  const prox = fases.filter(f => f.fecha_inicio && f.estado !== 'archivada' && f.fecha_inicio > hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0] || null;
+  const ini = esLunes(`${hoy.slice(0, 7)}-01`), l = esLunes(hoy);
+  const finMes = evtSumarDias(esLunes(evtSumarDias(evtSumarDias(`${hoy.slice(0, 7)}-01`, 32).slice(0, 7) + '-01', -1)), 6);
+  const fin = [finMes, evtSumarDias(l, 13), (prox && evtSumarDias(esLunes(smFin(prox) || prox.fecha_inicio), 6)) || ''].sort().pop();
+  return { id: `mes-${hoy}-${prox ? `${prox.id}-${prox.fecha_inicio}` : ''}`, _mes: true, prox, nombre: 'Este mes', fecha_inicio: ini, semanas: Math.round((evtDia(fin) - evtDia(ini)) / 604800000) || 1 };
+}
+
 async function smLeer(c, fase) {
   const k = `${c.id}|${fase.id}`;
   const x = _sm.cache[k];
@@ -55,15 +68,19 @@ async function smLeerYa(c, fase) {
   // La lectura de la última semana del ciclo (sus planes, los eventos y la
   // comida) y, aparte, las sesiones y el cardio del ciclo entero: la de la
   // semana trae solo 6 semanas de sesiones y 2 de cardio.
-  const D = await esLeer(c, esLunes(corte), { plan: true });
+  // (Sin ciclo corriendo: desde la semana en que empieza el que viene.)
+  const D = await esLeer(c, esLunes(fase._mes && fase.prox ? fase.prox.fecha_inicio : corte), { plan: true });
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
   const sesiones = (cols) => leer(sb.from('sesiones').select(cols).eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte));
-  const [ses, regs, acts, cat] = await Promise.all([
+  const [ses, regs, acts, cat, , meds, fotos, pagos] = await Promise.all([
     (async () => (await sesiones('id, fecha, estado, rpe, rutina_id, fase_id, origen, created_at, rutinas(nombre)')) || sesiones('id, fecha, estado, rpe, rutina_id, fase_id'))(),
     typeof evtDb !== 'undefined' ? evtDb.registros(c.id, ini).catch(() => null) : null,
     leer(sb.from('actividades').select('*').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', fin)),
     typeof evtCatalogo === 'function' ? evtCatalogo().catch(() => []) : [],
     typeof ausCargar === 'function' ? ausCargar().catch(() => null) : null,
+    leer(sb.from('mediciones_corporales').select('id, fecha, peso, grasa_pct').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte)),
+    leer(sb.from('fotos_progreso').select('id, fecha').eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte)),
+    leer(sb.from('pagos').select('mes, pagado, monto, fecha_pago').eq('cliente_id', c.id).gte('mes', ini.slice(0, 7)).lte('mes', fin.slice(0, 7))),
   ]);
   const DM = { ...D, sesiones: ses || D.sesiones, registros: regs || D.registros, actividades: acts || D.actividades };
   const dias = [];
@@ -73,6 +90,7 @@ async function smLeerYa(c, fase) {
     esCalcular(DM, l, hoy).dias.forEach(d => { if (d.f >= ini && d.f <= fin) dias.push(d); });
   }
   smContar(DM, dias, c, cat || []);
+  smRegistros(DM, dias, c, { ini, fin, hoy, meds: meds || [], fotos: fotos || [], pagos: pagos || [] });
   return smCalcular(DM, dias, { fase, ini, fin, hoy });
 }
 
@@ -111,6 +129,33 @@ function smContar(D, dias, c, cat) {
     d.acts = [...suyas.map(a => ({ n: nombreAct(a), min: a.duracion_min || null, km: a.distancia_km || null })),
       ...evs.filter(e => marcado(e) && !suyas.some(a => a.evento_id === e.id)).map(e => ({ n: e.titulo || 'Cardio', min: e.duracion_min || null }))];
     d.actPend = evs.filter(e => !marcado(e) && !suyas.some(a => a.evento_id === e.id)).map(e => e.titulo || 'Cardio');
+  });
+}
+
+// Lo demás que se ve en su calendario: su fecha de pago (y si ya pagó), los
+// bloques complementarios, y el peso, las medidas, las fotos, las citas y las
+// notas, tanto lo que le pusiste como lo que registró por su cuenta.
+function smRegistros(D, dias, c, { ini, fin, hoy, meds, fotos, pagos }) {
+  const dia10 = (x) => String(x || '').slice(0, 10), n1 = (x) => String(Math.round(Number(x) * 10) / 10).replace('.', ',');
+  const fuera = typeof ausDeCliente === 'function' ? ausDeCliente(c.id) : [];
+  const cortes = typeof entCortes === 'function' ? entCortes(c, entCambiosCorte(c, fuera), ini, fin) : new Map();
+  const CORTO = { medidas: 'Medidas', medicion: 'Medidas', peso: 'Peso', fotos: 'Fotos', cita: 'Cita', nota: 'Nota', descanso: 'Descanso' };
+  dias.forEach(d => {
+    const ms = meds.filter(m => dia10(m.fecha) === d.f), fs = fotos.filter(x => dia10(x.fecha) === d.f), k = cortes.get(d.f);
+    const hecho = (e) => (D.registros || []).some(r => r.estado === 'hecho' && r.evento_id === e.id && dia10(r.fecha) === d.f) || (e.tipo === 'fotos' ? fs.length > 0 : ['peso', 'medidas', 'medicion'].includes(e.tipo) ? ms.length > 0 : false);
+    d.regs = (D.eventosPorFecha[d.f] || []).filter(e => CORTO[e.tipo]).map(e => ({ t: e.tipo, n: CORTO[e.tipo], hecho: hecho(e), marca: ['peso', 'medidas', 'medicion', 'fotos'].includes(e.tipo), txt: e.titulo || CORTO[e.tipo] }));
+    const m = ms[ms.length - 1];
+    if (m) {
+      const v = [m.peso != null && `${n1(m.peso)} kg`, m.grasa_pct != null && `${n1(m.grasa_pct)} % de grasa`].filter(Boolean).join(' y '), r = d.regs.find(x => ['peso', 'medidas', 'medicion'].includes(x.t));
+      if (r) Object.assign(r, { n: m.peso != null ? `${n1(m.peso)} kg` : r.n, txt: `${r.txt}: ${v}` }); else d.regs.push({ t: 'peso', n: m.peso != null ? `${n1(m.peso)} kg` : 'Medidas', hecho: true, marca: true, txt: `registró ${v}` });
+    }
+    if (fs.length && !d.regs.some(x => x.t === 'fotos')) d.regs.push({ t: 'fotos', n: 'Fotos', hecho: true, marca: true, txt: `subió ${fs.length} foto${fs.length === 1 ? '' : 's'}` });
+    if (k) {
+      const p = pagos.find(x => x.mes === d.f.slice(0, 7)), libre = p && Number(p.monto) === 0;
+      d.pago = k.tipo === 'movido' ? { e: 'movido', a: k.a } : { e: p && p.pagado ? 'si' : libre ? 'libre' : d.f >= hoy ? 'viene' : p ? 'no' : 'nada', el: p && p.pagado ? dia10(p.fecha_pago) || null : null, de: k.tipo === 'nuevo' ? k.de : null };
+    }
+    const q = D.planes.find(x => d.f >= x.fase.fecha_inicio && (!x.fin || d.f <= x.fin));
+    d.bloques = q && typeof bqDelDia === 'function' ? bqDelDia(q.fase, q.rutinas || [], d.f).map(b => ({ n: b.nombre, hecho: (D.sesiones || []).some(s => s.rutina_id === b.id && s.estado === 'completada' && dia10(s.fecha) === d.f) })) : [];
   });
 }
 

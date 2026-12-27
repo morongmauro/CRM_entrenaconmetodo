@@ -4086,25 +4086,7 @@ function entCalendarioArmazon(cliente, fase, rutinas, ejerciciosPorRutina, sesio
   // ficha (si el mes es más corto, el último día). Solo clientes activos.
   // Si una pausa movió su corte: antes del cambio, con su día de antes; el
   // corte viejo queda tachado («pasó al …») y el nuevo dice «nuevo».
-  const cortes = new Map();
-  const diaPago = Number(cliente?.dia_pago);
-  const cambios = (_ent.cortesCambios || []).slice().sort((a, b) => String(a.corte_antes).localeCompare(String(b.corte_antes)));
-  if (String(cliente?.estado || 'activo').toLowerCase() === 'activo' && diaPago >= 1 && diaPago <= 31) {
-    for (let i = 0; i <= cambios.length; i++) {
-      const dia = i === cambios.length ? diaPago : Number(cambios[i].dia_antes) || diaPago;
-      const ini = i === 0 ? '' : cambios[i - 1].corte_nuevo;
-      const fin = i < cambios.length ? cambios[i].corte_antes : '9999-12-31';
-      for (let k = -1; k <= 1; k++) {
-        const t = new Date(anio, mesNum - 1 + k, 1);
-        const ultimoDia = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-        const f = evtISO(new Date(t.getFullYear(), t.getMonth(), Math.min(dia, ultimoDia)));
-        if (f >= ini && f < fin) cortes.set(f, { tipo: 'normal' });
-      }
-    }
-    // Si ese corte nuevo se volvió a mover, ya no es el nuevo: queda tachado.
-    cambios.filter(c => !cambios.some(x => x !== c && x.corte_antes === c.corte_nuevo)).forEach(c => cortes.set(c.corte_nuevo, { tipo: 'nuevo', de: c.corte_antes, sin_fecha: c.sin_fecha, manual: c.manual }));
-  }
-  cambios.forEach(c => { if (!cortes.has(c.corte_antes)) cortes.set(c.corte_antes, { tipo: 'movido', a: c.corte_nuevo, sin_fecha: c.sin_fecha, manual: c.manual }); });
+  const cortes = entCortes(cliente, _ent.cortesCambios, arranque, cierre);
   const celdas = [];
   for (let f = arranque; f <= cierre; f = evtSumarDias(f, 1)) {
     celdas.push(entCeldaDia(f, { fase, finFase, hoy, mesNum, porDia, ejerciciosPorRutina,
@@ -4753,6 +4735,35 @@ window.entDiaPanel = (fecha) => {
 
 // ---------- La segunda pasada: sesiones y eventos ----------
 // El armazón ya está en pantalla; esto rellena lo que hubo que ir a buscar.
+// Las fechas de corte de un cliente entre dos días: { fecha → normal | nuevo |
+// movido }. La usan el calendario de Rutinas y el de Seguimiento.
+function entCortes(cliente, cambiosCorte, desde, hasta) {
+  const cortes = new Map(), diaPago = Number(cliente?.dia_pago);
+  const cambios = (cambiosCorte || []).slice().sort((a, b) => String(a.corte_antes).localeCompare(String(b.corte_antes)));
+  if (String(cliente?.estado || 'activo').toLowerCase() === 'activo' && !cliente?.sin_cobro && diaPago >= 1 && diaPago <= 31) {
+    for (let i = 0; i <= cambios.length; i++) {
+      const dia = i === cambios.length ? diaPago : Number(cambios[i].dia_antes) || diaPago;
+      const ini = i === 0 ? '' : cambios[i - 1].corte_nuevo;
+      const fin = i < cambios.length ? cambios[i].corte_antes : '9999-12-31';
+      for (let m = `${desde.slice(0, 7)}-01`; m <= hasta; m = evtSumarDias(m, 32).slice(0, 7) + '-01') {
+        const [y, n] = m.split('-').map(Number), ultimoDia = new Date(y, n, 0).getDate();
+        const f = `${m.slice(0, 7)}-${String(Math.min(dia, ultimoDia)).padStart(2, '0')}`;
+        if (f >= ini && f < fin) cortes.set(f, { tipo: 'normal' });
+      }
+    }
+    // Si ese corte nuevo se volvió a mover, ya no es el nuevo: queda tachado.
+    cambios.filter(c => !cambios.some(x => x !== c && x.corte_antes === c.corte_nuevo)).forEach(c => cortes.set(c.corte_nuevo, { tipo: 'nuevo', de: c.corte_antes, sin_fecha: c.sin_fecha, manual: c.manual }));
+  }
+  cambios.forEach(c => { if (!cortes.has(c.corte_antes)) cortes.set(c.corte_antes, { tipo: 'movido', a: c.corte_nuevo, sin_fecha: c.sin_fecha, manual: c.manual }); });
+  return cortes;
+}
+// Los cortes que movió una pausa (el viejo queda a la vista, tachado, por
+// trazabilidad) y los que cambiaste a mano en Pagos (pagos-corte.js).
+function entCambiosCorte(cliente, ausencias) {
+  return (ausencias || []).filter(a => a.pausa === 'aprobada' && a.pausa_cambios && a.pausa_cambios.pago && a.pausa_cambios.pago.corte_antes && a.pausa_cambios.pago.corte_nuevo)
+    .map(a => ({ ...a.pausa_cambios.pago, motivo: a.motivo, sin_fecha: !!a.pausa_cambios.sin_fecha }))
+    .concat((Array.isArray(cliente?.cortes_cambios) ? cliente.cortes_cambios : []).map(c => ({ ...c, manual: true })));
+}
 async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) {
   const caja = $('#ent-cal');
   if (!caja || !fase) return;
@@ -4792,11 +4803,7 @@ async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) 
     })(),
   ]);
   _ent.ausPorFecha = {};
-  // Los cortes que movió una pausa: el viejo queda a la vista (tachado) por trazabilidad.
-  _ent.cortesCambios = (ausencias || []).filter(a => a.pausa === 'aprobada' && a.pausa_cambios && a.pausa_cambios.pago && a.pausa_cambios.pago.corte_antes && a.pausa_cambios.pago.corte_nuevo)
-    .map(a => ({ ...a.pausa_cambios.pago, motivo: a.motivo, sin_fecha: !!a.pausa_cambios.sin_fecha }))
-    // …y los que cambiaste a mano en Pagos (pagos-corte.js).
-    .concat((Array.isArray(cliente.cortes_cambios) ? cliente.cortes_cambios : []).map(c => ({ ...c, manual: true })));
+  _ent.cortesCambios = entCambiosCorte(cliente, ausencias);
   (ausencias || []).filter(a => String(a.hasta).slice(0, 10) >= iniMes && String(a.desde).slice(0, 10) <= finMes).forEach(a => {
     for (let f = String(a.desde).slice(0, 10), i = 0; f <= String(a.hasta).slice(0, 10) && i < 400; f = evtSumarDias(f, 1), i++) _ent.ausPorFecha[f] = a;
   });

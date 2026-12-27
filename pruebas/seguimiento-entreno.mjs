@@ -170,7 +170,27 @@ for (const [tag, w, h] of [['ancho', 1720, 1050], ['telefono', 390, 844]].filter
   await p.locator('[data-st-tab-btn="entreno"]').click();
   await p.evaluate(() => segIr('c1')); await p.waitForTimeout(2500);
   t = await limpio(p.locator('[data-se]'));
-  ok(`${tag} · cliente sin ciclo: lo dice y no falla`, /No tiene un ciclo activo/.test(t) && /Todavía no tiene ejercicios/.test(t) && /Todavía no has anotado/.test(t), t.slice(0, 400));
+  ok(`${tag} · cliente sin ciclo: lo dice y no falla`, /no tiene un ciclo activo/i.test(t) && /Todavía no tiene ejercicios/.test(t) && /Todavía no has anotado/.test(t), t.slice(0, 400));
+  // El calendario no depende del ciclo: sin ciclo, con el que viene y con todo lo suyo.
+  ok(`${tag} · sin ciclo también hay calendario, con hoy marcado`, await p.locator('[data-se-cal] [data-se-dia]').count() >= 14 && await p.locator('[data-se-cal] .se-hoy').count() === 1);
+  await p.evaluate(({ HOY }) => {
+    const T = TABLAS_FALSAS, mas = (n) => evtSumarDias(HOY, n), base = { user_id: 'coach-1', cliente_id: 'c1' };
+    T.fases.push({ id: 'fx', ...base, nombre: 'Ciclo 1', fecha_inicio: mas(1), semanas: 4, orden: 1, estado: 'activa', visible_cliente: true });
+    const DD = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    T.rutinas.push({ id: 'rx', ...base, fase_id: 'fx', nombre: 'Full Body', dia_orden: 1, dias_semana: [evtCodigoDe(mas(1))], archivada: false }, { id: 'rb', ...base, fase_id: 'fx', nombre: 'Recovery', dia_orden: 2, dias_semana: [evtCodigoDe(mas(2))], complementaria: true, archivada: false });
+    T.eventos.push({ id: 'ev1', ...base, tipo: 'actividad', titulo: 'Caminadora', duracion_min: 20, fecha: mas(3), visible_cliente: true }, { id: 'ev2', ...base, tipo: 'fotos', titulo: 'Fotos de progreso', fecha: mas(4), visible_cliente: true });
+    T.mediciones_corporales.push({ id: 'mx', ...base, fecha: HOY, peso: 68.4, grasa_pct: 24 });
+    const c = T.clientes.find(x => x.id === 'c1'); c.dia_pago = Number(mas(2).slice(8)); c.estado = 'activo';
+    olvidarLecturas(); _clientesCache = null; segIr('c0');
+  }, { HOY });
+  await p.waitForTimeout(900); await p.evaluate(() => segIr('c1')); await p.locator('[data-se="c1"] [data-se-cal]').waitFor({ timeout: 9000 }); await p.waitForTimeout(1500);
+  { const x = await p.evaluate(({ HOY }) => Object.fromEntries([0, 1, 2, 3, 4].map(n => { const e = document.querySelector(`[data-se-dia="${evtSumarDias(HOY, n)}"]`); return [n, e ? `${e.innerText.replace(/\s+/g, ' ')} | ${e.title}` : '']; })), { HOY }), t1 = await limpio(p.locator('[data-se-1]'));
+    ok(`${tag} · el ciclo que viene: dice que empieza mañana y ya se ve en el calendario`, /Ciclo 1 empieza mañana/.test(t1) && /Full Body/.test(x[1]), t1.slice(0, 200) + JSON.stringify(x));
+    ok(`${tag} · su fecha de pago, en el calendario y en la lectura`, /\$ Pago/.test(x[2]) && /corte de su mensualidad: por pagar/.test(x[2]) && /Pago su corte es el/.test(t1), JSON.stringify(x));
+    ok(`${tag} · complementarias, cardio y fotos por hacer`, /Recovery/.test(x[2]) && /Caminadora/.test(x[3]) && /Fotos/.test(x[4]) && /por registrar/.test(x[4]), JSON.stringify(x));
+    ok(`${tag} · y lo que ya registró`, /68,4 kg/.test(x[0]) && /24 % de grasa/.test(x[0]) && /Registró 68,4 kg/.test(t1), JSON.stringify(x)); }
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500);
+  await p.screenshot({ path: path.join(CAPTURAS, `seg-entreno-mes-${tag}.png`) });
   ok(`${tag} · sin errores`, errores.length === 0, errores.join(' | '));
   await ctx.close();
 }
