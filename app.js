@@ -6272,12 +6272,13 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
               <th>Estado</th>
               <th>Corte</th>
               <th title="Lo que la app del cliente le está mostrando AHORA sobre su pago, y si ya lo vio">En su app</th>
+              <th title="Lo que quieres recordar de su pago. Solo lo ves tú.">Comentario</th>
               ${meses.map((m, i) => `<th class="${m === mesHoy ? 'pay-th-hoy' : ''}" data-pagos-mes="${m}">${fmt.mesEs(m)}${i === 0 || m.endsWith('-01') ? `<div class="pg-anio">${m.slice(0, 4)}</div>` : ''}</th>`).join('')}
               <th>Total</th>
             </tr>
           </thead>
           <tbody>
-            ${activos.length === 0 ? `<tr><td colspan="${meses.length + 5}" class="text-center text-slate-500 py-6">Sin clientes.</td></tr>` :
+            ${activos.length === 0 ? `<tr><td colspan="${meses.length + 6}" class="text-center text-slate-500 py-6">Sin clientes.</td></tr>` :
               activos.map(c => {
                 let totalFila = 0;
                 const celdas = meses.map((m, i) => {
@@ -6350,6 +6351,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
                     <td class="px-2">${pagEstadoSelect(c)}</td>
                     <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.sin_cobro ? '—' : pagosDiaBoton(c)}</td>
                     ${celdaAvisoApp(c)}
+                    <td class="px-2" data-pagos-comentario="${c.id}">${cmCelda(c.id, 'pagos')}</td>
                     ${celdas}
                     <td class="total-cell" title="${fmt.moneyCop(totalFila)}">${c.sin_cobro && !totalFila ? '—' : pagMiles(totalFila)}</td>
                   </tr>
@@ -6358,7 +6360,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
             ${(() => {
               const fila = (titulo, vals, total, clase, attr) => `
             <tr class="${clase}" ${attr}>
-              <td class="pg-pie" colspan="4">${titulo}</td>
+              <td class="pg-pie" colspan="5">${titulo}</td>
               ${meses.map(m => `<td class="pg-num" title="${fmt.moneyCop(vals[m] || 0)}">${vals[m] > 0 ? pagMiles(vals[m]) : '—'}</td>`).join('')}
               <td class="pg-num" title="${fmt.moneyCop(total)}">${pagMiles(total)}</td>
             </tr>`;

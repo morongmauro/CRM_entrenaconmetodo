@@ -163,7 +163,7 @@ function apVistaClientes() {
     const avances = bs.map(b => ({ b, a: apAvanceBloque(lec, b) }));
 
     const detalle = !abierto ? '' : `
-      <tr><td colspan="7" class="p-0">
+      <tr><td colspan="9" class="p-0">
         <div class="bg-slate-50 p-3">
           ${avances.map(({ b, a }) => {
             const pend = b.catalogo.filter(c => !a.ids.has(c.id));
@@ -209,6 +209,7 @@ function apVistaClientes() {
           <span class="font-bold ${tot.pct >= 70 ? 'text-emerald-600' : tot.pct >= 30 ? 'text-amber-600' : 'text-slate-400'}">${tot.pct}%</span>
           <div class="text-[11px] text-slate-400">${tot.vistas}/${tot.total}</div>
         </td>
+        <td class="py-2 px-2">${cmCelda(cliente.id, 'aprendizaje')}</td>
         <td class="py-2 text-right text-slate-300 text-xs">${_ap.abierto === cliente.id ? '▲' : '▼'}</td>
       </tr>
       ${detalle}`;
@@ -223,6 +224,7 @@ function apVistaClientes() {
               <th class="text-left font-semibold py-1">Cliente</th>
               ${bs.map(b => `<th class="text-left font-semibold py-1 px-1">${b.icono} ${escapeHtml(b.label)}</th>`).join('')}
               <th class="text-right font-semibold py-1">Total</th>
+              <th class="text-left font-semibold py-1 px-2">Comentario</th>
               <th></th>
             </tr>
           </thead>

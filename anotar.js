@@ -197,7 +197,7 @@ async function anLeer(clienteId, forzar = false) {
   if (!forzar && _an.notas[clienteId]) return _an.notas[clienteId];
   const { data, error } = await sb.from('notas_cliente').select('*').eq('cliente_id', clienteId).order('created_at', { ascending: false }).limit(300);
   if (error) { _an.sinTabla = /notas_cliente|relation|schema cache/i.test(error.message || ''); return null; }
-  _an.notas[clienteId] = data || [];
+  _an.notas[clienteId] = (data || []).filter(n => !cmEs(n));   // los comentarios de las tablas van aparte
   return _an.notas[clienteId];
 }
 window.anCerrar = async (id, clienteId) => {
