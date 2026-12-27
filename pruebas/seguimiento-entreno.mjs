@@ -160,7 +160,7 @@ for (const [tag, w, h] of [['ancho', 1720, 1050], ['telefono', 390, 844]].filter
   ok(`${tag} · «Mover días» abre el calendario de siempre`, await p.locator('[data-st-entcal]').isVisible());
   await p.locator('[data-se-mas="mover"]').click();
   await p.locator('[data-st-tab-btn="comida"]').click(); await p.waitForTimeout(400);
-  ok(`${tag} · en Alimentación no sale el tablero`, !(await p.locator('[data-se]').isVisible()) && await p.locator('.sr-top').isVisible());
+  ok(`${tag} · en Alimentación no sale el tablero`, !(await p.locator('[data-se]').isVisible()) && await p.locator('[data-s3="comida"]').isVisible());
   await p.locator('[data-st-tab-btn="entreno"]').click();
   await p.evaluate(() => segIr('c1')); await p.waitForTimeout(2500);
   t = await limpio(p.locator('[data-se]'));

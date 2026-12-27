@@ -178,7 +178,10 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
     segIr('c0');
   }, { hoy: HOY, h3: mas(HOY, -3), h9: mas(HOY, -9) });
   await p.locator('[data-st-tabs]').waitFor({ timeout: 15000 });
-  const tab = async (k) => { await p.locator(`[data-st-tab-btn="${k}"]`).click(); await p.waitForTimeout(250); };
+  // Lo de antes de cada pestaña vive en «Ver también» (seguimiento-tres.js): se abre ahí.
+  const MAS = { comida: 'semana', composicion: 'historial', aprendizaje: 'todo' };
+  const abreMas = async (k, m) => { const b = p.locator(`[data-s3="${k}"] [data-s3-mas="${m}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await p.waitForTimeout(150); };
+  const tab = async (k) => { await p.locator(`[data-st-tab-btn="${k}"]`).click(); await p.waitForTimeout(250); if (MAS[k]) await abreMas(k, MAS[k]); };
   ok(`${tag} · pestañas: Resumen, Entrenamiento, Alimentación, Composición y Aprendizaje (+ Timeline)`, (await p.locator('[data-st-tab-btn]').allInnerTexts()).join() === 'Resumen,Entrenamiento,Alimentación,Composición,Aprendizaje' && await p.locator('[data-st-timeline]').count() === 1);
   ok(`${tag} · sin la caja «Escribirle hoy» ni los mensajes armados`, (await p.locator('#seg-semana [data-sa-caja]').count()) === 0 && (await p.locator('#seg-semana [data-es-mensajes]').count()) === 0);
   await p.locator(`[data-es-sem="${LUNES}"]`).click().catch(() => {});

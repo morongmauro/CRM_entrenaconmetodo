@@ -251,6 +251,7 @@ await p.screenshot({ path: path.join(CAPTURAS, 'tablero-composicion.png') });
 
 // ── La fila abre Seguimiento en su pestaña, con el detalle completo ──
 await p.locator('[data-tb-tabla="comp"] tr[data-tb-fila="c0"]').click();
+await p.locator('[data-s3="composicion"] [data-s3-mas="graficas"]').click();
 await p.locator('[data-st-embed="comp"] [data-st-embed-cuerpo]').waitFor({ timeout: 15000 });
 await p.waitForFunction(() => { const c = document.querySelector('[data-st-embed="comp"]'); return c && /Composición/.test(c.innerText) && !/Cargando…/.test(c.innerText); }, null, { timeout: 15000 }).catch(() => {});
 ok('la fila abre Seguimiento en Composición, con su detalle completo', await p.evaluate(() => _currentView === 'seguimiento' && _stTab === 'composicion' && _selectedClienteId === 'c0') && await p.locator('[data-st-embed="comp"]').isVisible(), await p.locator('[data-st-embed="comp"]').innerText().catch(() => ''));
@@ -258,6 +259,7 @@ await p.locator('[data-st-embed="comp"]').scrollIntoViewIfNeeded();
 await p.screenshot({ path: path.join(CAPTURAS, 'seguimiento-comp-detalle.png') });
 
 await p.locator('[data-st-tab-btn="comida"]').click();
+await p.locator('[data-s3="comida"] [data-s3-mas="dia"]').click();
 await p.waitForFunction(() => { const c = document.querySelector('[data-st-embed="nut"]'); return c && /Historial literal|Día a día/.test(c.innerText); }, null, { timeout: 20000 }).catch(() => {});
 const det = await p.locator('[data-st-embed="nut"]').innerText().catch(() => '');
 ok('Seguimiento → Alimentación: su detalle completo (día a día, historial literal, su despensa…)', /Día a día/.test(det) && /Historial literal/.test(det) && /Su despensa/.test(det), det.slice(0, 300));

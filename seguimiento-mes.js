@@ -138,6 +138,8 @@ function smCalcular(D, dias, { fase, ini, fin, hoy }) {
   }));
   C.pct = C.plan ? C.hechos / C.plan : null;
   // Comida
+  // De vacaciones o de viaje y sin registrar: no le cuenta en contra (igual que en fuerza).
+  const fuera = new Set(dias.filter(d => d.aus).map(d => d.f));
   const corte = fin < hoy ? fin : hoy;
   let K = null;
   if (D.comida) {
@@ -145,7 +147,7 @@ function smCalcular(D, dias, { fase, ini, fin, hoy }) {
     const fechas = [];
     for (let f = ini; f <= corte; f = evtSumarDias(f, 1)) fechas.push(f);
     const reg = (f) => md[f] && Number(md[f].kcal) > 0;
-    const base = fechas.filter(f => f < hoy || reg(f));
+    const base = fechas.filter(f => reg(f) || (f < hoy && !fuera.has(f)));
     const enMeta = base.filter(f => {
       const v = md[f];
       return reg(f) && Number(v.goal_kcal) > 0 && Math.abs(Number(v.kcal) - Number(v.goal_kcal)) <= Number(v.goal_kcal) * 0.1;

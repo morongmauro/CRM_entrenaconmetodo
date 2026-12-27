@@ -458,7 +458,7 @@ document.addEventListener('click', (e) => {
     poner('comp', 'composicion', 'Todo su detalle de composición');
     [['nut', 'comida'], ['comp', 'composicion']].forEach(([tipo, tab]) => {
       const caja = sem.querySelector(`[data-st-embed="${tipo}"]`);
-      if (_stTab === tab && caja && caja.dataset.stCliente !== String(c.id)) tbEmbed(tipo, c);
+      if (_stTab === tab && caja && caja.dataset.stCliente !== String(c.id) && !(window._s3Espera && window._s3Espera(tipo))) tbEmbed(tipo, c);
     });
   };
   const s = document.createElement('style');

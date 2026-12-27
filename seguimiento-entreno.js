@@ -461,4 +461,12 @@
     @media (max-width:1100px){.se-sem{grid-template-columns:repeat(7,minmax(0,1fr))}.se-sem>span,.se-sem>b{display:none}.se-g1{grid-template-columns:minmax(0,1fr)!important}.se-c{padding:4px}}@media (max-width:600px){.se-ej-b svg{display:none}.se-ej-b{gap:4px 8px;flex-wrap:wrap}.se-ej-b .se-ej-n{flex-basis:100%}.se-ej-b>.se-tag{min-width:0}.se-cum{grid-template-columns:minmax(0,1fr);gap:12px}.se-c .se-rt,.se-c .se-x,.se-c .se-a{font-size:12.5px;letter-spacing:-.02em;text-overflow:clip}.se-c .se-a{padding:0 2px}.se-ejd-t{flex-direction:column}.se-ejd-t>div{width:100%}.se-mini-g{width:100%}.se-dato{grid-template-columns:1fr;gap:0}.se-mini:not(.se-mini-g){width:64px}}@media (max-width:900px){.se{padding:0 16px}.se-g1,.se-g2,.se-g3{grid-template-columns:minmax(0,1fr)}.se-lista{max-height:none}.se-pts li{grid-template-columns:1fr;gap:0}.se-nov{grid-template-columns:1fr;gap:6px}.se-ejd{scroll-margin-top:70px}}`;
   document.head.appendChild(st);
   window._seT = _t;
+  // Lo que comparten los tableros de Alimentación, Composición y Aprendizaje (seguimiento-tres.js).
+  const fuerza = async (c) => {
+    const d = await asiDatos(c.id), ej = new Map((d.series || []).filter(l => l.ejercicios).map(l => [l.ejercicio_id, { id: l.ejercicio_id, ...l.ejercicios }]));
+    const an = asiAnalizar(d, { ejercicios: [...ej.values()] }), xs = [...an.porEj.values()].filter(a => a.puntos.length >= 3 && entre(a.puntos[a.puntos.length - 1].fecha, fmt.hoy()) <= 45);
+    const de = (a) => { const v = a.puntos.slice(-6); return v[0].valor ? v[v.length - 1].valor / v[0].valor - 1 : 0; };
+    return { con: xs.length, suben: xs.filter(a => de(a) > 0.02).length, bajan: xs.filter(a => de(a) < -0.03).length };
+  };
+  window._seH = { esc, num, lista, dia10, entre, corta, cab, colorDe, barra, motivo, fuerza };
 })();
