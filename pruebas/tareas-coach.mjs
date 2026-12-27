@@ -127,6 +127,10 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   const { ctx, p, errores } = await abrir(ancho, 1100);
   await p.evaluate(() => { try { localStorage.setItem('crm:segModo', 'semana'); } catch (e) {} segIr('c0'); });
   await p.locator('#seg-semana').waitFor({ timeout: 15000 });
+  // En Entrenamiento (lo primero que se abre) ya salen, con su fecha.
+  await p.locator('[data-se-tarea]').first().waitFor({ timeout: 15000 });
+  ok(`${tag} · sus tareas también salen en Entrenamiento, en «Ten presente»`, await p.locator('[data-se-tarea]').count() === 2 && /Tu tarea.*Venció el/s.test(await p.locator('[data-se-3]').innerText()));
+  await p.evaluate(() => stTab('resumen'));
   // Ya no hay una lista de todas arriba: en Seguimiento salen las del cliente elegido.
   ok(`${tag} · Seguimiento muestra solo las tareas del cliente elegido (sin la lista de todas)`, (await p.locator('[data-tc-global]').count()) === 0);
   const card = p.locator('[data-seg-tareas]');

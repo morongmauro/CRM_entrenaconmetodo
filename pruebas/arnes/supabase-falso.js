@@ -11,7 +11,7 @@
 
   function consulta(nombre) {
     const filtros = [];
-    let orden = null, limite = null, uno = null, accion = 'select', cuerpo = null, opts = {};
+    let orden = null, limite = null, desde = 0, uno = null, accion = 'select', cuerpo = null, opts = {};
     const comparar = (a, b) => (a === b ? 0 : a == null ? 1 : b == null ? -1 : a < b ? -1 : 1);
     const q = {
       select(_c, o) { if (accion === 'select') accion = 'select'; opts = o || opts; return q; },
@@ -30,7 +30,7 @@
       or() { return q; }, filter() { return q; }, match(o) { Object.entries(o || {}).forEach(([c, v]) => q.eq(c, v)); return q; },
       order(c, o = {}) { orden = { c, asc: o.ascending !== false }; return q; },
       limit(k) { limite = k; return q; },
-      range(a, b) { limite = b - a + 1; return q; },
+      range(a, b) { desde = a; limite = b - a + 1; return q; },
       single() { uno = 'single'; return q; },
       maybeSingle() { uno = 'maybe'; return q; },
       insert(f) { accion = 'insert'; cuerpo = f; return q; },
@@ -60,7 +60,7 @@
       } else {
         data = t.filter(pasa);
         if (orden) data = [...data].sort((a, b) => comparar(a[orden.c], b[orden.c]) * (orden.asc ? 1 : -1));
-        if (limite != null) data = data.slice(0, limite);
+        if (limite != null) data = data.slice(desde, desde + limite);
       }
       data = data.map(r => ({ ...r }));
       const count = opts && opts.count ? data.length : null;

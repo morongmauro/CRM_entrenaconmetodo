@@ -116,8 +116,10 @@ for (const [tag, w, h] of [['ancho', 1720, 1050], ['telefono', 390, 844]].filter
   ok(`${tag} · lectura: el día que falla y qué proponerle`, /falla los viernes \(\d de \d\)\. Propónle/.test(t) || /Pull es la que más se salta/.test(t), t);
   const cel = await p.locator('[data-se-dia]').first().boundingBox();
   ok(`${tag} · cada día es compacto (≤ 88 × 84 px)`, cel.width <= 88 && cel.height <= 84, JSON.stringify(cel));
+  const dd = async () => limpio(p.locator('[data-se-dia-det]'));
+  ok(`${tag} · sin tocar nada: su último entreno, con sus ejercicios`, /Su último entreno: /.test(await dd()) && await p.locator('[data-se-hizo]').count() > 0, await dd());
   await p.locator('[data-se-dia]').first().click();
-  ok(`${tag} · al tocar un día, dice qué pasó`, /hizo Push · esfuerzo/.test(await limpio(p.locator('[data-se-det]'))));
+  ok(`${tag} · al tocar un día: qué hizo, con peso y reps de cada ejercicio`, /Lo que hizo el lunes .*hizo Push · esfuerzo/.test(await dd()) && /\d+ con [\d,]+ kg/.test(await dd()) && await p.locator('[data-se-dia-det] .se-mini').count() > 0, await dd());
   { const de = async (n) => { const f = await p.evaluate((x) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + x); return d.toISOString().slice(0, 10); }, n); const c = p.locator(`[data-se-dia="${f}"]`); return `${await limpio(c)} | ${await c.getAttribute('title')}`; };
     const D = { hecho: await de(-28), vac: await de(-26), de: await de(-19), a: await de(-18), otro: await de(-24), sab: await de(-23), dos: await de(-14), solo: await de(-20), falto: await de(-3 - 7), viaje: await de(9) };
     ok(`${tag} · calendario: dice la rutina`, /Push/.test(D.hecho) && /Pull/.test(D.falto) && /sin hacer/.test(D.falto), JSON.stringify(D));

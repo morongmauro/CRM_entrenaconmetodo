@@ -37,6 +37,17 @@ async function ppCargar(clientes, vids) {
   const hoy = fmt.hoy(), desde = evtSumarDias(hoy, -400);
   const ids = clientes.map(c => c.id);
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
+  // Lo de la app y sus recordatorios se piden a la vez que lo demás.
+  const tipos = Object.keys(PP_DE_EVENTO);
+  const pUso = (async () => {
+    try {
+      if (typeof mtApiGet !== 'function' || typeof mtApiBase !== 'function' || !mtApiBase()) return null;
+      const r = await mtApiGet('/api/coach-data?action=uso');
+      return r && r.ok && Array.isArray(r.uso) ? r.uso : null;
+    } catch (e) { return null; }
+  })();
+  const pEventos = (async () => (await leer(sb.from('eventos').select('id, cliente_id, fase_id, tipo, fecha, dias_semana, semanas, visible_cliente, fechas_excluidas').in('tipo', tipos)))
+    || (await leer(sb.from('eventos').select('id, cliente_id, fase_id, tipo, fecha, dias_semana, semanas, visible_cliente').in('tipo', tipos))) || [])();
   const [pedidos, fotos, meds, fases] = await Promise.all([
     leer(sb.from('pedidos_cliente').select('id, cliente_id, tipo, detalle, pedido_en, entregado_en, entregado_por').gte('pedido_en', desde)),
     leer(sb.from('fotos_progreso').select('cliente_id, fecha').gte('fecha', desde)),
@@ -45,13 +56,7 @@ async function ppCargar(clientes, vids) {
   ]);
   // Lo que anota la app (app_uso): si ya le salió la ventana de la última
   // semana del ciclo (secciones.aviso_ciclo = id del ciclo).
-  let uso = null;
-  try {
-    if (typeof mtApiGet === 'function' && typeof mtApiBase === 'function' && mtApiBase()) {
-      const r = await mtApiGet('/api/coach-data?action=uso');
-      uso = r && r.ok && Array.isArray(r.uso) ? r.uso : null;
-    }
-  } catch (e) { uso = null; }
+  const uso = await pUso;
   _pp.sinTabla = pedidos === null;
   // El ciclo vigente de cada uno, y sus recordatorios de peso de esta semana.
   const vigente = {};
@@ -61,9 +66,7 @@ async function ppCargar(clientes, vids) {
   });
   // Sus recordatorios de fotos, peso y medidas (los del calendario, que la
   // app le muestra) y lo que marcó de cada uno.
-  const tipos = Object.keys(PP_DE_EVENTO);
-  let eventos = (await leer(sb.from('eventos').select('id, cliente_id, fase_id, tipo, fecha, dias_semana, semanas, visible_cliente, fechas_excluidas').in('tipo', tipos)))
-    || (await leer(sb.from('eventos').select('id, cliente_id, fase_id, tipo, fecha, dias_semana, semanas, visible_cliente').in('tipo', tipos))) || [];
+  let eventos = await pEventos;
   eventos = eventos.filter(e => ids.some(id => String(id) === String(e.cliente_id)));
   let registros = [];
   if (eventos.length) registros = (await leer(sb.from('evento_registros').select('evento_id, cliente_id, fecha, estado').in('evento_id', eventos.map(e => e.id)).gte('fecha', evtSumarDias(hoy, -PP_HISTORIA - 1)))) || [];

@@ -97,21 +97,35 @@ function tpCeldaAprendizaje(f, D) {
     + (typeof capCelda === 'function' ? capCelda(f) : '') + '<div class="tp-ver">Ver y gestionar ›</div>';
 }
 
-// Llena las celdas: 3 clientes a la vez.
-function tpLlenar() {
-  const ids = [...new Set([...document.querySelectorAll('[data-tp-cel]')].map(x => x.dataset.tpId))];
-  _tp.cola = ids.filter(id => !_tp.S[`${id}|${_tp.lunes}`]);
-  ids.filter(id => _tp.S[`${id}|${_tp.lunes}`]).forEach(id => tpPintarFila(id));
-  for (let k = 0; k < 3; k++) tpSiguiente();
-}
-async function tpSiguiente() {
-  const id = _tp.cola.shift();
-  if (!id) return;
-  const c = _tp.clientes.get(id), lunes = _tp.lunes;
-  try { _tp.S[`${id}|${lunes}`] = c && typeof esSemanaDe === 'function' ? await esSemanaDe(c, lunes) : null; }
-  catch (e) { _tp.S[`${id}|${lunes}`] = null; }
-  tpPintarFila(id);
-  tpSiguiente();
+// Llena las celdas con una sola lectura para todos (esLeerLote). Antes leía
+// cliente por cliente (unas 800 consultas con 40) y seguía aunque ya
+// estuvieras en otra sección: todo lo que tocabas esperaba detrás.
+const tpEnToques = () => _currentView === 'toques' && !!document.querySelector('[data-tp-cel]');
+async function tpLlenar() {
+  const lunes = _tp.lunes, tanda = (_tp.tanda = (_tp.tanda || 0) + 1), vale = () => _tp.tanda === tanda && _tp.lunes === lunes && tpEnToques();
+  const ids = [...new Set([...document.querySelectorAll('[data-tp-cel]')].map(x => x.dataset.tpId))], K = (id) => `${id}|${lunes}`;
+  ids.filter(id => _tp.S[K(id)]).forEach(id => tpPintarFila(id));
+  const cs = ids.filter(id => !_tp.S[K(id)]).map(id => _tp.clientes.get(id)).filter(Boolean);
+  if (!cs.length || typeof esLeerLote !== 'function') return;
+  const hoy = fmt.hoy();
+  let L = null;
+  try { L = await esLeerLote(cs, lunes); } catch (e) { console.warn('toques: semana', e); }
+  cs.forEach(c => { const D = L && L.get(c.id); try { if (!_tp.S[K(c.id)]) _tp.S[K(c.id)] = D ? { ...esCalcular(D, lunes, hoy), ligera: true } : null; } catch (e) { _tp.S[K(c.id)] = null; } });
+  if (!vale()) return;
+  cs.forEach(c => tpPintarFila(String(c.id)));
+  // Después, sin prisa y solo si sigues aquí: qué ejercicios van igual.
+  if (!L) return;
+  for (let i = 0; i < cs.length; i += 8) {
+    const parte = cs.slice(i, i + 8), ses = parte.flatMap(c => L.get(c.id).sesiones.filter(s => s.estado === 'completada'));
+    if (!ses.length) continue;
+    const series = await entDb.seriesDeSesiones(ses.map(s => s.id)).catch(() => []);
+    if (!vale()) { cs.slice(i).forEach(c => { if (_tp.S[K(c.id)] && _tp.S[K(c.id)].ligera) delete _tp.S[K(c.id)]; }); return; }
+    parte.forEach(c => {
+      const D = L.get(c.id), de = new Set(D.sesiones.map(s => s.id));
+      D.series = series.filter(x => de.has(x.sesion_id));
+      if (D.series.length && (!_tp.S[K(c.id)] || _tp.S[K(c.id)].ligera)) { _tp.S[K(c.id)] = { ...esCalcular(D, lunes, hoy), ligera: true }; tpPintarFila(String(c.id)); }
+    });
+  }
 }
 function tpPintarFila(id) {
   const S = _tp.S[`${id}|${_tp.lunes}`];
@@ -120,7 +134,7 @@ function tpPintarFila(id) {
   });
 }
 // Toques llama esto después de pintar la tabla.
-window.tpDespuesDePintar = () => { try { tpLlenar(); } catch (e) { console.warn('toques-panel', e); } };
+window.tpDespuesDePintar = () => { try { tpLlenar().catch(e => console.warn('toques-panel', e)); } catch (e) { console.warn('toques-panel', e); } };
 
 // ── La pestaña ───────────────────────────────────────────────────────────
 window.tpAbrir = async (id, tab) => {
@@ -247,7 +261,8 @@ async function tpPintarEntreno(cIn) {
   let S = _tp.S[k], D = _tp.D[k];
   try {
     if (D === undefined) { D = typeof esLeer === 'function' ? await esLeer(c, lunes) : null; _tp.D[k] = D; }
-    if (!S && D && typeof esCalcular === 'function') { S = esCalcular(D, lunes, fmt.hoy()); _tp.S[k] = S; }
+    // La de la tabla es ligera (sin notas ni cambios): el panel usa la completa.
+    if ((!S || S.ligera) && D && typeof esCalcular === 'function') { S = esCalcular(D, lunes, fmt.hoy()); _tp.S[k] = S; }
   } catch (e) { S = S || null; D = D || null; }
   if (_tp.abierto !== id || _tp.tab !== 'entreno') return;
   if (!S) { cuerpo.innerHTML = tpTarjeta('Entrenamiento', '<div class="tq-sub">No pude leer su semana.</div>') + tpPieTemas(id, TP_TEMAS.entreno, 'entreno'); return; }

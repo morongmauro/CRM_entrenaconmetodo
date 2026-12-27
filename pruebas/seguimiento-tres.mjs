@@ -74,7 +74,7 @@ function app(accion) {
   return { clients: [{ user_id: 'u-ana', name: 'Ana Pérez', updated_at: HOY, last_active: HOY, recent_days: Object.fromEntries(Object.entries(month_days).slice(-14).map(([f, d]) => [f, { ...d, goal_p: 140, goal_c: 220, goal_g: 65 }])), month_days }] };
 }
 const lect = (source, section_key, section_label, d) => ({ client_name: 'Ana Pérez', source, section_key, section_label, last_at: hace(d) + 'T20:00:00Z' });
-const LECT = [lect('capsula', 'cap:nut-07-cada-macro', '', 13), lect('avance', 'cap:nut-07-cada-macro#75', '', 13), lect('quiz', 'cap:nut-07-cada-macro#q1', 'acertó', 13), lect('capsula', 'cap:ent-04-subir-peso', '', 6), lect('capsula', 'cap:bie-27-semana-mala', '', 27), lect('hub', 'programa', '', 45), lect('hub', 'app', '', 45), lect('guia', '1', '', 20)];
+const LECT = [lect('capsula', 'cap:nut-07-cada-macro', '', 13), lect('avance', 'cap:nut-07-cada-macro#75', '', 13), lect('quiz', 'cap:nut-07-cada-macro#q1', 'acertó', 13), lect('capsula', 'cap:ent-04-subir-peso', '', 6), lect('capsula', 'cap:bie-27-semana-mala', '', 27), lect('hub', 'programa', '', 45), lect('hub', 'app', '', 45), lect('guia', 'como-leer-esta-guia', '', 20)];
 
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 let mal = 0;
@@ -168,6 +168,8 @@ await Promise.all([['ancho', 1720, 1050], ['telefono', 390, 844]].filter(x => !p
   await p.locator('[data-s3-item="nut-07-cada-macro"]').click();
   ok(`${tag} · si sirvió: su proteína antes y después`, /Su proteína pasó de \d+ a \d+ g/.test(await T('[data-s3="aprendizaje"] [data-s3-det]')) && /1 de 1 preguntas bien/.test(await T('[data-s3="aprendizaje"] [data-s3-det]')), await T('[data-s3="aprendizaje"] [data-s3-det]'));
   await p.locator('[data-s3-item="ent-04-subir-peso"]').click();
+  { const v = await T('[data-s3-todo]'); ok(`${tag} · aprendizaje: lo que ha visto, con fecha y detalle`, await p.locator('[data-s3-visto]').count() >= 3 && /Cuánto de cada macro .*leyó hasta el 75 %/.test(v) && /Le faltan \d+ ›/.test(v), v.slice(0, 400));
+    if (tag === 'ancho') ok(`${tag} · aprendizaje: el calendario dice qué abrió`, /Cuánto de cada macro|Cuándo subir el peso/.test(await T('[data-s3="aprendizaje"] .s3-ap'))); }
   await comun('aprendizaje');
   await p.locator('[data-s3="aprendizaje"] [data-s3-acc]').click(); await p.locator('[data-cp-duda-ok]').click(); await p.waitForTimeout(900);
   ok(`${tag} · al responder la duda, se quita sola`, !/No le quedó claro/.test(await T('[data-s3="aprendizaje"] .se-fil')), await T('[data-s3="aprendizaje"] .se-fil'));

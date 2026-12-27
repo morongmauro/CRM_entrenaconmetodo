@@ -577,10 +577,9 @@ const entDb = {
   // largo máximo de la petición: se parte en tandas de 80.
   async seriesDeSesiones(sesionIds) {
     if (!sesionIds || !sesionIds.length) return [];
-    const TANDA = 80, PAGINA = 1000;
-    const out = [];
-    for (let i = 0; i < sesionIds.length; i += TANDA) {
-      const ids = sesionIds.slice(i, i + TANDA);
+    const TANDA = 80, PAGINA = 1000, A_LA_VEZ = 5;
+    const leer = async (ids) => {
+      const out = [];
       for (let desde = 0; ; desde += PAGINA) {
         const { data, error } = await sb.from('series_log')
           .select('id, sesion_id, ejercicio_id, serie_num, reps, peso, unidad, lado, rir, completada, notas, ejercicios(nombre, alias)')
@@ -589,9 +588,13 @@ const entDb = {
           .range(desde, desde + PAGINA - 1);
         if (error) return out;
         out.push(...(data || []));
-        if (!data || data.length < PAGINA) break;
+        if (!data || data.length < PAGINA) return out;
       }
-    }
+    };
+    const tandas = [], out = [];
+    for (let i = 0; i < sesionIds.length; i += TANDA) tandas.push(sesionIds.slice(i, i + TANDA));
+    // Varias tandas a la vez (antes, una esperaba a la otra).
+    for (let i = 0; i < tandas.length; i += A_LA_VEZ) (await Promise.all(tandas.slice(i, i + A_LA_VEZ).map(leer))).forEach(r => out.push(...r));
     return out;
   },
 

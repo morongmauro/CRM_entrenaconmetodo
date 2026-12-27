@@ -92,6 +92,7 @@ async function abrir(ancho, alto, { puntos = PUNTOS } = {}) {
   await p.waitForTimeout(800);
   await p.evaluate(() => { try { localStorage.setItem('crm:segModo', 'semana'); } catch (e) {} navigate('seguimiento'); });
   await p.locator('#seg-semana').waitFor({ state: 'attached', timeout: 15000 });
+  await p.evaluate(() => stTab('resumen')); // lo que ve en su app está en Resumen
   return { ctx, p, errores };
 }
 

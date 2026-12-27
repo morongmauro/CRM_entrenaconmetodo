@@ -107,6 +107,17 @@ async function tqCrudo(forzar = false) {
   const hoy = fmt.hoy(), lunes = tqLunes(hoy), desde = evtSumarDias(lunes, -7 * semanas);
   _tq.semCargadas = semanas;
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
+  // Todo a la vez: antes cada lectura esperaba a la anterior.
+  const bien = (n, f) => Promise.resolve().then(f).catch(e => { console.warn(n, e); return null; });
+  const pClientes = db.clientes.list().then(l => l.filter(c => String(c.estado || 'activo').toLowerCase() === 'activo'));
+  const pResto = Promise.all([
+    bien('uso', () => (typeof engDatos === 'function' ? engDatos() : null)),
+    bien('ausencias', () => (typeof ausCargar === 'function' ? ausCargar() : null)),
+    bien('bandeja', () => (typeof bdjCargar === 'function' ? bdjCargar() : null)),
+    pClientes.then(cs => bien('cápsulas', () => (typeof capCargar === 'function' ? capCargar(cs) : null))),
+    bien('qué tocar', () => (typeof qtCargar === 'function' ? qtCargar(null, forzar) : null)),
+  ]);
+  pResto.catch(() => {});
   const [msj, vids, notas, ses, resp, com, toq, nhf, anot, mk] = await Promise.all([
     // Con «retirado_en» (lo que deshiciste en Mensajes enviados); sin esa columna todavía, como antes.
     (async () => (await leer(sb.from('seguimiento_mensajes').select('cliente_id, fecha, origen, created_at, retirado_en').gte('fecha', desde))) || leer(sb.from('seguimiento_mensajes').select('cliente_id, fecha, origen, created_at').gte('fecha', desde)))(),
@@ -130,18 +141,11 @@ async function tqCrudo(forzar = false) {
   _tq.sinTabla = toq === null;
   _tq.sinTablaSemana = nhf === null;
   _tq.sinTablaMarcas = mk === null;
-  let eng = null;
-  try { eng = typeof engDatos === 'function' ? await engDatos() : null; } catch (e) { eng = null; }
-  try { if (typeof ausCargar === 'function') await ausCargar(); } catch (e) { /* sin tabla */ }
-  const clientes = (await db.clientes.list()).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
-  // Lo que te escribió y lo que subió desde su app (lo mismo que la Bandeja).
-  try { _tq.bdj = typeof bdjCargar === 'function' ? await bdjCargar() : null; } catch (e) { _tq.bdj = null; }
+  // Lo que te escribió y subió (la Bandeja), las cápsulas y lo que le has dicho por tema.
+  const [clientes, resto] = await Promise.all([pClientes, pResto]);
+  const eng = resto[0]; _tq.bdj = resto[2];
   // Pendientes por pedir (pendientes-pedir.js): fotos, medidas, peso y videos.
-  try { if (typeof ppCargar === 'function') await ppCargar(clientes, vids); } catch (e) { console.warn('pendientes', e); }
-  // Las cápsulas que le pediste leer (capsulas-toques.js).
-  try { if (typeof capCargar === 'function') await capCargar(clientes); } catch (e) { console.warn('cápsulas', e); }
-  // Lo que le has dicho por tema y lo marcado en «Qué tocar» (que-tocar.js).
-  try { if (typeof qtCargar === 'function') await qtCargar(null, forzar); } catch (e) { console.warn('qué tocar', e); }
+  await bien('pendientes', () => (typeof ppCargar === 'function' ? ppCargar(clientes, vids) : null));
   // Videos que marcaste «Entregado y bien» (pendientes-pedir.js): cuenta como
   // toque, porque al recibirlo le diste la retro.
   const peds = (typeof _pp !== 'undefined' && _pp.crudo && _pp.crudo.pedidos) || [];
@@ -515,7 +519,16 @@ routes.toques = async () => {
   cargando('Juntando los toques de la semana…');
   let D, sems = [];
   try {
-    const R = await tqCrudo(true), hoyR = fmt.hoy(), lunesR = tqLunes(hoyR);
+    // Lo leído hace menos de 2 minutos sirve: un filtro o el orden no vuelven a
+    // leer nada (antes, cada clic leía todo otra vez). Si es más viejo, se
+    // muestra ya y se actualiza por detrás. Lo que guardas sí se relee
+    // enseguida (deja _tq.datos en null).
+    const viejo = _tq.crudo && _tq.datos && _tq.semCargadas >= Math.max(6, (_tq.atras || 0) + 3) && Date.now() - (_tq.leido || 0) >= 120000;
+    if (viejo && !_tq.refrescando) {
+      _tq.refrescando = true;
+      setTimeout(() => tqCrudo(true).then(() => { if (_currentView === 'toques' && !document.querySelector('#view input:focus, #view textarea:focus')) rerenderView(); }).catch(() => {}).finally(() => { _tq.refrescando = false; }), 50);
+    }
+    const R = viejo ? _tq.crudo : await tqCrudo(), hoyR = fmt.hoy(), lunesR = tqLunes(hoyR);
     _tq.datos = tqCalcular(R, hoyR);
     // La semana elegida y las 2 de antes (cada una como quedó al cerrar).
     const at = Math.min(_tq.atras, tqMaxAtras());
@@ -770,3 +783,11 @@ routes.toques = async () => {
   @media (max-width:760px){.tq-faltas,.tq-faltas.cuatro{grid-template-columns:1fr}.tq-que-g{grid-template-columns:1fr}}`;
   document.head.appendChild(s);
 })();
+
+// Al volver a esta pestaña (por ejemplo, después de hacer el seguimiento en
+// otra), Toques se pone al día por detrás, sin taparte la pantalla.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !_tq.crudo) return;
+  _tq.leido = 0;
+  if (_currentView === 'toques' && !_tq.refrescando && !document.querySelector('#view input:focus, #view textarea:focus')) rerenderView();
+});

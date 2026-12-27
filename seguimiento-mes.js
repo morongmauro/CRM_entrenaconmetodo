@@ -55,7 +55,7 @@ async function smLeerYa(c, fase) {
   // La lectura de la última semana del ciclo (sus planes, los eventos y la
   // comida) y, aparte, las sesiones y el cardio del ciclo entero: la de la
   // semana trae solo 6 semanas de sesiones y 2 de cardio.
-  const D = await esLeer(c, esLunes(corte));
+  const D = await esLeer(c, esLunes(corte), { plan: true });
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
   const sesiones = (cols) => leer(sb.from('sesiones').select(cols).eq('cliente_id', c.id).gte('fecha', ini).lte('fecha', corte));
   const [ses, regs, acts, cat] = await Promise.all([

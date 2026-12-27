@@ -166,6 +166,7 @@ async function abrir(ancho, alto) {
 }
 
 for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]) {
+  if (process.env.SOLO && process.env.SOLO !== tag) continue;
   console.log(`\n${tag}`);
   const { ctx, p, errores } = await abrir(ancho, alto);
   await p.evaluate(({ hoy, h3, h9 }) => {
@@ -182,7 +183,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   const MAS = { comida: 'semana', composicion: 'historial', aprendizaje: 'todo' };
   const abreMas = async (k, m) => { const b = p.locator(`[data-s3="${k}"] [data-s3-mas="${m}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await p.waitForTimeout(150); };
   const tab = async (k) => { await p.locator(`[data-st-tab-btn="${k}"]`).click(); await p.waitForTimeout(250); if (MAS[k]) await abreMas(k, MAS[k]); };
-  ok(`${tag} · pestañas: Resumen, Entrenamiento, Alimentación, Composición y Aprendizaje (+ Timeline)`, (await p.locator('[data-st-tab-btn]').allInnerTexts()).join() === 'Resumen,Entrenamiento,Alimentación,Composición,Aprendizaje' && await p.locator('[data-st-timeline]').count() === 1);
+  ok(`${tag} · pestañas: Entrenamiento, Alimentación, Composición, Aprendizaje y Resumen (+ Timeline)`, (await p.locator('[data-st-tab-btn]').allInnerTexts()).join() === 'Entrenamiento,Alimentación,Composición,Aprendizaje,Resumen' && await p.locator('[data-st-timeline]').count() === 1);
   ok(`${tag} · sin la caja «Escribirle hoy» ni los mensajes armados`, (await p.locator('#seg-semana [data-sa-caja]').count()) === 0 && (await p.locator('#seg-semana [data-es-mensajes]').count()) === 0);
   await p.locator(`[data-es-sem="${LUNES}"]`).click().catch(() => {});
   await p.locator('[data-sa-comp-card]').waitFor({ state: 'attached', timeout: 15000 });

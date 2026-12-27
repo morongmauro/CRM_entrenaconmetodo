@@ -3,8 +3,8 @@
 // =====================================================
 // · El cliente se elige DENTRO de la página: un botón con su nombre que abre
 //   una pestaña con el buscador y la lista (Te toca / Al día / No activos).
-// · Pestañas: Resumen · Entrenamiento · Alimentación · Composición ·
-//   Aprendizaje. Cada bloque del seguimiento lleva `data-st-de` con las
+// · Pestañas: Entrenamiento · Alimentación · Composición · Aprendizaje ·
+//   Resumen. Cada bloque del seguimiento lleva `data-st-de` con las
 //   pestañas donde sale; lo demás se oculta. Nada se borra.
 // · Resumen: «Lo que has hablado» (Anotar) con el último toque, cuándo toca
 //   el próximo y LO CLAVE de lo anotado (la IA lo resume: acciones, salud y
@@ -16,9 +16,10 @@
 // centro-aprendizaje.js.
 // =====================================================
 
-const ST_TABS = [['resumen', 'Resumen'], ['entreno', 'Entrenamiento'], ['comida', 'Alimentación'], ['composicion', 'Composición'], ['aprendizaje', 'Aprendizaje']];
-let _stTab = 'resumen';
-try { const t = localStorage.getItem('crm:segTab'); if (ST_TABS.some(x => x[0] === t)) _stTab = t; } catch (e) { /* sin almacenamiento */ }
+// Seguimiento abre en Entrenamiento; Resumen va de último.
+const ST_TABS = [['entreno', 'Entrenamiento'], ['comida', 'Alimentación'], ['composicion', 'Composición'], ['aprendizaje', 'Aprendizaje'], ['resumen', 'Resumen']];
+let _stTab = 'entreno';
+try { const t = localStorage.getItem('crm:segTab2'); if (ST_TABS.some(x => x[0] === t)) _stTab = t; } catch (e) { /* sin almacenamiento */ }
 const _st = { clave: {}, aprend: {}, obs: null, t: null };
 
 // Dónde sale cada bloque (lo que ya trae `data-st-de` desde app.js se respeta).
@@ -86,7 +87,7 @@ window.stTabsHTML = () => `
   </div>`;
 window.stTab = (k) => {
   _stTab = k;
-  try { localStorage.setItem('crm:segTab', k); } catch (e) { /* sin almacenamiento */ }
+  try { localStorage.setItem('crm:segTab2', k); } catch (e) { /* sin almacenamiento */ }
   document.querySelectorAll('[data-st-tab-btn]').forEach(b => b.classList.toggle('on', b.dataset.stTabBtn === k));
   stEtiquetar();
 };
@@ -101,11 +102,14 @@ function stEtiquetar() {
   // En Resumen, lo primero: lo que te ha dicho (con lo clave) y sus viajes.
   if (sem) {
     const ancla = sem.querySelector('[data-es-ultimo]') || sem.querySelector('.es-semh');
-    ['[data-aus-seg]', '[data-an-seg]'].forEach(q => { const el = sem.querySelector(':scope > ' + q); if (el && ancla && ancla.nextElementSibling !== el) ancla.after(el); });
+    // Uno detrás del otro. Solo se mueven si no están ya en orden: moverlos
+    // siempre volvía a llamar a esta función, sin fin (20 veces por segundo).
+    let tras = ancla;
+    ['[data-an-seg]', '[data-aus-seg]'].forEach(q => { const el = sem.querySelector(':scope > ' + q); if (!el || !tras) return; if (tras.nextElementSibling !== el) tras.after(el); tras = el; });
   }
   // «Te toca · 17» en el botón del selector.
   const g = document.querySelector('[data-seg-grupo="Te toca"]'), toca = document.querySelector('[data-st-toca]');
-  if (toca) { const n = g ? (g.textContent.match(/\d+/) || [])[0] : null; toca.textContent = n ? `Te toca · ${n}` : ''; toca.hidden = !n; }
+  if (toca) { const n = g ? (g.textContent.match(/\d+/) || [])[0] : null; const t = n ? `Te toca · ${n}` : ''; if (toca.textContent !== t) toca.textContent = t; if (toca.hidden !== !n) toca.hidden = !n; }
   const c = typeof _sa !== 'undefined' ? _sa.cliente : null;
   if (c && String(c.id) === String(_selectedClienteId)) {
     const an = col.querySelector('[data-an-seg]');

@@ -19,7 +19,7 @@ function agmClave(el) {
 }
 function agmFoto() {
   const m = new Map(), vista = document.getElementById('view');
-  if (vista) vista.querySelectorAll(AGM_SEL).forEach(el => { const k = agmClave(el); if (!m.has(k)) m.set(k, agmTexto(el)); });
+  if (vista) vista.querySelectorAll(AGM_SEL).forEach(el => { const k = agmClave(el); if (!m.has(k)) m.set(k, new Set()); m.get(k).add(agmTexto(el)); });
   return m;
 }
 // Lo que cambió entre dos fotos: lo más chico (si cambió una celda, la celda;
@@ -27,7 +27,7 @@ function agmFoto() {
 function agmCambios(antes) {
   const vista = document.getElementById('view');
   if (!vista) return [];
-  const cand = [...vista.querySelectorAll(AGM_SEL)].filter(el => { const k = agmClave(el); return !antes.has(k) || antes.get(k) !== agmTexto(el); })
+  const cand = [...vista.querySelectorAll(AGM_SEL)].filter(el => { const k = agmClave(el); return !antes.has(k) || !antes.get(k).has(agmTexto(el)); })
     .filter(el => el.offsetParent !== null && agmTexto(el));
   return cand.filter(el => !cand.some(o => o !== el && el.contains(o))).slice(0, AGM_MAX);
 }
@@ -67,6 +67,15 @@ async function agmClientesEn(texto) {
   return lista.filter(c => c.nombre && t.includes(String(c.nombre).trim().toLowerCase()));
 }
 const agmEspera = (ms) => new Promise(r => setTimeout(r, ms));
+// Espera a que la pantalla termine de cargar: si no, marcaba como «cambio» lo
+// que apenas se estaba pintando.
+const agmQuieta = (ms = 700, max = 8000) => new Promise(r => {
+  const v = document.getElementById('view'); if (!v) return r();
+  let t = setTimeout(fin, ms); const tope = setTimeout(fin, max);
+  const o = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fin, ms); });
+  o.observe(v, { childList: true, subtree: true, characterData: true });
+  function fin() { clearTimeout(t); clearTimeout(tope); o.disconnect(); r(); }
+});
 
 // Al aplicar: foto antes, aplicar, refrescar la pantalla, foto después.
 if (typeof window.rutAplicar === 'function') {
@@ -82,7 +91,7 @@ if (typeof window.rutAplicar === 'function') {
         if (vista === 'toques' && typeof _tq !== 'undefined') { _tq.datos = null; _tq.leido = 0; }
         await rerenderView();
       }
-      await agmEspera(900);
+      await agmQuieta();
       let marcados = agmMarcar(agmCambios(antes));
       if (!marcados && nombres.length) {
         const cli = await agmClientesEn(nombres.join(' | '));

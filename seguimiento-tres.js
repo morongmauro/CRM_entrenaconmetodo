@@ -404,11 +404,12 @@
       : u && entre(u, hoy) > 21 ? `${n} dejó de leer: lleva <b>${entre(u, hoy)} días</b> sin abrir nada. No es obligatorio, pero es buen momento para dejarle una corta.`
       : `${n} sí lee${D.length ? `: abrió <b>${leyo} de ${D.length}</b> de las que le dejaste` : ''}.${dudas.length ? ' Tiene una duda sin responder.' : comp.length ? ' Lo que falta es ver si lo aplica.' : ''}`;
     const sems = []; for (let i = 7; i >= 0; i--) sems.push(evtSumarDias(esLunes(hoy), -7 * i));
-    const cal = X.length ? `<div class="se-cal s3-ap" data-lg-no><div class="se-sem se-dias"><span></span>${COD.map(x => `<i>${x}</i>`).join('')}<b></b></div>${sems.map(l => { const ds = [0, 1, 2, 3, 4, 5, 6].map(i => evtSumarDias(l, i)), k = sum(ds.map(f => (por[f] || []).length)); return `<div class="se-sem${ds.includes(hoy) ? ' se-actual' : ''}"><span>${corta(l)}</span>${ds.map(f => { const q = por[f]; return `<button type="button" class="se-c ${q ? 's3-meta' : f > hoy ? 's3-futuro' : 's3-sin'}${f === hoy ? ' se-hoy' : ''}${t.dia === f ? ' on' : ''}" data-s3-dia="${f}" onclick="s3Dia('aprendizaje','${f}')" aria-label="${corta(f)}: ${q ? esc(q.join(', ')) : 'nada'}"><span class="se-n">${+f.slice(8)}</span>${q ? `<span class="se-rt">${pl(q.length, 'abrió', 'abrió').replace(/^(\d+) abrió$/, (m, a) => `abrió ${a}`)}</span>` : ''}</button>`; }).join('')}<b>${k || ''}</b></div>`; }).join('')}
+    const cal = X.length ? `<div class="se-cal s3-ap" data-lg-no><div class="se-sem se-dias"><span></span>${COD.map(x => `<i>${x}</i>`).join('')}<b></b></div>${sems.map(l => { const ds = [0, 1, 2, 3, 4, 5, 6].map(i => evtSumarDias(l, i)), k = sum(ds.map(f => (por[f] || []).length)); return `<div class="se-sem${ds.includes(hoy) ? ' se-actual' : ''}"><span>${corta(l)}</span>${ds.map(f => { const q = por[f]; return `<button type="button" class="se-c ${q ? 's3-meta' : f > hoy ? 's3-futuro' : 's3-sin'}${f === hoy ? ' se-hoy' : ''}${t.dia === f ? ' on' : ''}" data-s3-dia="${f}" onclick="s3Dia('aprendizaje','${f}')" aria-label="${corta(f)}: ${q ? esc(q.join(', ')) : 'nada'}"><span class="se-n">${+f.slice(8)}</span>${q ? `<span class="se-rt s3-tit">${esc(q[0])}</span>${q.length > 1 ? `<span class="se-x">y ${q.length - 1} más</span>` : ''}` : ''}</button>`; }).join('')}<b>${k || ''}</b></div>`; }).join('')}
       <div class="se-det" data-s3-det-dia>${t.dia ? `<span><b>${corta(t.dia)}</b> · ${por[t.dia] ? esc(por[t.dia].join(' · ')) : 'no abrió nada'}</span>` : '<span class="se-ley"><i class="se-c s3-meta"></i> abrió algo</span><span>Cada lectura sale el último día que la abrió.</span>'}</div></div>` : `<p class="se-g s3-vac">${tot.vistas ? 'El centro no guardó en qué fechas abrió cada cosa.' : 'Sin lecturas todavía.'}</p>`;
     caja.innerHTML = `${cab('Cómo viene', frase, '<span class="se-g">Últimas 8 semanas</span>')}
       <div class="se-g1">${cal}<div class="se-der"><div class="se-cum" data-s3-cum><div><div class="se-big">${tot.pct} %</div><div class="se-big-t"><b>${tot.vistas} de ${tot.total}</b> vistas</div>${D.length ? `<div class="se-big-c">abrió <b>${leyo} de ${D.length}</b> que le dejaste</div>` : ''}</div>
-        <div class="se-ruts s3-blq">${bs.map(({ b, a }) => `<div class="se-rut"><span>${esc(b.label)}</span>${barra(a.pct / 100, '#EE8434')}<b>${a.vistas}/${a.total}</b></div>`).join('')}</div></div>${puntosHTML(p)}</div></div>`;
+        <div class="se-ruts s3-blq">${bs.map(({ b, a }) => `<div class="se-rut"><span>${esc(b.label)}</span>${barra(a.pct / 100, '#EE8434')}<b>${a.vistas}/${a.total}</b></div>`).join('')}</div></div>${puntosHTML(p)}</div></div>
+      <div class="s3-vt"><h4>Lo que ha visto</h4></div>${vistoHTML()}`;
   }
   // ¿Cambió algo después de leerla? Solo las que tienen un dato detrás.
   function efecto(x) {
@@ -433,6 +434,25 @@
         ${dato('Su paso', p && p.compromiso ? `«${esc(p.compromiso)}» (${corta(p.compromiso_en)})` : '')}${dato('Su duda', p && p.duda ? `«${esc(p.duda)}» (${corta(p.duda_en)})` : '')}${dato('Después', efecto(x))}</div>
         <div class="s3-bs">${x.est === 'duda' ? b('Responder su duda', `capResponderDuda('${cid}','${esc(p.id)}')`, 1) : ''}${x.est === 'sin' && t.recordable === String(p.id) ? b('Recordarle en su app', `capRecordar('${cid}')`) : ''}${x.est === 'sug' ? b('Dejar en su app', `s3Dejar('${esc(x.id)}')`, 1) : ''}</div>`;
     });
+  }
+  // Todo lo que ha visto, por sección y con su detalle, y lo que le falta.
+  function vistoHTML() {
+    const t = T.aprendizaje; if (!t.lec) return '';
+    const cid = t.c.id, qz = capQuiz(cid);
+    const cols = apBloques().map(b => {
+      const a = apAvanceBloque(t.lec, b); if (!a.total) return '';
+      const fe = new Map(b.lee(t.lec).filter(x => x.vista !== false).map(x => [x.id, x])), nom = new Map(b.catalogo.map(x => [x.id, x.title]));
+      const vio = [...fe.values()].map(x => ({ id: x.id, t: nom.get(x.id) || x.title || x.id, f: x.fecha || '' })).sort((x, y) => String(y.f).localeCompare(String(x.f))), falta = b.catalogo.filter(x => !fe.has(x.id));
+      const fila = (x) => {
+        const av = b.k === 'capsula' ? capAvance(cid, x.id) : -1, q = b.k === 'capsula' ? qz.filter(z => z.cap === x.id) : [];
+        const d = [x.f ? corta(x.f) : '', av > 0 ? `leyó hasta el ${av} %` : '', q.length ? `${q.filter(z => z.bien).length} de ${q.length} preguntas bien` : ''].filter(Boolean).join(' · ');
+        return `<li data-s3-visto><b>${esc(x.t)}</b>${d ? `<small>${d}</small>` : ''}</li>`;
+      };
+      return `<div class="s3-vb" data-s3-bloque="${b.k}"><h5>${esc(b.label)} <span class="se-g">${a.vistas} de ${a.total}</span></h5>
+        ${vio.length ? `<ul>${vio.map(fila).join('')}</ul>` : '<p class="se-g">Todavía no ha abierto nada de aquí.</p>'}
+        ${falta.length ? `<details><summary>Le ${falta.length === 1 ? 'falta 1' : `faltan ${falta.length}`} ›</summary><ul class="s3-fal">${falta.map(x => `<li>${esc(x.title)}</li>`).join('')}</ul></details>` : ''}</div>`;
+    }).join('');
+    return `<div class="s3-visto" data-s3-todo>${cols}</div>`;
   }
   async function cargarAp(c) {
     const t = T.aprendizaje, vale = () => t.cid === c.id && raiz('aprendizaje');
@@ -473,7 +493,7 @@
     composicion: { t2: 'Cómo cambia', carga: cargarComp, embed: 'comp', boton: ['Pedir medición en su app', 'saPedirMedicion()'], mas: {
       graficas: ['Todas las gráficas', ['[data-st-embed="comp"]'], comp('corporal')], fotos: ['Fotos', ['[data-st-embed="comp"]'], comp('fotos')], calculadora: ['Calculadora de meta', ['[data-st-embed="comp"]'], comp('calculadora')], actividad: ['Actividad física', ['[data-st-embed="comp"]'], comp('actividad')],
       historial: ['Historial y resumen', ['#sa-composicion', '[data-op-mejora]', 'details[data-st-de="composicion"]']] } },
-    aprendizaje: { t2: 'Cómo aprende', carga: cargarAp, boton: ['Dejarle una cápsula', 's3Dejar()'], mas: { todo: ['Todo lo que ha visto y le falta', ['[data-st-aprendizaje]']] } },
+    aprendizaje: { t2: 'Cómo aprende', carga: cargarAp, boton: ['Dejarle una cápsula', 's3Dejar()'], mas: { todo: ['Copiar lo que le falta', ['[data-st-aprendizaje]']] } },
   };
   function armazon(sem, k, c) {
     const s = document.createElement('section'), D = TAB[k];
@@ -546,6 +566,8 @@
     .s3-g{width:100%;max-width:640px;height:auto;margin-top:16px;display:block}.s3-l{display:flex;justify-content:space-between;gap:20px;font-size:15.5px}
     .s3-fts{display:flex;gap:8px;flex:none!important}.s3-ft{width:112px;height:150px;border:0;border-radius:12px;position:relative;display:block;overflow:hidden;background:#5F6670;padding:0;cursor:pointer}.s3-ft img{width:100%;height:100%;object-fit:cover}.s3-ft span{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 8px;color:#fff;font-size:14px;font-weight:700;line-height:1.2;text-align:left;background:linear-gradient(transparent,rgba(20,20,20,.72))}.s3-ft0{background:#F4F2EC;color:#55534E;font-size:14px;display:grid;place-items:center;text-align:center;cursor:default;padding:8px}
     #view .se .s3-t th,#view .se .s3-t td,#view .se .s3-t td .s3-d,#view .se .s3-t td .se-g{font-size:14.5px!important}#view .se .s3-t td b{font-size:16.5px!important}#view .se .s3-bs .btn,#view .se .se-ver .btn,#view .se .se-cab .btn{font-size:14.5px!important}
+    #view .se .s3-vt{margin:26px 0 12px}#view .se .s3-vt h4{margin:0;font-size:18px;font-weight:700}.s3-visto{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px 28px}#view .se .s3-vb h5{margin:0 0 6px;font-size:15px;font-weight:700}.s3-vb h5 span{font-weight:500;margin-left:4px}.s3-vb ul{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto}.s3-vb li{padding:7px 0;border-top:1px solid #ECE9E2}.s3-vb li b{display:block;font-weight:600}.s3-vb li small{display:block;font-size:14px;color:#55534E}.s3-vb summary{cursor:pointer;color:#2752A8;font-weight:600;padding:8px 0;list-style:none}.s3-vb summary::-webkit-details-marker{display:none}.s3-fal li{color:#55534E}
+    .s3-ap .se-c .s3-tit{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:600;line-height:1.15}
     [data-s3="aprendizaje"] .se-nov{grid-template-columns:142px 1fr}.s3-ap .se-ley .se-c{min-height:16px!important;height:16px;padding:0}#view .se .se-fil button,#view .se .se-fil button i,#view .se .se-tog button,#view .se .se-ej-n small,#view .se .s3-mes small{font-size:14.5px!important}
     .s3-bs{display:flex;flex-wrap:wrap;gap:8px}.s3-ap .se-sem{grid-template-columns:62px repeat(7,72px) 24px}.s3-ap .se-c{min-height:44px}.s3-ap .se-sem>span{white-space:nowrap}.s3-vac{margin:0}
     [data-s3="aprendizaje"] .se-dato,[data-s3="composicion"] .se-dato{grid-template-columns:118px 1fr}

@@ -291,6 +291,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   const seg = (await p.locator('[data-an-seg]').innerText().catch(() => '')).replace(/\s+/g, ' ');
   ok('en su Seguimiento: «Sigue abierto» con la rodilla y el viaje', /Sigue abierto/.test(seg) && /rodilla/i.test(seg) && /viaje/i.test(seg), seg.slice(0, 300));
   await p.locator('[data-an-seg]').screenshot({ path: path.join(CAPTURAS, 'anotar-seguimiento.png') }).catch(() => {});
+  await p.evaluate(() => stTab('resumen')); await p.waitForTimeout(300);
   await p.locator('[data-an-cerrar]').first().click(); await p.waitForTimeout(1000);
   ok('«Ya está bien» cierra lo de salud y su tarea', await p.evaluate(() => TABLAS_FALSAS.notas_cliente.some(x => x.tipo === 'salud' && x.estado === 'cerrado') && TABLAS_FALSAS.pendientes.every(x => x.cliente_id !== 'c1' || x.estado === 'completado')));
   await p.evaluate(() => tqHistorial('c1')); await p.waitForTimeout(600);

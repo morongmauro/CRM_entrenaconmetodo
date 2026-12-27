@@ -1617,7 +1617,8 @@ const fmt = {
   },
   mesActual: () => fmt.hoy().slice(0, 7),
   fecha: (s) => s ? new Date(s + (String(s).length === 10 ? 'T00:00:00' : '')).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
-  fechaCorta: (s) => s ? new Date(s + 'T00:00:00').toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) : '—',
+  _corta: {},
+  fechaCorta: (s) => s ? (fmt._corta[s] ||= new Date(s + 'T00:00:00').toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })) : '—',
   money: (n, m = 'COP') => {
     const v = Number(n || 0);
     if (m === 'USD') return `USD ${v.toFixed(0)}`;
@@ -1645,9 +1646,12 @@ const fmt = {
     const me = Math.floor(d / 30);
     return me === 1 ? 'hace un mes' : `hace ${me} meses`;
   },
+  // Guardado: en Pagos se pide miles de veces y armar cada fecha es caro.
+  _mes: {},
   mesEsLargo: (ym) => {
+    if (fmt._mes[ym]) return fmt._mes[ym];
     const [y, m] = ym.split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+    return (fmt._mes[ym] = new Date(y, m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
   },
   semanaISO: (d = new Date()) => {
     const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));

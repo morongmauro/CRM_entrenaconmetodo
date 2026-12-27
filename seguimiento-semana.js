@@ -82,7 +82,79 @@ async function esLeerComida(c) {
   return k ? _es.comida[k] : null;
 }
 
-async function esLeer(c, lunes) {
+// Dos que la piden a la vez leen una sola vez. `op.plan`: solo lo que pide el
+// % del ciclo (la mitad de las consultas).
+const _esVuelo = {};
+function esLeer(c, lunes, op = {}) {
+  const k = `${c.id}|${lunes}`, full = _esVuelo[k], mio = op.plan ? `${k}|plan` : k;
+  if (full || _esVuelo[mio]) return full || _esVuelo[mio];
+  const p = esLeerYa(c, lunes, op);
+  _esVuelo[mio] = p;
+  const fin = () => { delete _esVuelo[mio]; };
+  p.then(fin, fin);
+  return p;
+}
+// El plan de cada ciclo, con lo movido.
+function esPlanes(vigentes, rutinas, cambiosDe) {
+  const fin = (f) => (f.fecha_inicio && f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null), planes = [];
+  for (const f of vigentes) {
+    const rs = rutinas.filter(r => r.fase_id === f.id && !r.archivada);
+    const cambios = cambiosDe.get(f.id) || {};
+    const porId = Object.fromEntries(rs.map(r => [r.id, r]));
+    const extras = (cambios.extras || []).filter(x => porId[x.rutina_id]).map(x => ({ fecha: String(x.fecha).slice(0, 10), rutina: porId[x.rutina_id], origen: x.origen || 'cliente' }));
+    const { porDia } = entRepartirRutinas(f, rs);
+    const semanal = Object.fromEntries(Object.entries(porDia).map(([d, s]) => [d, s ? s.r : null]));
+    planes.push({ fase: f, fin: fin(f), rutinaDe: entRutinaPorFechaDia(f, semanal, cambios.movimientos || [], extras, cambios.quitados || []) });
+  }
+  return planes.sort((a, b) => b.fase.fecha_inicio.localeCompare(a.fase.fecha_inicio));
+}
+const esVigentes = (fases, lunes) => {
+  const fin = (f) => (f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null), hasta = evtSumarDias(lunes, 6), desde = evtSumarDias(lunes, -35);
+  return (fases || []).filter(f => f.estado !== 'archivada' && f.visible_cliente !== false && f.fecha_inicio && f.fecha_inicio <= hasta && (!fin(f) || fin(f) >= desde));
+};
+// La semana de VARIOS clientes en unas pocas consultas (la tabla de Toques).
+// Trae lo que esCalcular necesita para entrenos, cardio y comida. Las series
+// (para saber qué ejercicios van igual) se piden aparte con esSeriesLote.
+async function esLeerLote(clientes, lunes) {
+  const desde = evtSumarDias(lunes, -7), hasta = evtSumarDias(lunes, 6), ids = clientes.map(c => c.id);
+  // Todas las filas: de a 1.000, y los ids en tandas para no alargar la dirección.
+  const todo = async (tabla, cols, col, vals, filtro = q => q) => {
+    const partes = [];
+    for (let i = 0; i < vals.length; i += 80) partes.push(vals.slice(i, i + 80));
+    const r = await Promise.all(partes.map(async v => {
+      const out = [];
+      for (let d = 0; ; d += 1000) {
+        const { data, error } = await filtro(sb.from(tabla).select(cols).in(col, v)).order('id').range(d, d + 999);
+        if (error) throw error;
+        out.push(...(data || []));
+        if (!data || data.length < 1000) return out;
+      }
+    }));
+    return r.flat();
+  };
+  const op = (p) => p.catch(() => []);
+  const sem = (q) => q.gte('fecha', desde).lte('fecha', hasta);
+  const [fases, sesiones, eventos, registros, actividades, comidas] = await Promise.all([
+    todo('fases', '*', 'cliente_id', ids),
+    todo('sesiones', 'id, cliente_id, fecha, estado, rpe, rutina_id, fase_id, rutinas(nombre)', 'cliente_id', ids, q => q.gte('fecha', evtSumarDias(lunes, -21)).lte('fecha', hasta)),
+    op(todo('eventos', '*', 'cliente_id', ids)), op(todo('evento_registros', '*', 'cliente_id', ids, q => q.gte('fecha', desde))), op(todo('actividades', '*', 'cliente_id', ids, sem)),
+    clientes.length ? esLeerComida(clientes[0]).then(() => Promise.all(clientes.map(c => esLeerComida(c)))) : [],
+  ]);
+  const vig = new Map(clientes.map(c => [c.id, esVigentes(fases.filter(f => f.cliente_id === c.id), lunes)])), fids = [...vig.values()].flat().map(f => f.id);
+  const [rutinas, movs, extras, quit] = await Promise.all([todo('rutinas', '*', 'fase_id', fids), op(todo('rutina_movimientos', '*', 'fase_id', fids)), op(todo('rutina_extras', '*', 'fase_id', fids)), op(todo('rutina_dias_quitados', '*', 'fase_id', fids))]);
+  const de = (l, k, v) => l.filter(x => x[k] === v), out = new Map();
+  clientes.forEach((c, i) => {
+    const fs = de(fases, 'cliente_id', c.id), ev = de(eventos, 'cliente_id', c.id);
+    out.set(c.id, {
+      planes: esPlanes(vig.get(c.id), rutinas, new Map(vig.get(c.id).map(f => [f.id, { movimientos: de(movs, 'fase_id', f.id), extras: de(extras, 'fase_id', f.id), quitados: de(quit, 'fase_id', f.id) }]))),
+      sesiones: de(sesiones, 'cliente_id', c.id), series: [], eventos: ev, eventosPorFecha: evtPorFecha(ev.filter(e => e.visible_cliente !== false), Object.fromEntries(fs.map(f => [f.id, f]))),
+      registros: de(registros, 'cliente_id', c.id), actividades: de(actividades, 'cliente_id', c.id), notas: [], meds: [], fotos: [], comida: comidas[i] || null, ligera: true,
+    });
+  });
+  return out;
+}
+
+async function esLeerYa(c, lunes, { plan = false } = {}) {
   const desde = evtSumarDias(lunes, -7), hasta = evtSumarDias(lunes, 6);
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
   const sesDesde = evtSumarDias(lunes, -42);
@@ -94,7 +166,7 @@ async function esLeer(c, lunes) {
     typeof evtDb !== 'undefined' ? evtDb.lista(c.id) : null,
     typeof evtDb !== 'undefined' ? evtDb.registros(c.id, desde) : [],
     leer(sb.from('actividades').select('*').eq('cliente_id', c.id).gte('fecha', desde).lte('fecha', hasta)),
-    leer(sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').eq('cliente_id', c.id).is('leida_en', null).order('created_at', { ascending: false }).limit(20)),
+    plan ? [] : leer(sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').eq('cliente_id', c.id).is('leida_en', null).order('created_at', { ascending: false }).limit(20)),
     leer(sb.from('mediciones_corporales').select('id, fecha, peso').eq('cliente_id', c.id).gte('fecha', desde).lte('fecha', hasta)),
     leer(sb.from('fotos_progreso').select('id, fecha').eq('cliente_id', c.id).gte('fecha', desde).lte('fecha', hasta)),
     esLeerComida(c),
@@ -102,34 +174,21 @@ async function esLeer(c, lunes) {
 
   // Los ciclos que tocan estas semanas y que el cliente ve (cinco atrás: la
   // racha de semanas cumplidas necesita lo planeado de cada una).
-  const fin = (f) => (f.fecha_inicio && f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null);
-  const desdePlan = evtSumarDias(lunes, -35);
-  const vigentes = (fases || []).filter(f => f.estado !== 'archivada' && f.visible_cliente !== false && f.fecha_inicio
-    && f.fecha_inicio <= hasta && (!fin(f) || fin(f) >= desdePlan));
+  const vigentes = esVigentes(fases, lunes);
   const rutinas = vigentes.length ? (await leer(sb.from('rutinas').select('*').in('fase_id', vigentes.map(f => f.id)))) || [] : [];
-  const planes = [];
   // Lo movido de todos los ciclos a la vez (antes, uno esperaba al otro).
   const cambiosDe = new Map(await Promise.all(vigentes.map(async f => {
     let x = { movimientos: [], extras: [], quitados: [] };
     if (typeof fzDb !== 'undefined') { try { x = await fzDb.cambios(f.id); } catch (e) { /* sin tablas: el plan semanal */ } }
     return [f.id, x];
   })));
-  for (const f of vigentes) {
-    const rs = rutinas.filter(r => r.fase_id === f.id && !r.archivada);
-    const cambios = cambiosDe.get(f.id);
-    const porId = Object.fromEntries(rs.map(r => [r.id, r]));
-    const extras = (cambios.extras || []).filter(x => porId[x.rutina_id]).map(x => ({ fecha: String(x.fecha).slice(0, 10), rutina: porId[x.rutina_id], origen: x.origen || 'cliente' }));
-    const { porDia } = entRepartirRutinas(f, rs);
-    const semanal = Object.fromEntries(Object.entries(porDia).map(([d, s]) => [d, s ? s.r : null]));
-    planes.push({ fase: f, fin: fin(f), rutinaDe: entRutinaPorFechaDia(f, semanal, cambios.movimientos, extras, cambios.quitados) });
-  }
-  planes.sort((a, b) => b.fase.fecha_inicio.localeCompare(a.fase.fecha_inicio));
+  const planes = esPlanes(vigentes, rutinas, cambiosDe);
 
   // Lo que se habló y se cambió en la semana. Los límites van en hora local
   // (un comentario del domingo en la noche es del domingo, no del lunes UTC).
   const iniTs = evtDia(lunes).toISOString(), finTs = evtDia(evtSumarDias(lunes, 7)).toISOString();
   const rutIds = rutinas.map(r => String(r.id));
-  const [notasSem, coachSem, cambiosCli, cambiosRut, prescritos, videos, coachVivos, pesoAntes, dichos] = await Promise.all([
+  const [notasSem, coachSem, cambiosCli, cambiosRut, prescritos, videos, coachVivos, pesoAntes, dichos] = plan ? [] : await Promise.all([
     leer(sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').eq('cliente_id', c.id).gte('created_at', iniTs).lt('created_at', finTs).order('created_at')),
     leer(sb.from('comentarios_coach').select('*').eq('cliente_id', String(c.id)).gte('creado_en', iniTs).lt('creado_en', finTs).order('creado_en')),
     leer(sb.from('cambios_ejercicio').select('*').eq('cliente_id', String(c.id)).gte('creado_at', iniTs).lt('creado_at', finTs)),
@@ -150,7 +209,7 @@ async function esLeer(c, lunes) {
 
   // Series de lo completado: para ver si subió de peso respecto a la vez anterior.
   const completadas = (sesiones || []).filter(s => s.estado === 'completada');
-  const series = typeof entDb !== 'undefined' && completadas.length ? await entDb.seriesDeSesiones(completadas.map(s => s.id)) : [];
+  const series = !plan && typeof entDb !== 'undefined' && completadas.length ? await entDb.seriesDeSesiones(completadas.map(s => s.id)) : [];
   // La foto de cada ejercicio (la misma de la galería y de su app), para
   // mostrarla en «Pesos y repeticiones» y poder mandársela.
   const idsEj = [...new Set(series.map(x => x.ejercicio_id).filter(Boolean))];

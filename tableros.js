@@ -72,7 +72,7 @@ window.tbOrdenar = (id, k) => {
   if (caja) caja.innerHTML = tbTablaHTML(id);
 };
 window.tbAbrir = (id, tab) => {
-  if (typeof stTab === 'function') { try { localStorage.setItem('crm:segTab', tab); } catch (e) { /* nada */ } }
+  if (typeof stTab === 'function') { try { localStorage.setItem('crm:segTab2', tab); } catch (e) { /* nada */ } }
   if (typeof _stTab !== 'undefined') _stTab = tab;
   segIr(id);
 };

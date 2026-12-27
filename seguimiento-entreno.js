@@ -130,11 +130,9 @@
       const ya = l <= M.hoy;
       return `<div class="se-sem${M.hoy >= l && M.hoy <= ds[6] ? ' se-actual' : ''}"><span>S${i + 1}</span>${ds.map(cel).join('')}<b>${con.length && ya ? `${con.filter(hizo).length}/${con.length}` : ''}</b></div>`;
     }).join('');
-    const d = _t.dia && por[_t.dia];
     const L = [['hecho', 'hecha'], ['falto', 'sin hacer'], ['pendiente', 'por hacer'], ['cubierto', 'cambió de día', 1], ['act', 'cardio o deporte', 1], ['aus', 'vacaciones o viaje', 1]];
     const hay = new Set(M.dias.map(x => queDia(x)).flatMap(x => [x.e === 'movida' ? 'cubierto' : x.e, x.a ? 'act' : '']));
-    const det = d ? (() => { const [f, ...o] = queDia(d).txt.split(' · '); return `<span><b>${f}</b> · ${esc(o.join(' · '))}</span>`; })()
-      : L.filter(([k, , op]) => !op || hay.has(k)).map(([k, t]) => `<span class="se-ley"><i class="se-c se-${k}"></i> ${t}</span>`).join('');
+    const det = L.filter(([k, , op]) => !op || hay.has(k)).map(([k, t]) => `<span class="se-ley"><i class="se-c se-${k}"></i> ${t}</span>`).join('');
     return `<div class="se-cal" data-se-cal data-lg-no><div class="se-sem se-dias"><span></span>${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}<b></b></div>${filas}<div class="se-det" data-se-det>${det}</div></div>`;
   }
   const colorDe = (x) => (x == null ? '#55534E' : x >= 0.85 ? '#2F7A45' : x >= 0.6 ? '#8A5A0C' : '#B4442F');
@@ -160,7 +158,36 @@
     const tog = u > 0 ? `<span class="se-tog"><button type="button" class="${i === u ? 'on' : ''}" data-se-ciclo="actual" onclick="seCiclo(${u})">Ciclo actual</button><button type="button" class="${i === u - 1 ? 'on' : ''}" data-se-ciclo="anterior" onclick="seCiclo(${u - 1})">Anterior</button></span>` : '';
     caja.innerHTML = `${cab('Cómo viene', L.frase, `<span class="se-g">${esc(smNombre(M.fase))}${M.semanas ? ` · ${M.cerrado ? `${M.semanas} semanas` : `semana ${M.semana} de ${M.semanas}`}` : ''} · ${corta(M.ini)} al ${corta(M.fin)}</span>${tog}`)}
       <div class="se-g1">${calHTML(M)}<div class="se-der">${cumplHTML(M, A)}
-        <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span></li>`).join('')}</ul></div></div>`;
+        <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span></li>`).join('')}</ul></div></div>${diaHTML(M)}`;
+  }
+  // Lo que hizo un día, ejercicio por ejercicio (foto, series, peso y reps y
+  // cómo le fue contra la vez anterior). Sin elegir nada: su último entreno.
+  const diaDe = (M) => _t.dia || ([...M.dias].reverse().find(d => (d.ses || []).length) || {}).f || null;
+  function diaHTML(M) {
+    const f = diaDe(M), d = f && M.dias.find(x => x.f === f); if (!d) return '';
+    const x = queDia(d), D = _t.datos, cabeza = (t, s) => `<div class="se-dh"><h5>${t}</h5>${s ? `<span class="se-g">${s}</span>` : ''}</div>`;
+    const dl = `${DIA[evtCodigoDe(f)].replace(/^(sábado|domingo)s$/, '$1')} ${corta(f)}`, resto = x.txt.split(' · ').slice(1).map(esc).join(' · ');
+    if (!(d.ses || []).length) {
+      const r = d.plan || d.base, L = r && D ? (D.lineas || []).filter(l => l.rutina_id === r.id).sort((a, b) => (a.orden || 0) - (b.orden || 0)) : [];
+      return `<div class="se-dia" data-se-dia-det>${cabeza(dl.replace(/^./, z => z.toUpperCase()), resto)}${L.length ? `<div class="se-dl">${L.map(l => { const e = _t.ej.find(z => z.id === String(l.ejercicio_id)); return e ? `<div class="se-di">${mini(e)}<div><b>${esc(e.nombre)}</b><small>${[l.series && `${l.series} series`, l.reps && `${esc(l.reps)} reps`].filter(Boolean).join(' × ')}</small></div></div>` : ''; }).join('')}</div>` : ''}</div>`;
+    }
+    const ses = d.ses.map(s => s.id), S = D ? (D.series || []).filter(l => ses.includes(l.sesion_id) && l.completada !== false) : null;
+    const por = new Map(); (S || []).forEach(l => { const k = String(l.ejercicio_id); if (!por.has(k)) por.set(k, []); por.get(k).push(l); });
+    const sf = new Map(((D && D.sesiones) || []).map(s => [s.id, dia10(s.fecha)]));
+    const it = [...por].map(([id, L]) => {
+      const e = _t.ej.find(z => z.id === id), md = (e && e.ej) || (_t.media && _t.media.get(id)) || {}, nom = e ? e.nombre : entNombres(L[0].ejercicios || md).grande || 'Ejercicio';
+      // Cada serie; las iguales seguidas, juntas: «3 × 8 con 55 kg».
+      const g = []; L.sort((a, b) => (a.serie_num || 0) - (b.serie_num || 0)).forEach(l => { const k = `${l.peso || 0}|${l.reps}|${l.unidad || 'kg'}`, u = g[g.length - 1]; if (u && u.k === k) u.n++; else g.push({ k, n: 1, l }); });
+      const txt = g.map(({ n, l }) => `<span>${n > 1 ? `${n} × ` : ''}${l.reps == null ? '—' : l.reps}${Number(l.peso) > 0 ? ` con <b>${num(l.peso)} ${esc(l.unidad || 'kg')}</b>` : ' reps'}</span>`).join('');
+      const kg = (l) => Number(l.peso || 0) * (/lb/.test(l.unidad || '') ? 0.4536 : 1), mejor = (l) => l.reduce((m, z) => (kg(z) > kg(m) || (kg(z) === kg(m) && Number(z.reps) > Number(m.reps)) ? z : m));
+      const an = (D.series || []).filter(l => String(l.ejercicio_id) === id && l.completada !== false && Number(l.reps) > 0 && sf.get(l.sesion_id) < f), uf = an.map(l => sf.get(l.sesion_id)).sort().pop(), B = L.filter(l => Number(l.reps) > 0);
+      let c = '';
+      if (uf && B.length) { const a = mejor(an.filter(l => sf.get(l.sesion_id) === uf)), b = mejor(B), dk = kg(b) - kg(a), dr = Number(b.reps) - Number(a.reps); c = Math.abs(dk) >= 0.2 ? `<em class="${dk > 0 ? 'se-v' : 'se-r'}">${dk > 0 ? '▲ +' : '▼ −'}${num(Math.abs(dk))} kg</em>` : dr ? `<em class="${dr > 0 ? 'se-v' : 'se-r'}">${dr > 0 ? '▲ +' : '▼ −'}${Math.abs(dr)} ${Math.abs(dr) === 1 ? 'rep' : 'reps'}</em>` : '<em class="se-g">igual</em>'; }
+      else if (B.length) c = '<em class="se-g">primera vez</em>';
+      return `<div class="se-di" data-se-hizo>${mini({ id, ej: md, nombre: nom })}<div><b>${esc(nom)}</b> ${c}<small>${txt}</small></div></div>`;
+    });
+    return `<div class="se-dia" data-se-dia-det>${cabeza(`${_t.dia ? 'Lo que hizo el' : 'Su último entreno:'} ${dl}`, resto)}
+      ${it.length ? `<div class="se-dl">${it.join('')}</div>` : `<p class="se-g">${S ? 'Marcó la rutina como hecha, pero no anotó series.' : 'Leyendo sus series…'}</p>`}</div>`;
   }
 
   // ── 2. Cómo progresa ────────────────────────────────────────────────────
@@ -175,7 +202,8 @@
     const an = asiAnalizar(d, { faseId: fase && fase.id, ejercicios: [...nom.values()] });
     // La foto y el video de cada uno, y en qué va el video que le pediste.
     const media = new Map();
-    for (const ids of asiTandas([...nom.keys()])) { const { data } = await sb.from('ejercicios').select('id, nombre, alias, video_fuente, video_ref, video_path, video_inicio_seg, poster_url, poster_path').in('id', ids); (data || []).forEach(e => media.set(e.id, e)); }
+    (await Promise.all(asiTandas([...nom.keys()]).map(ids => sb.from('ejercicios').select('id, nombre, alias, video_fuente, video_ref, video_path, video_inicio_seg, poster_url, poster_path').in('id', ids)))).forEach(({ data }) => (data || []).forEach(e => media.set(e.id, e)));
+    _t.media = new Map([...media].map(([k, v]) => [String(k), v]));
     if (entDb.firmarPosters) { try { await entDb.firmarPosters([...media.values()].map(m => m.poster_path).filter(Boolean)); } catch (e) { /* sin foto */ } }
     _t.vids = typeof vtEtiquetasCliente === 'function' ? await vtEtiquetasCliente(_t.cid, true).catch(() => ({})) : {};
     const C = fase ? await smLeer(_t.c, fase).catch(() => null) : null;
@@ -247,7 +275,8 @@
       : f || !g ? `<span class="se-mini${g ? ' se-mini-g' : ''}">${den}</span>` : '<span class="se-mini se-mini-g se-mini-no">Sin video en tu galería</span>';
   };
   const bajo = (x) => { const v = vid(x), k = v && VID[v.estado]; return [x.ciclo && x.ciclo.de ? `${x.ciclo.hizo} de ${x.ciclo.de} en el ciclo` : '', k && v.estado !== 'bien' ? `video ${k[0]}` : ''].filter(Boolean).join(' · '); };
-  window.seVer = (id) => { const x = _t.ej.find(z => z.id === String(id)), e = x && x.ej; if (e) videoGrande(e.video_fuente === 'youtube' ? { yt: e.video_ref, inicio: e.video_inicio_seg, titulo: x.nombre } : { path: e.video_path, titulo: x.nombre }); };
+  window.seTarea = async (id) => { const c = _t.c; await tcMarcar(id, true); const N = await leerNovedades(c); if (_t.c === c) { _t.nov = N; pintarNovedades(); } };
+  window.seVer = (id) => { const md = _t.media && _t.media.get(String(id)), x = _t.ej.find(z => z.id === String(id)) || (md && { ej: md, nombre: entNombres(md).grande }), e = x && x.ej; if (e) videoGrande(e.video_fuente === 'youtube' ? { yt: e.video_ref, inicio: e.video_inicio_seg, titulo: x.nombre } : { path: e.video_path, titulo: x.nombre }); };
   window.seVidMenu = (id) => { const x = _t.ej.find(z => z.id === String(id)); if (x) vtEtiquetaMenu(_t.cid, x.id, x.nombre); };
   if (typeof vtEtiquetaTermina === 'function') {
     const fin = vtEtiquetaTermina;
@@ -290,12 +319,13 @@
   // ── 3. Novedades y conversaciones ───────────────────────────────────────
   async function leerNovedades(c) {
     const leer = async (q) => { try { const { data, error } = await q; return error ? [] : data || []; } catch (e) { return []; } };
-    const [notas, suyas, tuyas] = await Promise.all([
+    const [notas, suyas, tuyas, tareas] = await Promise.all([
       anLeer(c.id).catch(() => []),
       leer(sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').eq('cliente_id', c.id).order('created_at', { ascending: false }).limit(40)),
       leer(sb.from('comentarios_coach').select('*').eq('cliente_id', String(c.id)).order('creado_en', { ascending: false }).limit(40)),
+      leer(sb.from('pendientes').select('id, descripcion, fecha_limite').eq('cliente_id', c.id).eq('para', 'coach').eq('estado', 'abierto')),
     ]);
-    return { notas: notas || [], suyas, tuyas };
+    return { notas: notas || [], suyas, tuyas, tareas };
   }
   const ZONA = [[/rodilla|cadera|tobillo|gl[uú]teo|isquio|cu[aá]driceps|pantorrilla|pierna/i, 'los ejercicios de pierna'], [/hombro|manguito|codo|mu[ñn]eca|pecho/i, 'empujes y jalones'], [/espalda|lumbar|columna|ci[aá]tic/i, 'peso muerto, remos y sentadilla'], [/cuello|cervical/i, 'los ejercicios por encima de la cabeza']];
   function presente(N) {
@@ -304,6 +334,9 @@
     N.suyas.filter(n => !n.leida_en).slice(0, 4).forEach(n => x.push(['Sin responder', `«${n.texto || ''}»`, `Te lo escribió${n.ejercicios ? ` en ${entNombres(n.ejercicios).grande}` : ''} el ${corta(n.created_at)}.`, 'n', '<button type="button" class="se-lk" onclick="navigate(\'bandeja\')">Responder en Bandeja ›</button>']));
     N.notas.filter(n => n.tipo === 'viaje' && n.hasta && dia10(n.hasta) >= hoy).forEach(n => x.push(['Viaje', n.texto, `${corta(n.desde)} al ${corta(n.hasta)}. Déjale su Plan B y confirma si va a tener gimnasio.`, 'a', '']));
     N.notas.filter(n => n.tipo === 'pendiente' && n.estado === 'abierto').forEach(n => x.push(['Quedaste en', n.texto, `Anotado el ${corta(n.fecha || n.created_at)}${n.revisar_en ? ` · revisar el ${corta(n.revisar_en)}` : ''}.`, 'n', `<button type="button" class="se-lk" onclick="anCerrar('${esc(n.id)}','${esc(_t.cid)}')">Ya lo hice</button>`]));
+    // Tus tareas con el cliente (las que ya salen como «Quedaste en», no se repiten).
+    const abiertas = N.notas.filter(n => n.estado === 'abierto' && n.texto).map(n => n.texto.trim());
+    (N.tareas || []).filter(t => !abiertas.some(a => String(t.descripcion || '').includes(a))).sort((a, b) => String(a.fecha_limite || '9').localeCompare(String(b.fecha_limite || '9'))).forEach(t => { const v = t.fecha_limite && dia10(t.fecha_limite); x.push(['Tu tarea', t.descripcion, !v ? '' : v < hoy ? `Venció el ${corta(v)}.` : v === hoy ? 'Es para hoy.' : `Para el ${corta(v)}.`, v && v <= hoy ? 'r' : 'n', `<button type="button" class="se-lk" data-se-tarea onclick="seTarea('${esc(t.id)}')">Ya lo hice</button>`]); });
     N.notas.filter(n => n.tipo === 'fijo' && n.estado === 'abierto').forEach(n => x.push(['Siempre', n.texto, '', 'g', '']));
     return x;
   }
@@ -349,12 +382,12 @@
   async function cargar(c) {
     const yo = ++_t.tanda, vale = () => _t.tanda === yo && _t.cid === c.id;
     const falla = (n, t) => { const x = document.querySelector(`[data-se-${n}]`); if (vale() && x) x.innerHTML = cab(t, 'No pude leer estos datos. Recarga la página.'); };
-    Object.assign(_t, { c, cid: c.id, ciclos: [], M: null, A: null, ej: [], ejListo: false, nov: null, mas: null, dia: null, id: null, filtro: 'todos' });
+    Object.assign(_t, { c, cid: c.id, ciclos: [], M: null, A: null, ej: [], ejListo: false, nov: null, mas: null, dia: null, id: null, filtro: 'todos', datos: null, media: null });
     leerNovedades(c).then(N => { if (vale()) { _t.nov = N; pintarNovedades(); } }).catch(() => falla(3, 'Novedades y conversaciones'));
     const pd = asiDatos(c.id);
     try { _t.ciclos = await smCiclos(c); } catch (e) { return falla(1, 'Cómo viene'); }
     if (!vale()) return;
-    pd.then(d => (vale() ? armarEjercicios(d) : null)).then(es => { if (es && vale()) { _t.ej = es; _t.ejListo = true; pintarFuerza(); } }).catch(() => falla(2, 'Cómo progresa'));
+    pd.then(d => { if (!vale()) return null; _t.datos = d; pintarCiclo(); return armarEjercicios(d); }).then(es => { if (es && vale()) { _t.ej = es; _t.ejListo = true; pintarFuerza(); pintarCiclo(); } }).catch(() => falla(2, 'Cómo progresa'));
     await verCiclo(_t.ciclos.length - 1).catch(() => falla(1, 'Cómo viene'));
   }
   async function verCiclo(i) {
@@ -442,6 +475,8 @@
     .se-lista{max-height:640px;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
     .se-ej{display:flex;align-items:center;gap:10px;border-radius:12px;padding:6px 10px 6px 6px}.se-ej:hover{background:rgba(31,31,31,.04)}.se-ej.on{background:#F3F1EB}
     .se-ej-b{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;padding:4px 0;font:inherit;text-align:left;cursor:pointer;color:#1F1F1F}
+    #view .se .se-dia{margin-top:22px}.se-dh{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-bottom:10px}#view .se .se-dh h5{margin:0;font-size:16px;font-weight:700}.se-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px 24px}
+    .se-di{display:flex;gap:12px;align-items:flex-start;min-width:0}.se-di>div{min-width:0}.se-di b{font-weight:600}.se-di em{font-style:normal;font-weight:600;font-size:14px;margin-left:6px;white-space:nowrap}#view .se .se-di small{display:flex;flex-wrap:wrap;gap:1px 12px;font-size:14px;color:#55534E;margin-top:2px}.se-di small b{color:#1F1F1F}
     .se-mini{position:relative;flex:none;display:block;width:80px;aspect-ratio:16/9;border:0;border-radius:8px;overflow:hidden;background:#E6E3DC;padding:0}button.se-mini{cursor:pointer}.se-mini img{width:100%;height:100%;object-fit:cover;display:block}
     .se-mini i{position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:99px;background:rgba(31,31,31,.72);color:#fff;font-style:normal;font-size:10px;display:grid;place-items:center;padding-left:2px}button.se-mini:hover i{background:#1F1F1F}
     .se-mini-g{width:236px;border-radius:12px}.se-mini-g i{width:44px;height:44px;font-size:16px}.se-mini-no{display:grid;place-items:center;font-size:14px;color:#55534E;text-align:center;padding:8px}

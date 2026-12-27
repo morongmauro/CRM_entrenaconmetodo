@@ -224,7 +224,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   // Respuesta desde su app, de una que leyó por su cuenta (la fila la crea la app).
   await p.evaluate((d) => { window.TABLAS_FALSAS.capsulas_pedidas.push({ id: 'k9', user_id: 'coach-1', cliente_id: 'c1', capsula_id: 'nut-07-cada-macro', capsula_titulo: 'Cuánto de cada macro',
     pregunta: '¿qué?', enviada_en: d, recordada_en: null, respondio_en: d, respuesta: 'Huevos en el desayuno', respondio_app: true, por_su_cuenta: true }); }, new Date().toISOString());
-  await p.evaluate(() => routes.toques()); await p.waitForTimeout(2000);
+  await p.evaluate(() => { _tq.datos = null; routes.toques(); }); await p.waitForTimeout(2000); // lo que llega de su app se ve al releer
   t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
   ok(`respuesta desde su app: «Respondió en su app» y «La leyó por su cuenta» (${t})`, /Respondió en su app · hoy/.test(t) && /La leyó por su cuenta/.test(t) && /Huevos en el desayuno/.test(t), t);
   await p.evaluate(() => tqHistorial('c1'));
