@@ -61,13 +61,9 @@ body.crm-orden #view h3, body.crm-orden #view .sec-title { font-size: 15px !impo
 body.crm-orden #view .text-lg { font-size: 18px !important; }
 
 /* ── Toques: sus clases propias ── */
-body.crm-orden #view .tq-tabla td { font-size: 13px !important; }
-body.crm-orden #view .tq-tabla td .lis-nom-n,
-body.crm-orden #view .tq-tabla td.lis-nom b { font-size: 14px !important; }
-body.crm-orden #view .tq-sub, body.crm-orden #view .tq-sem,
+body.crm-orden #view .tq-sub,
 body.crm-orden #view .tq-hecho, body.crm-orden #view .tq-ch,
-body.crm-orden #view .tq-et, body.crm-orden #view .tq-hw-n,
-body.crm-orden #view .tq-hw-t, body.crm-orden #view .tq-orden { font-size: 12px !important; }
+body.crm-orden #view .tq-et { font-size: 12px !important; }
 body.crm-orden #view .tq-que { font-size: 13px !important; }
 /* Los circulitos de los días (L M X…) quedan en 11 px: caben en 20 px */
 body.crm-orden #view .tq-dia { font-size: 11px !important; }

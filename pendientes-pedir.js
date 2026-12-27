@@ -596,7 +596,6 @@ window.ppEntrego = async (id, tipo, claveEj = null) => {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  .tq-tabla td[data-tq="pendientes"]{min-width:200px;vertical-align:top}
   .pp-it{padding:5px 0;border-bottom:1px dashed #ECE9E2}
   .pp-it:last-child{border-bottom:0}
   .pp-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

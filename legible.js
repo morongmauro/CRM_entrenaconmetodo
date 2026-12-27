@@ -28,22 +28,22 @@
     if (!(fs > 0) || fs > 15.6) return;
     // Ya subido (vuelve a mirarse cuando cambia de clase): no se sube dos veces.
     if (el.dataset.lgFs && Math.abs(parseFloat(el.dataset.lgFs) - fs) < 0.2) return;
-    // El tablero de Entrenamiento ya trae sus tamaños.
-    if (el.closest('[data-se]') && fs >= 13.9) return;
+    // Lo que ya va en la hoja (hoja.css) trae sus tamaños.
+    if (fs >= 13.9 && el.closest('[data-se], .hj')) return;
     // Solo lo que tiene texto propio (no contenedores vacíos).
     let propio = false;
     for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { propio = true; break; }
     if (!propio) return;
-    // En la tabla de Toques y en la nota de la mesa hay poco ancho: sube menos.
+    // En la nota de la mesa hay poco ancho: sube menos.
     if (el.closest('.prg-t:not(.prg-c)') && fs >= 13.4) return;
     if (el.closest('.prg-c') && fs >= 12) { W.push(() => { el.dataset.lgFs = 13.5; el.style.setProperty('font-size', '13.5px', 'important'); }); return; }
-    const nuevo = el.closest('.tq-tabla') ? Math.max(14, fs) : ESCALA.find(x => fs <= x[0])[1];
+    const nuevo = el.closest('.hj') ? 14 : ESCALA.find(x => fs <= x[0])[1];
     W.push(() => { el.dataset.lgFs = nuevo; el.style.setProperty('font-size', nuevo + 'px', 'important'); });
   }
 
   function juntar(el, cs, W) {
     if (cs.display !== 'flex' || cs.flexDirection.startsWith('column')) return;
-    if (el.closest('table, .tq-tabla, header, nav, #modal-box [data-lg-no]')) return;
+    if (el.closest('table, .hj, header, nav, #modal-box [data-lg-no]')) return;
     const w = el.getBoundingClientRect().width;
     if (w < ANCHA) return;
     const hijos = [...el.children].filter(h => getComputedStyle(h).display !== 'none');

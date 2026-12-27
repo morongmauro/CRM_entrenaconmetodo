@@ -5,6 +5,7 @@
 //
 //   TAILWIND_CSS=estilos-tailwind.css node pruebas/toques-panel.mjs
 import { createRequire } from 'module';
+import { cerrarDetalle, detalleDe } from './arnes/hoja.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -151,10 +152,11 @@ async function abrir(ancho, alto) {
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   const cab = await p.locator('[data-tq-tabla] thead').innerText();
-  ok('la tabla trae Entrenamiento, Alimentación y Aprendizaje', /Entrenamiento/.test(cab) && /Alimentaci/.test(cab) && /Aprendizaje/.test(cab), cab);
-  const ent = p.locator('tr[data-tq-cliente="c0"] [data-tq="entreno"]');
-  const com = p.locator('tr[data-tq-cliente="c0"] [data-tq="comida"]');
-  await p.waitForFunction(() => { const c = document.querySelector('tr[data-tq-cliente="c0"] [data-tq="comida"]'); return c && /Ver y gestionar/.test(c.innerText); }, null, { timeout: 15000 }).catch(() => {});
+  ok('la tabla trae Entreno, Comida y Aprende', /Entreno/.test(cab) && /Comida/.test(cab) && /Aprende/.test(cab), cab);
+  await detalleDe(p, 'c0');
+  const ent = p.locator('[data-tq-det="c0"] [data-tq="entreno"]');
+  const com = p.locator('[data-tq-det="c0"] [data-tq="comida"]');
+  await p.waitForFunction(() => { const c = document.querySelector('[data-tq-det="c0"] [data-tq="comida"]'); return c && /Ver y gestionar/.test(c.innerText); }, null, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(600);
   const tE = (await ent.innerText()).replace(/\s+/g, ' ');
   const tC = (await com.innerText()).replace(/\s+/g, ' ');
@@ -162,6 +164,8 @@ async function abrir(ancho, alto) {
   ok(`celda Alimentación: días registrados y proteína (${tC})`, /4/.test(tC) && /Ver y gestionar/.test(tC), tC);
   if (process.env.FOTO) await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, 'toques-columnas.png') });
 
+  const corto = async (a) => (await p.locator(`tr[data-tq-cliente="c0"] [data-tm-barra="${a}"]`).innerText()).trim();
+  ok('en la fila, el dato corto de cada área', /^\D*2 de 4$/.test(await corto('entreno')) && /% prot\.|de \d días/.test(await corto('comida')), `${await corto('entreno')} · ${await corto('comida')}`);
   await com.click();
   await p.locator('#tp-panel.abierto [data-tp-cuerpo]').waitFor({ timeout: 10000 });
   await p.waitForFunction(() => document.querySelectorAll('#tp-panel [data-tp-dia]').length === 7, null, { timeout: 15000 });

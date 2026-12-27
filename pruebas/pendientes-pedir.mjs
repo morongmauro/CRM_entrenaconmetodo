@@ -8,6 +8,7 @@
 //
 //   TAILWIND_CSS=/ruta/tailwind.css node pruebas/toques.mjs
 import { createRequire } from 'module';
+import { cerrarDetalle, detalleDe } from './arnes/hoja.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -194,30 +195,30 @@ async function abrir(ancho, alto, prueba = true) {
 
 
 
-const celda = (p, id) => p.locator(`tr[data-tq-cliente="${id}"] [data-tq="pendientes"]`);
-const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="${tipo}"]`); return (await l.count()) ? { estado: await l.getAttribute('data-pp-estado'), texto: (await l.innerText()).replace(/\s+/g, ' ') } : null; };
+const celda = async (p, id) => (await detalleDe(p, id)).locator('[data-tq="pendientes"]');
+const item = async (p, id, tipo) => { const l = (await celda(p, id)).locator(`[data-pp="${tipo}"]`); return (await l.count()) ? { estado: await l.getAttribute('data-pp-estado'), texto: (await l.innerText()).replace(/\s+/g, ' ') } : null; };
 {
   console.log('\npendientes por pedir');
   const { ctx, p, errores } = await abrir(1600, 1000, false);
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
-  ok('la tabla trae la columna «Pendientes» (con los pendientes por pedir y los videos)', /Pendientes/.test(await p.locator('[data-tq-tabla] thead').innerText()) && (await p.locator('[data-tq-tabla] tbody [data-tq="pendientes"]').count()) > 0);
+  ok('la tabla trae la columna «Pendiente» y el detalle, los pendientes por pedir y los videos', /Pendiente/.test(await p.locator('[data-tq-tabla] thead').innerText()) && (await p.locator('[data-tq-det] [data-tq="pendientes"]').count()) === 1 && (await p.locator('[data-tq-det] [data-tq="videos"]').count()) === 1);
   let x = await item(p, 'c0', 'fotos');
   ok('Ana: su app le recordó las fotos hace 12 días y no las subió → toca pedir', x && x.estado === 'toca' && /hace 12 días|lleva 12 días/.test(x.texto) && /Pedir/.test(x.texto) && /Ya lo pedí/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c0', 'medidas');
   ok('Ana: medición recordada el lunes y hecha → entregada por la app', x && x.estado === 'entregado' && /llegó por la app/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c4', 'medidas');
-  ok('Marta: las medidas de su ciclo anterior siguen (no se apaga por tiempo ni por cambiar de ciclo), en UNA línea; pedido hace 9 días → «Recordar»', x && x.estado === 'recordar' && /Se lo pediste hace 9 días y no ha llegado/.test(x.texto) && /6 recordatorios sin hacer/.test(x.texto) && (await celda(p, 'c4').locator('[data-pp="medidas"] [data-pp-recordar]').count()) === 1 && /Ya lo entregó/.test(x.texto), JSON.stringify(x));
+  ok('Marta: las medidas de su ciclo anterior siguen (no se apaga por tiempo ni por cambiar de ciclo), en UNA línea; pedido hace 9 días → «Recordar»', x && x.estado === 'recordar' && /Se lo pediste hace 9 días y no ha llegado/.test(x.texto) && /6 recordatorios sin hacer/.test(x.texto) && (await (await celda(p, 'c4')).locator('[data-pp="medidas"] [data-pp-recordar]').count()) === 1 && /Ya lo entregó/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c1', 'video');
-  ok('Carlos: en la fila solo el resumen: «Recordar · Pedí 2 · falta Press banca y 1 más · pedido hace 9 días» y «Ver videos»', x && x.estado === 'recordar' && /Pedí 2/.test(x.texto) && /falta Press banca y 1 más/.test(x.texto) && /hace 9 días/.test(x.texto) && /Ver videos/.test(x.texto) && await celda(p, 'c1').locator('[data-pp-entrego-ej]').count() === 0, JSON.stringify(x));
+  ok('Carlos: en la fila solo el resumen: «Recordar · Pedí 2 · falta Press banca y 1 más · pedido hace 9 días» y «Ver videos»', x && x.estado === 'recordar' && /Pedí 2/.test(x.texto) && /falta Press banca y 1 más/.test(x.texto) && /hace 9 días/.test(x.texto) && /Ver videos/.test(x.texto) && await (await celda(p, 'c1')).locator('[data-pp-entrego-ej]').count() === 0, JSON.stringify(x));
   ok('Carlos: fotos recordadas hace 3 días (aún en su semana) → no sale', (await item(p, 'c1', 'fotos')) === null, JSON.stringify(await item(p, 'c1', 'fotos')));
   x = await item(p, 'c1', 'medidas');
   ok('Carlos: medidas recordadas hace 8 días sin hacer → toca pedir', x && x.estado === 'toca' && /8 días/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c2', 'video');
   ok('Lucía: ciclo nuevo sin video → toca pedir', x && x.estado === 'toca' && /ciclo nuevo/i.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c2', 'peso');
-  ok('Lucía: peso de los lunes sin registrar → toca pedir, los 3 lunes juntos en una sola línea con un solo «Pedir»', x && x.estado === 'toca' && /3 recordatorios sin hacer/.test(x.texto) && (await celda(p, 'c2').locator('[data-pp="peso"]').count()) === 1 && (await celda(p, 'c2').locator('[data-pp="peso"] [data-pp-pedir]').count()) === 1, JSON.stringify(x));
+  ok('Lucía: peso de los lunes sin registrar → toca pedir, los 3 lunes juntos en una sola línea con un solo «Pedir»', x && x.estado === 'toca' && /3 recordatorios sin hacer/.test(x.texto) && (await (await celda(p, 'c2')).locator('[data-pp="peso"]').count()) === 1 && (await (await celda(p, 'c2')).locator('[data-pp="peso"] [data-pp-pedir]').count()) === 1, JSON.stringify(x));
   x = await item(p, 'c2', 'fotos');
   ok('Lucía: fotos que ya pediste → «Pedido»', x && x.estado === 'pedido' && /hace 3 días/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c2', 'medidas');
@@ -225,13 +226,13 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   x = await item(p, 'c4', 'peso');
   ok('Marta: peso del lunes registrado en la app → entregado', x && x.estado === 'entregado' && /llegó por la app/.test(x.texto), JSON.stringify(x));
   ok('Marta: fotos de esta semana → entregado', (await item(p, 'c4', 'fotos'))?.estado === 'entregado');
-  ok('lo entregado trae «Ver fotos ›» / «Ver registro ›»', await celda(p, 'c4').locator('[data-pp-ver-carga="fotos"]').count() === 1 && await celda(p, 'c0').locator('[data-pp-ver-carga="medidas"]').count() === 1);
+  ok('lo entregado trae «Ver fotos ›» / «Ver registro ›»', await (await celda(p, 'c4')).locator('[data-pp-ver-carga="fotos"]').count() === 1 && await (await celda(p, 'c0')).locator('[data-pp-ver-carga="medidas"]').count() === 1);
   x = await item(p, 'c4', 'video');
   ok('Marta: el video de Hip thrust (ya no está en su ciclo) queda en pausa, no como pendiente', x && x.estado === 'aldia' && /1 en pausa \(fuera de su ciclo\)/.test(x.texto), JSON.stringify(x));
-  ok('Sofía: nada pendiente (su video, al día)', (await celda(p, 'c5').locator('[data-pp-estado="toca"], [data-pp-estado="pedido"], [data-pp-estado="recordar"]').count()) === 0 && /Al día/.test(await celda(p, 'c5').innerText()), await celda(p, 'c5').innerText());
+  ok('Sofía: nada pendiente (su video, al día)', (await (await celda(p, 'c5')).locator('[data-pp-estado="toca"], [data-pp-estado="pedido"], [data-pp-estado="recordar"]').count()) === 0 && /Al día/.test(await (await celda(p, 'c5')).innerText()), await (await celda(p, 'c5')).innerText());
   // La columna «Ciclo».
-  const ciclo = async (id) => (await p.locator(`tr[data-tq-cliente="${id}"] [data-tq="ciclo"]`).innerText()).replace(/\s+/g, ' ');
-  ok('Ciclo: va dentro de Entrenamiento', (await p.locator('[data-tq-tabla] tbody [data-tq="entreno"] [data-tq="ciclo"]').count()) > 0);
+  const ciclo = async (id) => (await (await detalleDe(p, id)).locator('[data-tq="ciclo"]').innerText()).replace(/\s+/g, ' ');
+  ok('Ciclo: va dentro de Entrenamiento', (await p.locator('[data-tq-det] .se-dato', { has: p.locator('[data-tq="entreno"]') }).locator('[data-tq="ciclo"]').count()) === 1);
   let ci = await ciclo('c2');
   ok(`Ciclo · Lucía: semana 3 de 5 y los días que faltan (${ci})`, /Sem 3 de 5/.test(ci) && /Ciclo 2/.test(ci) && /faltan \d+ días/.test(ci) && /El aviso de cambio le sale el/.test(ci), ci);
   ci = await ciclo('c0');
@@ -239,7 +240,7 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   ci = await ciclo('c5');
   ok(`Ciclo · Sofía: última semana y aún no ve el aviso (${ci})`, /Sem 5 de 5/.test(ci) && /Aún no ve el aviso de cambio/.test(ci), ci);
   ok('Ciclo · Carlos: sin ciclo vigente', /Sin ciclo vigente/.test(await ciclo('c1')));
-  const tarjeta = (await p.locator('[data-tq-filtro="pendientes"]').innerText()).replace(/\s+/g, ' ');
+  const tarjeta = `${await p.locator('[data-tq-filtro="pendientes"]').innerText()} · ${await p.locator('[data-tq-resumen]').innerText()}`.replace(/\s+/g, ' ');
   // Filtros rápidos: «Por pedir video» (Lucía: ciclo nuevo; Carlos: recordar) y «Falta seguimiento».
   await p.locator('[data-tq-rapido="pedirVideo"]').click(); await p.waitForTimeout(500);
   const conVideo = await p.locator('tr[data-tq-cliente]').evaluateAll(l => l.map(x => x.dataset.tqCliente).sort());
@@ -248,11 +249,11 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   const sinSeg = await p.locator('tr[data-tq-cliente]').evaluateAll(l => l.map(x => x.dataset.tqCliente));
   ok('filtro «Falta seguimiento»: no salen los que ya tienen seguimiento (Ana y Sofía)', sinSeg.length > 0 && !sinSeg.includes('c0') && !sinSeg.includes('c5'), JSON.stringify(sinSeg));
   await p.evaluate(() => tqFiltro('todos')); await p.waitForTimeout(400);
-  ok(`la tarjeta de arriba (${tarjeta})`, /^\s*6 pendientes por pedir 3 pedidos sin llegar · 2 por recordar/.test(tarjeta), tarjeta);
+  ok(`la pestaña y el resumen de arriba (${tarjeta})`, /^\s*Por pedir ?6 .* 3 pedidos sin llegar, 2 por recordar/.test(tarjeta), tarjeta);
   if (process.env.FOTO) await p.screenshot({ path: path.join(CAPTURAS, 'toques-pendientes.png') });
 
   // «Ya lo pedí» (fotos de Ana) → pedido, guardado en pedidos_cliente.
-  await celda(p, 'c0').locator('[data-pp="fotos"] [data-pp-yapedi]').click();
+  await (await celda(p, 'c0')).locator('[data-pp="fotos"] [data-pp-yapedi]').click();
   await p.waitForTimeout(1200);
   x = await item(p, 'c0', 'fotos');
   ok('«Ya lo pedí» → queda «Pedido» (guardado)', x && x.estado === 'pedido' && /Se lo pediste hoy/.test(x.texto) && await p.evaluate(() => window.TABLAS_FALSAS.pedidos_cliente.some(r => r.cliente_id === 'c0' && r.tipo === 'fotos' && !r.entregado_en)), JSON.stringify(x));
@@ -276,26 +277,26 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   });
   ok('una anotación sale en gris en el historial y no suma día con toque', anotNeutro.gris && /0 días con toque/.test(anotNeutro.cabecera), JSON.stringify(anotNeutro));
   // «Pedir» (medidas de Carlos) → abre su WhatsApp con el mensaje y queda pedido.
-  await celda(p, 'c1').locator('[data-pp="medidas"] [data-pp-pedir]').click();
+  await (await celda(p, 'c1')).locator('[data-pp="medidas"] [data-pp-pedir]').click();
   await p.waitForTimeout(1200);
   const abiertos = await p.evaluate(() => window.ABIERTOS);
   x = await item(p, 'c1', 'medidas');
   ok('«Pedir» → abre su WhatsApp con el mensaje de medidas y queda «Pedido»', abiertos.some(u => /wa\.me\/573000000002\?text=/.test(u) && /medidas/.test(decodeURIComponent(u))) && x && x.estado === 'pedido', JSON.stringify(abiertos) + JSON.stringify(x));
   // «Recordar» (medidas de Marta) → su WhatsApp con el recordatorio y la semana vuelve a contar.
-  await celda(p, 'c4').locator('[data-pp="medidas"] [data-pp-recordar]').click();
+  await (await celda(p, 'c4')).locator('[data-pp="medidas"] [data-pp-recordar]').click();
   await p.waitForTimeout(1200);
   const abiertos2 = await p.evaluate(() => window.ABIERTOS);
   x = await item(p, 'c4', 'medidas');
-  ok('«Recordar» de medidas → WhatsApp «Te recuerdo tus medidas» y queda «Se lo recordaste hoy» (una sola línea)', abiertos2.some(u => /Te recuerdo tus medidas/.test(decodeURIComponent(u))) && x && x.estado === 'pedido' && /Se lo recordaste hoy/.test(x.texto) && /6 recordatorios sin hacer/.test(x.texto) && (await celda(p, 'c4').locator('[data-pp="medidas"]').count()) === 1, JSON.stringify(x));
+  ok('«Recordar» de medidas → WhatsApp «Te recuerdo tus medidas» y queda «Se lo recordaste hoy» (una sola línea)', abiertos2.some(u => /Te recuerdo tus medidas/.test(decodeURIComponent(u))) && x && x.estado === 'pedido' && /Se lo recordaste hoy/.test(x.texto) && /6 recordatorios sin hacer/.test(x.texto) && (await (await celda(p, 'c4')).locator('[data-pp="medidas"]').count()) === 1, JSON.stringify(x));
   // «Ya lo entregó» (fotos de Lucía) → entregado, marcado por ti.
-  await celda(p, 'c2').locator('[data-pp="fotos"] [data-pp-entrego]').click();
+  await (await celda(p, 'c2')).locator('[data-pp="fotos"] [data-pp-entrego]').click();
   await p.waitForTimeout(1200);
   x = await item(p, 'c2', 'fotos');
   ok('«Ya lo entregó» → «Entregado · marcado por ti»', x && x.estado === 'entregado' && /marcado por ti/.test(x.texto) && await p.evaluate(() => window.TABLAS_FALSAS.pedidos_cliente.some(r => r.id === 'p1' && r.entregado_en && r.entregado_por === 'coach')), JSON.stringify(x));
   // «Ver videos»: el detalle, con cada video, su estado y marcar / desmarcar.
   const vent = p.locator('[data-pp-videos="c1"]');
   const estadoV = (k) => vent.locator(`[data-ppv-fila="${k}"]`).getAttribute('data-ppv-estado');
-  await celda(p, 'c1').locator('[data-pp="video"] [data-pp-ver]').click();
+  await (await celda(p, 'c1')).locator('[data-pp="video"] [data-pp-ver]').click();
   await vent.waitFor({ timeout: 8000 });
   ok('«Ver videos» abre el detalle: los 2 pedidos, por llegar, cada uno con su vista previa', await vent.locator('[data-ppv-fila]').count() === 2 && await estadoV('x1') === 'falta' && await estadoV('x3') === 'falta' && await vent.locator('.ppv-prev').count() >= 2 && /2 pedidos · 0 entregados · 2 faltan/.test(await vent.innerText()));
   if (process.env.FOTO) await p.screenshot({ path: path.join(CAPTURAS, 'toques-videos-detalle.png') });
@@ -356,7 +357,7 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   ok('su historial dice «Entregó video de Press banca y le diste retro»', /Entregó video de Press banca y le diste retro/.test(await p.locator('[data-tq-historial]').innerText()));
   await p.evaluate(() => closeModal());
   // En el detalle de Marta: Hip thrust «En pausa · ya no está en su ciclo».
-  await celda(p, 'c4').locator('[data-pp="video"] [data-pp-ver]').click();
+  await (await celda(p, 'c4')).locator('[data-pp="video"] [data-pp-ver]').click();
   const ventM = p.locator('[data-pp-videos="c4"]');
   await ventM.waitFor({ timeout: 8000 });
   ok('el detalle muestra Hip thrust «En pausa · ya no está en su ciclo» y la historia del de Sentadilla', await ventM.locator('[data-ppv-fila="x9"]').getAttribute('data-ppv-estado') === 'pausa' && /ya no está en su ciclo/.test(await ventM.innerText()) && await ventM.locator('[data-ppv-fila="x2"]').count() === 1);
@@ -398,18 +399,18 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   ok(`el filtro deja a los que tienen algo pendiente (${quedan})`, !quedan.includes('c5') && quedan.includes('c0') && quedan.includes('c2'), JSON.stringify(quedan));
   // «Ver fotos ›» lleva a Composición → Fotos de Marta.
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(800);
-  await celda(p, 'c4').locator('[data-pp-ver-carga="fotos"]').click();
+  await (await celda(p, 'c4')).locator('[data-pp-ver-carga="fotos"]').click();
   await p.waitForTimeout(1800);
   ok('«Ver fotos ›» abre Composición en Fotos, del cliente', await p.evaluate(() => _currentView === 'composicion' && _comp.tab === 'fotos' && String(_comp.clienteId) === 'c4'));
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(600);
   // Lo que te escribió y lo que subió en su app, en su fila (de la Bandeja).
-  const fila2 = p.locator('tr[data-tq-cliente="c2"]');
+  const fila2 = await detalleDe(p, 'c2');
   ok('«Te escribió en la app» muestra el mensaje', /no pude dormir bien/.test(await fila2.locator('[data-tq="escribio-app"]').innerText()), await fila2.locator('[data-tq="escribio-app"]').innerText());
-  const fila5 = p.locator('tr[data-tq-cliente="c5"]');
+  const fila5 = await detalleDe(p, 'c5');
   ok('«Subió en la app» muestra su peso y composición', /Peso y composición/.test(await fila5.locator('[data-tq="subio"]').innerText()) && /68,4 kg/.test(await fila5.locator('[data-tq="subio"]').innerText()), await fila5.locator('[data-tq="subio"]').innerText());
-  await fila2.locator('[data-tq="escribio-app"]').click(); await p.waitForTimeout(500);
+  await (await detalleDe(p, 'c2')).locator('[data-tq="escribio-app"]').click(); await p.waitForTimeout(500);
   ok('tocar «Te escribió» abre sus mensajes completos', /no pude dormir bien, ¿bajo la carga\?/.test(await p.locator('[data-tq-mensajes="c2"]').innerText()));
   if (process.env.FOTO) await p.screenshot({ path: path.join(CAPTURAS, 'toques-mensajes.png') });
   await p.evaluate(() => closeModal());
@@ -417,7 +418,7 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   // La celda del ciclo lleva a sus rutinas (Entrenamiento › ese cliente).
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(500);
   ok('Ciclo: dice «Ver rutinas ›»', /Ver rutinas/.test(await ciclo('c2')));
-  await p.locator('tr[data-tq-cliente="c2"] [data-tq-ir-rutinas]').click();
+  await (await detalleDe(p, 'c2')).locator('[data-tq-ir-rutinas]').click();
   await p.waitForTimeout(1500);
   ok('tocar el ciclo abre Entrenamiento con sus rutinas', await p.evaluate(() => _currentView === 'entrenamiento' && _ent.tab === 'clientes' && _ent.subtab === 'rutinas' && String(_ent.clienteId) === 'c2'));
   // «‹ Volver a Toques»: el botón de atrás dice a dónde vuelve y te deja ahí.
@@ -430,9 +431,9 @@ const item = async (p, id, tipo) => { const l = celda(p, id).locator(`[data-pp="
   await p.waitForTimeout(600);
   // Semana pasada: la columna no aplica.
   await p.locator('[data-tq-filtro="todos"]').first().click();
-  await p.locator('[data-tq-semana="1"]').click();
+  await p.locator('[data-tq-sem-ant]').click();
   await p.waitForTimeout(800);
-  ok('en semanas pasadas la columna sale «—»', (await celda(p, 'c0').innerText()).trim() === '—');
+  ok('en semanas pasadas la columna sale «—»', (await p.locator('tr[data-tq-cliente="c0"] [data-tm-barra="pendientes"]').innerText()).trim() === '—');
   ok('sin errores', !errores.length, errores.join(' | '));
   await ctx.close();
 }

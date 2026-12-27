@@ -8,6 +8,7 @@
 //
 //   TAILWIND_CSS=/ruta/tailwind.css node pruebas/toques.mjs
 import { createRequire } from 'module';
+import { cerrarDetalle, detalleDe } from './arnes/hoja.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -127,25 +128,25 @@ async function abrir(ancho, alto) {
   return { ctx, p, errores };
 }
 const foco = async (p, nombre) => { if (!process.env.FOTO) return; await p.addStyleTag({ content: '[data-tq-tabla] tr > :nth-child(3), [data-tq-tabla] tr > :nth-child(4), [data-tq-tabla] tr > :nth-child(6), [data-tq-tabla] tr > :nth-child(7), [data-tq-tabla] tr > :nth-child(8), [data-tq-tabla] tr > :nth-child(n+10) { display:none }' }); await p.waitForTimeout(300); await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, nombre) }); await p.evaluate(() => { const st = [...document.querySelectorAll('style')].pop(); if (st && /display:none/.test(st.textContent)) st.remove(); }); };
-const cel = (p, id) => p.locator(`tr[data-tq-cliente="${id}"] [data-tq="capsulas"]`);
-const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute('data-cp-estado');
+const cel = async (p, id) => (await detalleDe(p, id)).locator('[data-tq="capsulas"]');
+const est = async (p, id) => (await cel(p, id)).locator('[data-cp-estado]').getAttribute('data-cp-estado');
 {
   console.log('\ncápsulas en toques');
   const { ctx, p, errores } = await abrir(1700, 1000);
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
-  ok('la tabla trae la columna «Aprendizaje» (cápsulas)', /Aprendizaje/.test(await p.locator('[data-tq-tabla] thead').innerText()));
-  let t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
+  ok('la tabla trae la columna «Aprende» (cápsulas)', /Aprende/.test(await p.locator('[data-tq-tabla] thead').innerText()));
+  let t = (await (await cel(p, 'c0')).innerText()).replace(/\s+/g, ' ');
   ok(`Ana: sugerida la primera que no ha leído, Nutrición primero (${t})`, await est(p, 'c0') === 'sugerida' && /Cuánto de cada macro/.test(t) && /Leídas: 1 de 27/.test(t) && /Dejar en su app/.test(t), t);
-  t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
+  t = (await (await cel(p, 'c1')).innerText()).replace(/\s+/g, ' ');
   ok(`Carlos: enviada hace 4 días, la abrió y leyó la mitad → Recordar, pendiente en su app (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · leyó 50 %/.test(t) && /Pendiente en su app/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
-  t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
+  t = (await (await cel(p, 'c2')).innerText()).replace(/\s+/g, ' ');
   ok(`Lucía: la leyó ayer (detectado solo, aunque escribió su nombre en minúsculas y sin tilde) → esperando respuesta (${t})`, await est(p, 'c2') === 'leida' && /Leída completa · ayer/.test(t) && /Esperando su respuesta/.test(t) && /Para hablar: Cancela el entreno por una mala noche/.test(t), t);
   await foco(p, 'toques-capsulas.png');
 
   // Dejar en su app (Ana): sin WhatsApp; queda en su app y le llega el aviso.
-  await cel(p, 'c0').locator('[data-cp-enviar]').click();
+  await (await cel(p, 'c0')).locator('[data-cp-enviar]').click();
   await p.locator('[data-cp-modal]').waitFor();
   const msj0 = await p.locator('#cp-msj').inputValue();
   ok('el mensaje por defecto es corto y sin enlace', /cortita y te va a servir/.test(msj0) && !/https?:/.test(msj0), msj0);
@@ -159,20 +160,20 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   ok('le llega el aviso «Tu coach te dejó una lectura»', PUSH.some(x => x.title === 'Tu coach te dejó una lectura' && /Cuánto de cada macro/.test(x.body) && x.tipo === 'coach'), JSON.stringify(PUSH));
   const fila = await p.evaluate(() => window.TABLAS_FALSAS.capsulas_pedidas.find(x => x.cliente_id === 'c0'));
   ok('queda guardada (cápsula y mensaje, sin pregunta)', fila && fila.capsula_id === 'nut-07-cada-macro' && !fila.pregunta && /cortita/.test(fila.mensaje || '') && !fila.fuera_app, JSON.stringify(fila));
-  t = (await cel(p, 'c0').innerText()).replace(/\s+/g, ' ');
+  t = (await (await cel(p, 'c0')).innerText()).replace(/\s+/g, ' ');
   ok(`Ana queda «Enviada hoy · sin abrir» y aun así puedes dejarle otra (${t})`, await est(p, 'c0') === 'enviada' && /Enviada hoy · sin abrir/.test(t) && /Dejar otra/.test(t), t);
   ok('la que le dejaste no se vuelve a sugerir', !/Sugerida: Cuánto de cada macro/.test(t), t);
-  const tipos = (await p.locator('tr[data-tq-cliente="c0"] [data-tq-tipos]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  const tipos = (await (await detalleDe(p, 'c0')).locator('[data-tq-tipos]').innerText().catch(() => '')).replace(/\s+/g, ' ');
   ok(`suma un toque del tipo «Cápsula» (${tipos})`, /Cápsula/.test(tipos), tipos);
-  const barraAp = (await p.locator('tr[data-tq-cliente="c0"] [data-tm-barra="aprende"]').innerText()).replace(/\s+/g, ' ');
+  const barraAp = (await (await detalleDe(p, 'c0')).locator('[data-tm-barra="aprende"]').innerText()).replace(/\s+/g, ' ');
   ok(`Aprendizaje de Ana queda marcado solo («Auto») (${barraAp})`, /Cápsula · Cuánto de cada macro/.test(barraAp) && /Auto/i.test(barraAp), barraAp);
 
   // Recordar (Carlos): aviso a su app, sin WhatsApp.
   const antes = PUSH.length;
-  await cel(p, 'c1').locator('[data-cp-recordar]').click();
+  await (await cel(p, 'c1')).locator('[data-cp-recordar]').click();
   await p.waitForTimeout(1500);
   ok('Recordar: le llega el aviso a su app y no abre WhatsApp', PUSH.length === antes + 1 && /Cuándo subir el peso/.test(PUSH[PUSH.length - 1].body) && !(await p.evaluate(() => window.ABIERTOS)).some(u => /wa\.me/.test(u)), JSON.stringify(PUSH.slice(antes)));
-  ok('…y queda «Recordada hoy · leyó 50 %»', await est(p, 'c1') === 'enviada' && /Recordada hoy · leyó 50 %/.test(await cel(p, 'c1').innerText()));
+  ok('…y queda «Recordada hoy · leyó 50 %»', await est(p, 'c1') === 'enviada' && /Recordada hoy · leyó 50 %/.test(await (await cel(p, 'c1')).innerText()));
 
   // Marcar el toque en una celda (Marta, Alimentación): «Recomendé una cápsula» por tu WhatsApp.
   await p.locator('tr[data-tq-cliente="c4"] [data-tm-barra="comida"] button').click();
@@ -190,11 +191,11 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   ok('la marca queda guardada con el área, lo que le dijiste y la cápsula', mk.length === 1 && mk[0].area === 'comida' && mk[0].motivos.join('|') === 'Ajuste de comida|Recomendé una cápsula' && mk[0].capsula_id === capMarta, JSON.stringify(mk));
   const capM = await p.evaluate(() => window.TABLAS_FALSAS.capsulas_pedidas.find(x => x.cliente_id === 'c4'));
   ok('la cápsula queda registrada fuera de su app y sin aviso', capM && capM.capsula_id === capMarta && capM.fuera_app === true && PUSH.length === antes2, JSON.stringify(capM));
-  const barra = (await p.locator('tr[data-tq-cliente="c4"] [data-tm-barra="comida"]').innerText()).replace(/\s+/g, ' ');
+  const barra = (await (await detalleDe(p, 'c4')).locator('[data-tm-barra="comida"]').innerText()).replace(/\s+/g, ' ');
   ok(`la celda de Alimentación de Marta dice lo que marcaste («Tú») (${barra})`, /Ajuste de comida/.test(barra) && /Tú/i.test(barra), barra);
-  const hoyM = (await p.locator('[data-tm-hoy="c4"]').innerText()).replace(/\s+/g, ' ');
+  const hoyM = (await (await detalleDe(p, 'c4')).locator('[data-tm-hoy="c4"]').innerText()).replace(/\s+/g, ' ');
   ok(`el resumen de hoy de Marta: Alimentación ✓ tú (${hoyM})`, /Alimentación ✓ tú/i.test(hoyM), hoyM);
-  const tM = (await cel(p, 'c4').innerText()).replace(/\s+/g, ' ');
+  const tM = (await (await cel(p, 'c4')).innerText()).replace(/\s+/g, ' ');
   ok('la cápsula que le recomendaste ya no se le sugiere', !new RegExp(`Sugerida: ${(await p.evaluate((id) => capTitulo(id), capMarta)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(tM), tM);
   if (process.env.FOTO) { await p.addStyleTag({ content: '[data-tq-tabla] tr > :nth-child(2), [data-tq-tabla] tr > :nth-child(3), [data-tq-tabla] tr > :nth-child(9) { display:none } header, .app-top, #topbar { visibility:hidden }' }); await p.setViewportSize({ width: 2000, height: 1100 }); await p.waitForTimeout(600); await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, 'toques-marcas.png') }); await p.evaluate(() => { const st = [...document.querySelectorAll('style')].pop(); if (st && /display:none/.test(st.textContent)) st.remove(); }); await p.setViewportSize({ width: 1700, height: 1000 }); }
 
@@ -205,12 +206,12 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   ok('«quitar» borra tu marca', (await p.evaluate(() => window.TABLAS_FALSAS.toques_marcas.length)) === 0);
 
   // Me respondió (Lucía).
-  await cel(p, 'c2').locator('[data-cp-respondio]').click();
+  await (await cel(p, 'c2')).locator('[data-cp-respondio]').click();
   await p.locator('[data-cp-resp-modal]').waitFor();
   await p.fill('#cp-respuesta', 'Voy a dejar el celular antes de las 10');
   await p.locator('[data-cp-guardar-resp]').click();
   await p.waitForTimeout(1500);
-  t = (await cel(p, 'c2').innerText()).replace(/\s+/g, ' ');
+  t = (await (await cel(p, 'c2')).innerText()).replace(/\s+/g, ' ');
   ok(`Lucía: «Respondió hoy» con lo que dijo y «Dejar otra» (${t})`, await est(p, 'c2') === 'respondio' && /Respondió · hoy/.test(t) && /Voy a dejar el celular/.test(t) && /Dejar otra/.test(t), t);
 
   await foco(p, 'toques-capsulas-despues.png');
@@ -225,7 +226,7 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.evaluate((d) => { window.TABLAS_FALSAS.capsulas_pedidas.push({ id: 'k9', user_id: 'coach-1', cliente_id: 'c1', capsula_id: 'nut-07-cada-macro', capsula_titulo: 'Cuánto de cada macro',
     pregunta: '¿qué?', enviada_en: d, recordada_en: null, respondio_en: d, respuesta: 'Huevos en el desayuno', respondio_app: true, por_su_cuenta: true }); }, new Date().toISOString());
   await p.evaluate(() => { _tq.datos = null; routes.toques(); }); await p.waitForTimeout(2000); // lo que llega de su app se ve al releer
-  t = (await cel(p, 'c1').innerText()).replace(/\s+/g, ' ');
+  t = (await (await cel(p, 'c1')).innerText()).replace(/\s+/g, ' ');
   ok(`respuesta desde su app: «Respondió en su app» y «La leyó por su cuenta» (${t})`, /Respondió en su app · hoy/.test(t) && /La leyó por su cuenta/.test(t) && /Huevos en el desayuno/.test(t), t);
   await p.evaluate(() => tqHistorial('c1'));
   await p.locator('[data-tq-historial]').waitFor({ timeout: 8000 });
@@ -234,16 +235,16 @@ const est = async (p, id) => cel(p, id).locator('[data-cp-estado]').getAttribute
   await p.evaluate(() => closeModal());
   // Lo que hizo al terminar la cápsula (Sofía): compromiso y duda.
   await p.evaluate(() => routes.toques()); await p.waitForTimeout(2000);
-  let tS = (await cel(p, 'c5').innerText()).replace(/\s+/g, ' ');
+  let tS = (await (await cel(p, 'c5')).innerText()).replace(/\s+/g, ' ');
   ok(`Sofía: «Se comprometió» con su paso y «No le quedó claro» (${tS.slice(0, 200)})`, /Se comprometió «En Press banca: probar 62,5 kg/.test(tS) && /No le quedó claro «¿Y si no llego a 8 repeticiones\?»/.test(tS), tS);
   ok('la duda la pone en «Responder»', (await p.locator('tr[data-tq-cliente="c5"]').getAttribute('data-tq-grupo')) === 'responder');
-  await cel(p, 'c5').locator('[data-cp-resp-duda]').click();
+  await (await cel(p, 'c5')).locator('[data-cp-resp-duda]').click();
   await p.locator('[data-cp-duda-modal]').waitFor();
   await p.fill('#cp-duda-resp', 'Si no llegas a 8, mantén 60 kg y vuelve a intentarlo.');
   const antes3 = PUSH.length;
   await p.locator('[data-cp-duda-ok]').click(); await p.waitForTimeout(1800);
   ok('responderle le llega a su app y queda «Resolví su duda»', PUSH.length === antes3 + 1 && /Tu coach respondió tu duda/.test(PUSH[PUSH.length - 1].title) && (await p.evaluate(() => window.TABLAS_FALSAS.toques_marcas.some(x => x.cliente_id === 'c5' && x.motivos.includes('Resolví su duda')))), JSON.stringify(PUSH.slice(antes3)));
-  tS = (await cel(p, 'c5').innerText()).replace(/\s+/g, ' ');
+  tS = (await (await cel(p, 'c5')).innerText()).replace(/\s+/g, ' ');
   ok(`…y la celda dice «Duda respondida» (${tS.slice(0, 160)})`, /Duda respondida/.test(tS) && !/No le quedó claro/.test(tS), tS);
   // Tablero de Aprendizaje: qué cápsulas cambian conductas.
   await p.evaluate(() => navigate('aprendizaje')); await p.waitForTimeout(2500);

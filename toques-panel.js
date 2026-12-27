@@ -100,10 +100,10 @@ function tpCeldaAprendizaje(f, D) {
 // Llena las celdas con una sola lectura para todos (esLeerLote). Antes leía
 // cliente por cliente (unas 800 consultas con 40) y seguía aunque ya
 // estuvieras en otra sección: todo lo que tocabas esperaba detrás.
-const tpEnToques = () => _currentView === 'toques' && !!document.querySelector('[data-tp-cel]');
+const tpEnToques = () => _currentView === 'toques' && !!document.querySelector('tr[data-tq-cliente]');
 async function tpLlenar() {
   const lunes = _tp.lunes, tanda = (_tp.tanda = (_tp.tanda || 0) + 1), vale = () => _tp.tanda === tanda && _tp.lunes === lunes && tpEnToques();
-  const ids = [...new Set([...document.querySelectorAll('[data-tp-cel]')].map(x => x.dataset.tpId))], K = (id) => `${id}|${lunes}`;
+  const ids = [...document.querySelectorAll('tr[data-tq-cliente]:not([data-tq-estado="pausa"])')].map(x => x.dataset.tqCliente), K = (id) => `${id}|${lunes}`;
   ids.filter(id => _tp.S[K(id)]).forEach(id => tpPintarFila(id));
   const cs = ids.filter(id => !_tp.S[K(id)]).map(id => _tp.clientes.get(id)).filter(Boolean);
   if (!cs.length || typeof esLeerLote !== 'function') return;
@@ -148,7 +148,7 @@ window.tpAbrir = async (id, tab) => {
   }
   caja.className = 'abierto';
   document.querySelectorAll('[data-tp-sel]').forEach(x => x.removeAttribute('data-tp-sel'));
-  document.querySelectorAll(`tr[data-tq-cliente="${id}"] td[data-tq="${_tp.tab === 'aprende' ? 'capsulas' : _tp.tab}"]`).forEach(x => x.setAttribute('data-tp-sel', ''));
+  document.querySelectorAll(`[data-tq-det="${id}"] [data-tq="${_tp.tab === 'aprende' ? 'capsulas' : _tp.tab}"]`).forEach(x => x.setAttribute('data-tp-sel', ''));
   tpPintarPanel();
 };
 window.tpCerrar = () => {
@@ -326,10 +326,6 @@ function tpPintarAprende(c) {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  .tq-tabla th.tp-th{background:#F7F6F2;color:#1F1F1F;box-shadow:inset 0 -3px 0 #F2C94C}
-  .tq-tabla td.tp-td{cursor:pointer;min-width:190px;background:#FCFBF8}
-  .tq-tabla td.tp-td:hover{background:#FFF8E6}
-  .tq-tabla td[data-tp-sel]{background:#FFF4D6;box-shadow:inset 0 0 0 2px #F2C94C}
   .tp-big{font-size:16px;font-weight:800;color:#1F1F1F;line-height:1.15}.tp-big span{font-size:12px;font-weight:600;color:#6E6E73}
   .tp-bar{height:6px;border-radius:9px;background:#EFEBE3;margin:5px 0 4px;overflow:hidden}.tp-bar i{display:block;height:100%;border-radius:9px}
   .tp-tema{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin-top:3px}

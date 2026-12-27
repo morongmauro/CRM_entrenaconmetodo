@@ -2,6 +2,7 @@
 //
 //   TAILWIND_CSS=/ruta/tailwind.css node pruebas/toques.mjs
 import { createRequire } from 'module';
+import { cerrarDetalle, detalleDe } from './arnes/hoja.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,7 +124,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   const est = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => `${e.dataset.tqCliente}:${e.dataset.tqGrupo}`));
   ok(`${tag} · por urgencia: responder, te toca (más días primero), al día (${est})`, JSON.stringify(est) === JSON.stringify(['c1:responder', 'c2:toca', 'c4:toca', 'c0:aldia', 'c5:aldia']), JSON.stringify(est));
-  ok(`${tag} · 9 columnas (los botones van debajo del nombre)`, (await p.locator('table.tq-tabla thead th').count()) === 9);
+  ok(`${tag} · 6 columnas cortas y el detalle al lado`, (await p.locator('[data-tq-tabla] thead th').count()) === 6 && await p.locator('[data-tq-det]').count() === 1);
   ok(`${tag} · sin el inactivo`, !/Pedro/.test(await p.locator('[data-tq-tabla]').innerText()));
   // Buscar por nombre: sin tildes ni mayúsculas, filtra al escribir y se borra con la ×.
   await p.locator('[data-tq-buscar]').fill('lucia');
@@ -134,42 +135,45 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`${tag} · sin coincidencias lo dice`, (await vis()).length === 0 && await p.locator('[data-tq-sin-coincidencia]').isVisible());
   await p.locator('[data-tq-buscar-borrar]').click();
   ok(`${tag} · la × borra la búsqueda y vuelven todos`, (await vis()).length > 3 && (await p.locator('[data-tq-buscar]').inputValue()) === '');
-  const celda = async (c, k) => (await p.locator(`tr[data-tq-cliente="${c}"] [data-tq="${k}"]`).innerText()).trim();
+  // El detalle de un cliente: se abre tocando su fila (en el teléfono, encima de la lista).
+  const det = (c) => detalleDe(p, c);
+  const celda = async (c, k) => (await (await det(c)).locator(`[data-tq="${k}"]`).innerText()).trim();
   ok(`${tag} · Sofía: seguimiento semanal hecho`, /^Hecho/.test(await celda('c5', 'seguimiento')));
   ok(`${tag} · Marta: le falta el seguimiento semanal`, /^Falta/.test(await celda('c4', 'seguimiento')));
-  ok(`${tag} · Ana: seguimiento y respuesta el mismo día = 1 día, 2 tipos`, (await p.locator('tr[data-tq-cliente="c0"] [data-tq-dias]').innerText()).trim() === '1 de 7 días · 2 tipos' && /Seguimiento/.test(await celda('c0', 'semana')) && /Respuesta/.test(await celda('c0', 'semana')), await celda('c0', 'semana'));
+  ok(`${tag} · Ana: seguimiento y respuesta el mismo día = 1 día, 2 tipos`, (await (await det('c0')).locator('[data-tq-dias]').innerText()).trim() === '1 de 7 días · 2 tipos' && /Seguimiento/.test(await celda('c0', 'semana')) && /Respuesta/.test(await celda('c0', 'semana')), await celda('c0', 'semana'));
   ok(`${tag} · Ana: el día de hoy marcado en su semana`, await p.locator('tr[data-tq-cliente="c0"] .tq-dia.t').count() === 1);
   ok(`${tag} · Ana: te escribió y le respondiste`, /respondido/.test(await celda('c0', 'escribio-app')) && /1 entreno/.test(await celda('c0', 'entreno')));
-  ok(`${tag} · Carlos: «Responder» en vez de «Seguimiento»`, await p.locator('tr[data-tq-cliente="c1"] [data-tq-responder]').count() === 1 && /sin responder/.test(await celda('c1', 'escribio-app')));
-  const faltas = (await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ');
-  ok(`${tag} · arriba: 1 por responder, 2 te toca, 2 al día (2 de 5 con seguimiento)`, /1 por responder/.test(faltas) && /2 te toca/.test(faltas) && /2 al día 2 de 5 con seguimiento esta semana/.test(faltas), faltas);
-  await p.locator('[data-tq-faltas] [data-tq-filtro="g:toca"]').click(); await p.waitForTimeout(600);
-  ok(`${tag} · tarjeta «te toca»: Lucía y Marta`, JSON.stringify((await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))).sort()) === '["c2","c4"]');
+  ok(`${tag} · Carlos: «Responder» en vez de «Seguimiento»`, await (await det('c1')).locator('[data-tq-responder]').count() === 1 && /sin responder/.test(await celda('c1', 'escribio-app')));
+  await cerrarDetalle(p);
+  const faltas = `${await p.locator('[data-tq-chips]').innerText()} ${await p.locator('[data-tq-resumen]').innerText()}`.replace(/\s+/g, ' ');
+  ok(`${tag} · arriba: 1 por responder, 2 te toca, 2 al día (2 de 5 con seguimiento)`, /Responder ?1/.test(faltas) && /Te toca ?2/.test(faltas) && /Al día ?2/.test(faltas) && /2 de 5 con seguimiento esta semana/.test(faltas), faltas);
+  await p.locator('[data-tq-filtro="g:toca"]').click(); await p.waitForTimeout(600);
+  ok(`${tag} · pestaña «Te toca»: Lucía y Marta`, JSON.stringify((await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))).sort()) === '["c2","c4"]');
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
-  ok(`${tag} · «Seguimiento» abre en otra pestaña (?seg=)`, await p.locator('tr[data-tq-cliente="c4"] [data-tq-seg-pestana]').evaluate(a => a.target === '_blank' && /\?seg=c4$/.test(a.getAttribute('href'))));
-  await p.locator('tr[data-tq-cliente="c4"] [data-tq-seg-hecho]').click(); await p.waitForTimeout(1500);
+  ok(`${tag} · «Seguimiento» abre en otra pestaña (?seg=)`, await (await det('c4')).locator('[data-tq-seg-pestana]').evaluate(a => a.target === '_blank' && /\?seg=c4$/.test(a.getAttribute('href'))));
+  await (await det('c4')).locator('[data-tq-seg-hecho]').click(); await p.waitForTimeout(1500);
   ok(`${tag} · «Marcar hecho»: Marta pasa a «Hecho» y queda guardado`, /^Hecho/.test(await celda('c4', 'seguimiento')) && (await p.evaluate(() => window.TABLAS_FALSAS.seguimiento_mensajes.filter(m => m.cliente_id === 'c4' && m.origen === 'manual').length)) === 1, await celda('c4', 'seguimiento'));
-  await p.locator('tr[data-tq-cliente="c2"] [data-tq-nhf]').click(); await p.waitForTimeout(1500);
-  ok(`${tag} · «Esta semana no»: Lucía sale como «Esta semana no»`, /^Esta semana no/.test(await celda('c2', 'seguimiento')) && /seguimiento/.test((await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ')) && (await p.evaluate(() => window.TABLAS_FALSAS.toques_semana.filter(x => x.cliente_id === 'c2').length)) === 1, (await p.locator('[data-tq-faltas]').innerText()).replace(/\s+/g, ' ') + ' · ' + JSON.stringify(await p.evaluate(() => window.TABLAS_FALSAS.toques_semana)));
+  await (await det('c2')).locator('[data-tq-nhf]').click(); await p.waitForTimeout(1500);
+  ok(`${tag} · «Esta semana no»: Lucía sale como «Esta semana no»`, /^Esta semana no/.test(await celda('c2', 'seguimiento')) && /seguimiento/.test((await p.locator('[data-tq-resumen]').innerText()).replace(/\s+/g, ' ')) && (await p.evaluate(() => window.TABLAS_FALSAS.toques_semana.filter(x => x.cliente_id === 'c2').length)) === 1, (await p.locator('[data-tq-resumen]').innerText()).replace(/\s+/g, ' ') + ' · ' + JSON.stringify(await p.evaluate(() => window.TABLAS_FALSAS.toques_semana)));
   if (tag === 'ancho') await p.locator('[data-tq-tabla]').screenshot({ path: path.join(CAPTURAS, 'toques-no-hace-falta.png') }).catch(() => {});
-  await p.locator('tr[data-tq-cliente="c2"] [data-tq-nhf-deshacer]').click(); await p.waitForTimeout(1500);
+  await (await det('c2')).locator('[data-tq-nhf-deshacer]').click(); await p.waitForTimeout(1500);
   ok(`${tag} · «deshacer» la vuelve a «Falta»`, /^Falta/.test(await celda('c2', 'seguimiento')));
   if (tag === 'ancho') { await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600); await p.screenshot({ path: path.join(CAPTURAS, 'toques-semana.png'), fullPage: true }); }
   if (tag === 'ancho' && process.env.FOTO_1850) { await p.setViewportSize({ width: 1850, height: 1100 }); await p.waitForTimeout(800); await p.screenshot({ path: process.env.FOTO_1850 }); await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(500); }
   if (tag === 'ancho' && process.env.FOTO_TODO) { await p.setViewportSize({ width: 3300, height: 1400 }); await p.addStyleTag({ content: '[data-tq-tabla]{overflow:visible!important;width:max-content!important;max-width:none!important} .lis-tabla-caja{overflow:visible!important}' }); await p.waitForTimeout(800); await p.locator('table.tq-tabla').screenshot({ path: process.env.FOTO_TODO }); await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(500); }
-  await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
-  const frio = (await p.locator('tr[data-tq-cliente="c2"]').innerText()).replace(/\s+/g, ' ');
+  await cerrarDetalle(p); await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
+  const frio = (await (await det('c2')).innerText()).replace(/\s+/g, ' ');
   ok(`${tag} · Lucía: «Te toca · 20 días», último toque hace 20 días, próximo hoy`, /Te toca · 20 días/.test(frio) && /hace 20 días/.test(frio) && /Próximo: hoy/.test(frio), frio);
   await p.screenshot({ path: path.join(CAPTURAS, `toques-matriz-${tag}.png`) });
   // Filtros por estado del toque.
-  await p.locator('[data-tq-chips] [data-tq-filtro="g:aldia"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:aldia"].active'), null, { timeout: 10000 }).catch(() => {});
+  await cerrarDetalle(p); await p.locator('[data-tq-chips] [data-tq-filtro="g:aldia"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:aldia"].on'), null, { timeout: 10000 }).catch(() => {});
   // Marta ya quedó al día con «Marcar hecho» (arriba).
   ok(`${tag} · filtro «Al día»: Ana, Marta y Sofía`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente)).then(x => x.sort())) === '["c0","c4","c5"]');
-  await p.locator('[data-tq-chips] [data-tq-filtro="g:responder"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:responder"].active'), null, { timeout: 10000 }).catch(() => {});
+  await p.locator('[data-tq-chips] [data-tq-filtro="g:responder"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:responder"].on'), null, { timeout: 10000 }).catch(() => {});
   ok(`${tag} · filtro «Responder»: Carlos`, JSON.stringify(await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente))) === '["c1"]');
   await p.locator('[data-tq-filtro="todos"]').click(); await p.locator('tr[data-tq-cliente="c0"]').waitFor();
   // Sin botón de WhatsApp en la fila (el coach escribe desde su teléfono).
-  ok(`${tag} · sin botón «WhatsApp» en la fila`, (await p.locator('tr[data-tq-cliente] [data-tq-wa]').count()) === 0);
+  ok(`${tag} · sin botón «WhatsApp»`, (await p.locator('[data-tq-vista] [data-tq-wa]').count()) === 0);
   // Abrir WhatsApp desde otra parte del CRM sigue contando como «Le escribí».
   await p.evaluate(() => tqWhatsApp('c2'));
   await p.waitForTimeout(1500);
@@ -188,17 +192,17 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`${tag} · un enlace de WhatsApp de otra parte cuenta para Marta`, (await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.filter(t => t.cliente_id === 'c4').length)) === 1);
   // «Me escribió» en Sofía → le debes respuesta.
   await p.evaluate(() => rerenderView()); await p.locator('tr[data-tq-cliente="c5"]').waitFor();
-  await p.locator('tr[data-tq-cliente="c5"] [data-tq="escribio-wa"]').click(); await p.waitForTimeout(400); await p.locator('[data-tq-wa-ok]').click(); await p.waitForTimeout(1200);
+  await (await det('c5')).locator('[data-tq="escribio-wa"]').click(); await p.waitForTimeout(400); await p.locator('[data-tq-wa-ok]').click(); await p.waitForTimeout(1200);
   ok(`${tag} · la casilla «Te escribió por WhatsApp» lo registra`, (await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.filter(t => t.cliente_id === 'c5' && t.tipo === 'me_escribio').length)) === 1);
   ok(`${tag} · Sofía queda en rojo: le debes respuesta`, await p.locator('tr[data-tq-cliente="c5"]').getAttribute('data-tq-estado') === 'debe');
   if (tag === 'ancho') { await p.evaluate(() => rerenderView()); await p.locator('tr[data-tq-cliente="c5"]').waitFor(); await p.waitForTimeout(800); await p.locator('[data-tq-tabla]').screenshot({ path: path.join(CAPTURAS, 'toques-canales.png') }).catch(() => {}); }
   // «Ya lo toqué»: Marta (le escribiste desde tu teléfono) → toque de hoy.
   await p.evaluate(() => rerenderView()); await p.locator('tr[data-tq-cliente="c4"]').waitFor();
   const antesYa = await p.evaluate(() => window.TABLAS_FALSAS.toques_cliente.filter(t => t.cliente_id === 'c4').length);
-  if (await p.locator('tr[data-tq-cliente="c4"] [data-tq-ya]').count()) { await p.locator('tr[data-tq-cliente="c4"] [data-tq-ya]').click(); await p.waitForTimeout(1200); }
-  ok(`${tag} · «Ya lo toqué» está en la fila`, (await p.locator('tr[data-tq-cliente] [data-tq-ya]').count()) >= 1);
+  if (await (await det('c4')).locator('[data-tq-ya]').count()) { await (await det('c4')).locator('[data-tq-ya]').click(); await p.waitForTimeout(1200); }
+  ok(`${tag} · «Ya lo toqué» está en su detalle`, (await (await det('c4')).locator('[data-tq-ya]').count()) === 1);
   // Pedir video abre el pedido para ese cliente.
-  await p.locator('tr[data-tq-cliente="c1"] button', { hasText: 'Pedir video' }).click(); await p.waitForTimeout(800);
+  await (await det('c1')).locator('.hj-ac button', { hasText: 'Pedir video' }).click(); await p.waitForTimeout(800);
   ok(`${tag} · «Pedir video» abre el pedido`, await p.evaluate(() => _vt.clienteId === 'c1') && await p.evaluate(() => !modal.classList.contains('hidden') && modalContent.innerText.length > 0));
   await p.keyboard.press('Escape'); await p.evaluate(() => typeof closeModal === 'function' && closeModal());
   await p.screenshot({ path: path.join(CAPTURAS, `toques-${tag}.png`), fullPage: tag === 'telefono' });
@@ -239,7 +243,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   // «Últimas 3 semanas» ya no es columna: está en su historial (tocar el nombre).
   ok('sin la columna «Últimas 3 semanas»', (await p.locator('[data-tq="historial"]').count()) === 0);
 
-  await p.locator('[data-tq-semana="1"]').click(); await p.waitForTimeout(900);
+  await p.locator('[data-tq-sem-ant]').click(); await p.waitForTimeout(900);
   const txt = await p.locator('#view').innerText();
   ok('«Semana pasada»: la tabla muestra esa semana, sin «Marcar hecho»', /Así quedó esa semana/.test(txt) && await p.locator('[data-tq-seg-hecho]').count() === 0 && /con seguimiento esa semana/.test(txt));
   await p.locator('[data-tq-semana="0"]').click(); await p.waitForTimeout(900);
@@ -251,8 +255,8 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   // La más vieja con historial (el primer seguimiento guardado: hace 20 días).
   const ultima = opciones - 1;
   await p.locator('[data-tq-sem-sel]').selectOption(String(ultima)); await p.waitForTimeout(1200);
-  const lunV = await p.evaluate((k) => { const l = tqLunes(fmt.hoy()); return fmt.fechaCorta(evtSumarDias(l, -7 * k)); }, ultima);
-  ok(`la lista trae las semanas desde el primer historial (${opciones}) y salta a la más vieja (${lunV})`, opciones >= 3 && (await p.locator('#view').innerText()).includes(`Semana del ${lunV}`) && await p.locator('[data-tq-sem-ant]').isDisabled());
+  const lunISO = await p.evaluate((k) => evtSumarDias(tqLunes(fmt.hoy()), -7 * k), ultima), lunV = lunISO;
+  ok(`la lista trae las semanas desde el primer historial (${opciones}) y salta a la más vieja (${lunV})`, opciones >= 3 && (await p.evaluate(() => _tq.vista.lunes)) === lunISO && await p.locator('[data-tq-sem-ant]').isDisabled());
   await p.locator('[data-tq-semana="0"]').click(); await p.waitForTimeout(900);
   // Ordenar: más días sin toque (Lucía, 20) primero; más toques (Sofía, 4) primero.
   await p.locator('[data-tq-orden]').selectOption('frio'); await p.waitForTimeout(900);
@@ -264,7 +268,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-orden]').selectOption('alfa'); await p.waitForTimeout(900);
   ord = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => e.dataset.tqCliente));
   ok(`y «Alfabético» de vuelta (${ord})`, JSON.stringify(ord) === '["c0","c1","c2","c4","c5"]', JSON.stringify(ord));
-  await p.locator('tr[data-tq-cliente="c4"] .tq-nom-cel').click(); await p.waitForTimeout(700);
+  await (await detalleDe(p, 'c4')).locator('[data-tq-ver-hist]').click(); await p.waitForTimeout(700);
   const h = await p.locator('[data-tq-historial]').innerText().catch(() => '');
   ok('historial de Marta: 6 semanas, con el seguimiento de hace 10 días', await p.locator('[data-tq-historial] .tq-hi-sem').count() === 6 && /Seguimiento semanal enviado/.test(h), h.slice(0, 300));
   await p.locator('[data-tq-historial]').screenshot({ path: path.join(CAPTURAS, 'toques-historial.png') }).catch(() => {});
@@ -317,6 +321,30 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await ctx.close();
 }
 {
+  // Cliente nuevo que lleva 4 días o más sin entrar a su app: avisa, solo con dato.
+  console.log('\nCliente nuevo sin entrar');
+  const { ctx, p, errores } = await abrir(1440, 1000, false);
+  await p.evaluate(() => navigate('toques')); await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
+  const puro = await p.evaluate(() => {
+    const hoy = '2026-12-27', c = (f) => ({ fecha_inicio: f }), e = (s, conApp = true) => ({ sinActividad: s, conApp });
+    const n = (r) => (r ? `${r.dias}${r.nunca ? 'n' : ''}` : '-');
+    return [tqNuevoSin(c('2026-12-15'), e(4), hoy), tqNuevoSin(c('2026-12-15'), e(3), hoy), tqNuevoSin(c('2026-12-22'), e(null), hoy), tqNuevoSin(c('2026-12-22'), e(null, false), hoy), tqNuevoSin(c('2026-12-25'), e(null), hoy), tqNuevoSin(c('2026-11-20'), e(10), hoy), tqNuevoSin(c('2026-12-15'), undefined, hoy), tqNuevoSin(c(null), e(9), hoy), tqNuevoSin(c('2026-12-22'), e(12), hoy)].map(n).join(' ');
+  });
+  ok('avisa con 4 días o más, solo las primeras 4 semanas y solo si hay dato de su app', puro === '4 - 5n - - - - - 5', puro);
+  ok('sin clientes así, la pestaña «Nuevos sin entrar» no sale', await p.locator('[data-tq-filtro="nuevos"]').count() === 0);
+  await p.evaluate(async () => {
+    const R = _tq.crudo, c = R.clientes.find(x => x.id === 'c5'); c.fecha_inicio = evtSumarDias(fmt.hoy(), -9);
+    R.eng = { filas: [{ c, sinActividad: 6, conApp: true }] }; _tq.leido = Date.now(); await routes.toques();
+  });
+  const fila = (await p.locator('tr[data-tq-cliente="c5"]').innerText()).replace(/\s+/g, ' ');
+  ok(`la fila lo dice (${fila.slice(0, 60)})`, /Cliente nuevo: 6 días sin entrar/.test(fila), fila);
+  ok('la frase de arriba también, y sale antes que los que están al día', /Sofía acaba de empezar y lleva 6 días sin entrar/.test(await p.locator('[data-hj-frase]').innerText()) && await p.evaluate(() => { const o = [...document.querySelectorAll('tr[data-tq-cliente]')].map(x => x.dataset.tqCliente); return o.indexOf('c5') < o.indexOf('c0'); }));
+  await p.locator('[data-tq-filtro="nuevos"]').click(); await p.waitForTimeout(400);
+  ok('la pestaña deja solo a quien no entra, y el detalle dice qué hacer', (await p.locator('tr[data-tq-cliente]').count()) === 1 && /lleva 6 días sin entrar a su app\. Escríbele/.test(await p.locator('[data-tq-det="c5"]').innerText()));
+  ok('sin errores (cliente nuevo)', errores.length === 0, errores.join(' | '));
+  await ctx.close();
+}
+{
   // «Listo» en la Bandeja: el mensaje ya no se debe (Carlos dejó una nota ayer).
   console.log('\nListo en la Bandeja');
   const { ctx, p, errores } = await abrir(1440, 1000, false);
@@ -327,7 +355,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.waitForTimeout(1200);
   const est = await p.locator('tr[data-tq-cliente="c1"]').getAttribute('data-tq-estado');
   ok(`la nota marcada «Listo» → ya no «Le debes respuesta» (${est})`, est !== 'debe', est);
-  ok('…y sigue contando que te escribió en la app (sin «sin responder»)', !/sin responder/.test(await p.locator('tr[data-tq-cliente="c1"] [data-tq="escribio-app"]').innerText()));
+  ok('…y sigue contando que te escribió en la app (sin «sin responder»)', !/sin responder/.test(await (await detalleDe(p, 'c1')).locator('[data-tq="escribio-app"]').innerText()));
   ok('sin errores', !errores.length, errores.join(' | '));
   await ctx.close();
 }

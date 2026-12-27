@@ -35,53 +35,27 @@ body.estilo-p #view h2.text-2xl { font-size: 28px !important; font-weight: 800 !
 body.estilo-p #view .text-slate-500 { color: var(--faint) !important; }
 
 /* Subsecciones: segmentado gris, la activa en blanco */
-body.estilo-p .tq-semsel { background: rgba(31,31,31,.06) !important; border-radius: 12px !important; padding: 3px !important; gap: 2px !important; border: none !important; box-shadow: none !important; }
-body.estilo-p .tq-semsel-b { font-size: 13px !important; font-weight: 600 !important; color: var(--muted) !important; border-radius: 9px !important; padding: 6px 13px !important; background: transparent !important; border: none !important; box-shadow: none !important; }
-body.estilo-p .tq-semsel-b.on { background: #fff !important; color: var(--ink) !important; font-weight: 800 !important; box-shadow: 0 1px 3px rgba(31,31,31,.14) !important; }
-body.estilo-p .tq-semnav .tq-semsel-b { background: transparent !important; box-shadow: none !important; }
-body.estilo-p .tq-semnav select { border: 1px solid var(--line-2) !important; border-radius: 8px !important; font-weight: 700 !important; font-size: 12.5px !important; background: #fff !important; }
 
 /* Línea de cifras en vez de tarjetas */
-body.estilo-p .tq-faltas { display: flex !important; flex-wrap: wrap; gap: 0 !important; background: transparent !important; margin: 14px 0 12px !important; }
-body.estilo-p .tq-falta-card { background: transparent !important; border: none !important; border-radius: 0 !important; padding: 2px 14px !important; box-shadow: none !important; border-left: 1px solid var(--line-2) !important; display: inline-flex !important; flex-wrap: nowrap !important; align-items: baseline; }
-body.estilo-p .tq-falta-card:first-child { border-left: none !important; padding-left: 0 !important; }
-body.estilo-p .tq-falta-card b { font-size: 15px !important; font-weight: 800 !important; color: var(--ink); }
-body.estilo-p .tq-falta-card span { font-size: 12.5px !important; font-weight: 500 !important; color: var(--faint) !important; }
-body.estilo-p .tq-falta-card small { display: none !important; }
-body.estilo-p .tq-falta-card small.tq-dato { display: inline !important; flex-basis: auto !important; font-size: 12px !important; color: var(--faint) !important; margin-left: 2px; }
-body.estilo-p .tq-falta-card small.tq-dato::before { content: '· '; }
-body.estilo-p .tq-falta-card.on b, body.estilo-p .tq-falta-card.on span { color: var(--ink) !important; text-decoration: underline; text-decoration-color: var(--amarillo); text-decoration-thickness: 3px; text-underline-offset: 4px; }
 
 /* Buscador y filtros */
-body.estilo-p .tq-buscar input { height: 34px !important; border-radius: 8px !important; border: 1px solid var(--line-2) !important; font-size: 13px !important; background: #fff !important; box-shadow: none !important; }
-body.estilo-p .tq-buscar { max-width: 360px !important; }
-body.estilo-p .tq-orden { font-size: 12px !important; font-weight: 700 !important; color: var(--ink) !important; }
 body.estilo-p .chip { font-size: 12px !important; font-weight: 700 !important; background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line-2) !important; border-radius: 8px !important; padding: 6px 10px !important; box-shadow: none !important; }
 body.estilo-p .chip:hover { border-color: rgba(31,31,31,.4) !important; }
 body.estilo-p .chip.active { border-color: var(--ink) !important; background: #fff !important; color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 0 0 .5px var(--ink) !important; }
-body.estilo-p .chip, body.estilo-p .tq-chips .chip { font-weight: 600 !important; color: var(--muted) !important; }
+body.estilo-p .chip { font-weight: 600 !important; color: var(--muted) !important; }
 body.estilo-p .chip.active { color: var(--ink) !important; }
-body.estilo-p .tq-orden select { border: 1px solid var(--line-2) !important; border-radius: 8px !important; font-size: 12px !important; font-weight: 700 !important; background-color: #fff !important; }
 
 /* Tarjetas y tabla: blancas, sombra suave, líneas finas */
 body.estilo-p .card { background: var(--card) !important; border-radius: 18px !important; box-shadow: var(--sombra) !important; border: 1px solid rgba(31,31,31,.06) !important; }
-body.estilo-p .tq-tabla { border: none !important; }
-body.estilo-p .tq-tabla th { background: #FAFAF8 !important; font-size: 12px !important; font-weight: 700 !important; color: var(--faint) !important; border-color: var(--line) !important; border-top: none !important; }
-body.estilo-p .tq-tabla th.tp-th { box-shadow: none !important; border-top: none !important; }
-body.estilo-p .tq-tabla td { border-color: var(--line) !important; background: #fff !important; }
-body.estilo-p .tq-tabla tbody tr:nth-child(even) td { background: #FCFCFB !important; }
-body.estilo-p .tq-tabla tbody tr:hover td { background: var(--hover) !important; }
 
 /* Etiquetas estilo Notion */
-body.estilo-p .tq-sem, body.estilo-p .pp-e { border-radius: 6px !important; font-size: 12px !important; font-weight: 600 !important; padding: 2px 8px !important; }
+body.estilo-p .pp-e { border-radius: 6px !important; font-size: 12px !important; font-weight: 600 !important; padding: 2px 8px !important; }
 body.estilo-p .tq-ch { border-radius: 6px !important; background: #E9E7E1 !important; color: #4F4B44 !important; font-weight: 600 !important; }
 
 /* Botones: píldoras; el principal en amarillo de la marca */
 body.estilo-p .cp-btn, body.estilo-p .pp-b, body.estilo-p .tq-hecho { border-radius: 999px !important; font-size: 12.5px !important; font-weight: 600 !important; padding: 6px 12px !important; background: var(--sunk) !important; color: var(--ink) !important; border: none !important; box-shadow: none !important; transition: background 120ms; }
 body.estilo-p .cp-btn:hover, body.estilo-p .pp-b:hover, body.estilo-p .tq-hecho:hover { background: #E4E2DC !important; }
-body.estilo-p .tq-acc-nom .cp-btn:not(.s) { background: var(--amarillo) !important; color: #1F1F1F !important; font-weight: 700 !important; }
 body.estilo-p .pp-b.o { background: #fff !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--ink) !important; }
-body.estilo-p .tq-acc-nom .cp-btn:not(.s):hover { background: #E9BE3C !important; }
 body.estilo-p .btn-primary { background: var(--amarillo) !important; color: #1F1F1F !important; border-radius: 999px !important; }
 body.estilo-p .btn-secondary { background: var(--sunk) !important; border: none !important; border-radius: 999px !important; color: var(--ink) !important; }
 body.estilo-p a.tp-ver, body.estilo-p .tp-ver, body.estilo-p .tq-ult-link { color: var(--info) !important; font-weight: 600 !important; }
@@ -121,9 +95,8 @@ body.estilo-p .tm-op { border-radius: 8px !important; font-size: 12.5px !importa
 body.estilo-p .tm-op.on { background: #fff !important; color: var(--ink) !important; border-color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 0 0 .5px var(--ink) !important; }
 
 /* Tablas: 13 px (la jerarquía del estilo) */
-body.estilo-p .lis-tabla td, body.estilo-p .tq-tabla td { font-size: 13px !important; }
-body.estilo-p .tq-tabla .tq-sub, body.estilo-p .tq-tabla .pp-d, body.estilo-p .tq-tabla .tp-tema, body.estilo-p .tm-hoy-f, body.estilo-p .tm-por { font-size: 12px !important; }
-body.estilo-p .tq-buscar input[type="search"] { background: #fff !important; border: 1px solid var(--line-2) !important; }
+body.estilo-p .lis-tabla td { font-size: 13px !important; }
+body.estilo-p .tm-hoy-f, body.estilo-p .tm-por { font-size: 12px !important; }
 
 /* =====================================================
    REGLA: QUÉ ES BOTÓN Y QUÉ NO
@@ -142,26 +115,25 @@ body.estilo-p .btn, body.estilo-p .cp-btn, body.estilo-p .pp-b, body.estilo-p .t
   padding: 7px 14px !important; transition: background 120ms, box-shadow 120ms; cursor: pointer; }
 body.estilo-p .btn-sm, body.estilo-p .cp-btn, body.estilo-p .pp-b, body.estilo-p .tq-hecho { padding: 5px 11px !important; font-size: 12px !important; }
 body.estilo-p .btn:hover, body.estilo-p .cp-btn:hover, body.estilo-p .pp-b:hover, body.estilo-p .tq-hecho:hover { background: var(--hover) !important; box-shadow: inset 0 0 0 1px rgba(31,31,31,.45) !important; }
-body.estilo-p .btn-primary, body.estilo-p .btn-dark, body.estilo-p .pp-b.o, body.estilo-p .tq-acc-nom .cp-btn:not(.s) {
+body.estilo-p .btn-primary, body.estilo-p .btn-dark, body.estilo-p .pp-b.o {
   background: #1F1F1F !important; color: #fff !important; box-shadow: none !important; }
-body.estilo-p .btn-primary:hover, body.estilo-p .btn-dark:hover, body.estilo-p .pp-b.o:hover, body.estilo-p .tq-acc-nom .cp-btn:not(.s):hover { background: #3A3A3A !important; }
+body.estilo-p .btn-primary:hover, body.estilo-p .btn-dark:hover, body.estilo-p .pp-b.o:hover { background: #3A3A3A !important; }
 body.estilo-p .btn:disabled, body.estilo-p .btn[disabled] { opacity: .45 !important; cursor: default; }
 
 /* Etiquetas: rectángulo chico, sin borde, no se tocan */
-body.estilo-p .tag, body.estilo-p .tq-sem, body.estilo-p .pp-e, body.estilo-p .tq-ch, body.estilo-p .cp-porque, body.estilo-p .cp-tag {
+body.estilo-p .tag, body.estilo-p .pp-e, body.estilo-p .tq-ch, body.estilo-p .cp-porque, body.estilo-p .cp-tag {
   border-radius: 5px !important; border: none !important; box-shadow: none !important; padding: 2px 7px !important;
   font-size: 11.5px !important; font-weight: 600 !important; line-height: 1.45 !important; cursor: default; }
-body.estilo-p .tq-sem i { width: 6px !important; height: 6px !important; }
 
 /* Pestañas: texto con línea amarilla debajo de la activa */
-body.estilo-p .em-seg, body.estilo-p .em-tabs, body.estilo-p .tq-semsel {
+body.estilo-p .em-seg, body.estilo-p .em-tabs {
   background: transparent !important; box-shadow: none !important; border: none !important; border-bottom: 1px solid var(--line) !important;
   border-radius: 0 !important; padding: 0 !important; gap: 22px !important; display: flex !important; }
-body.estilo-p .em-seg .chip, body.estilo-p .em-tabs > button, body.estilo-p .tq-semsel .tq-semsel-b {
+body.estilo-p .em-seg .chip, body.estilo-p .em-tabs > button {
   background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important;
   padding: 8px 0 !important; font-size: 13px !important; font-weight: 600 !important; color: var(--muted) !important; }
-body.estilo-p .em-seg .chip:hover, body.estilo-p .em-tabs > button:hover, body.estilo-p .tq-semsel .tq-semsel-b:hover { color: var(--ink) !important; }
-body.estilo-p .em-seg .chip.active, body.estilo-p .em-tabs > button.on, body.estilo-p .tq-semsel .tq-semsel-b.on {
+body.estilo-p .em-seg .chip:hover, body.estilo-p .em-tabs > button:hover { color: var(--ink) !important; }
+body.estilo-p .em-seg .chip.active, body.estilo-p .em-tabs > button.on {
   color: var(--ink) !important; font-weight: 800 !important; box-shadow: inset 0 -3px 0 var(--amarillo) !important; background: transparent !important; }
 
 /* Avisos: una línea de texto con punto de color, sin caja */
@@ -183,7 +155,7 @@ body.estilo-p .tm-por { color: var(--muted) !important; }
 body.estilo-p .tm-hoy { background: transparent !important; border: none !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; padding: 7px 0 0 !important; }
 
 /* Enlaces: azules, sin caja */
-body.estilo-p .tp-ver, body.estilo-p .tq-wa-mas, body.estilo-p [data-tq-ir-rutinas] .tq-sub { color: var(--info) !important; font-weight: 700 !important; }
+body.estilo-p .tp-ver { color: var(--info) !important; font-weight: 700 !important; }
 
 /* Lo que señala el agente */
 .ag-marca { outline: 2px solid #F2C94C !important; outline-offset: 2px; background-color: rgba(242,201,76,.14) !important; border-radius: 6px; transition: outline-color 300ms, background-color 300ms; }
@@ -250,28 +222,23 @@ html body.estilo-p #view small { font-size: 13.5px !important; }
 
 /* Tablas */
 html body.estilo-p #view table tbody td, html body.estilo-p #view .lis-tabla td { font-size: 15px !important; }
-html body.estilo-p #view .tq-tabla td, html body.estilo-p #view .tq-tabla td div { font-size: 14.5px !important; }
-html body.estilo-p #view table thead th, html body.estilo-p #view .tq-tabla th, html body.estilo-p #view .pay-table th { font-size: 13px !important; }
-html body.estilo-p #view .tq-tabla td.lis-nom b { font-size: 16px !important; }
+html body.estilo-p #view table thead th, html body.estilo-p #view .pay-table th { font-size: 13px !important; }
 
 /* Texto secundario de las celdas y tarjetas */
 html body.estilo-p #view .tq-sub, html body.estilo-p #view .pp-d, html body.estilo-p #view .tp-tema, html body.estilo-p #view .tp-ver,
 html body.estilo-p #view .tm-txt, html body.estilo-p #view .tm-hoy-f, html body.estilo-p #view .tm-por, html body.estilo-p #view .qt-nunca,
 html body.estilo-p #view .an-sub, html body.estilo-p #view .es-vacio, html body.estilo-p #view .sa-m, html body.estilo-p #view .es-franja-d,
-html body.estilo-p #view .pa-v, html body.estilo-p #view .tq-que, html body.estilo-p #view .tq-falta-card span { font-size: 14px !important; }
-html body.estilo-p #view .tq-falta-card b { font-size: 17px !important; }
-html body.estilo-p #view .tq-falta-card small.tq-dato { font-size: 13px !important; }
+html body.estilo-p #view .pa-v, html body.estilo-p #view .tq-que { font-size: 14px !important; }
 
 /* Etiquetas, filtros y botones */
-html body.estilo-p #view .pp-e, html body.estilo-p #view .tq-sem, html body.estilo-p #view .tm-barra, html body.estilo-p #view .es-k,
-html body.estilo-p #view .pa-x, html body.estilo-p #view .chip, html body.estilo-p #view .tq-orden, html body.estilo-p #view .tq-orden select,
-html body.estilo-p #view .tq-semnav select, html body.estilo-p #view .es-franja-k { font-size: 13px !important; }
+html body.estilo-p #view .pp-e, html body.estilo-p #view .tm-barra, html body.estilo-p #view .es-k,
+html body.estilo-p #view .pa-x, html body.estilo-p #view .chip, html body.estilo-p #view .es-franja-k { font-size: 13px !important; }
 html body.estilo-p #view .tq-dia { font-size: 12px !important; }
 html body.estilo-p #view .btn { font-size: 14px !important; }
 html body.estilo-p #view .btn-sm, html body.estilo-p #view .cp-btn, html body.estilo-p #view .pp-b, html body.estilo-p #view .tq-hecho,
 html body.estilo-p #view .tm-op { font-size: 13.5px !important; }
-html body.estilo-p #view .tq-semsel-b, html body.estilo-p #view .st-tab, html body.estilo-p #view .em-tabs button,
-html body.estilo-p #view .em-tabs a, html body.estilo-p #view .tq-buscar input, html body.estilo-p #view .input { font-size: 15px !important; }
+html body.estilo-p #view .st-tab, html body.estilo-p #view .em-tabs button,
+html body.estilo-p #view .em-tabs a, html body.estilo-p #view .input { font-size: 15px !important; }
 html body.estilo-p .em-side .nav-item, html body.estilo-p.crm-orden .em-side .em-nav .nav-item { font-size: 15px !important; }
 html body.estilo-p .em-nav-grupo { font-size: 12px !important; }
 
@@ -282,8 +249,7 @@ html body.estilo-p #view [data-aviso-ciclos] > .flex-1 { flex: 0 1 auto !importa
 html body.estilo-p #view .ent-cab, html body.estilo-p #view .ent-fase-cab { justify-content: flex-start !important; column-gap: 28px !important; align-items: flex-end !important; }
 
 html body.estilo-p #view .an-sub, html body.estilo-p #view .pa-x, html body.estilo-p #view .pa-sub, html body.estilo-p #view .tq-cero,
-html body.estilo-p #view .pp-l, html body.estilo-p #view .tq-wa-mas, html body.estilo-p #view .es-franja-n { font-size: 14px !important; }
-html body.estilo-p #view .tq-tabla td span:not([class]), html body.estilo-p #view .tq-tabla td b:not([class]) { font-size: inherit !important; }
+html body.estilo-p #view .pp-l, html body.estilo-p #view .es-franja-n { font-size: 14px !important; }
 html body.estilo-p #view .seg-check, html body.estilo-p #view .st-sig, html body.estilo-p #view .toggle-btn,
 html body.estilo-p #view .es-franja-btn, html body.estilo-p #view .text-xs.uppercase { font-size: 13.5px !important; }
 html body.estilo-p .em-nav-grupo { font-size: 12.5px !important; }
@@ -303,18 +269,4 @@ body.estilo-p .se-top .seg-cab > :not(.seg-cab-txt):not(.seg-cab-btns), body.est
 
 /* ── Toques: las 9 columnas a la vista (repartidas; antes se escondían las últimas) ── */
 @media (min-width: 1181px) {
-  html body.estilo-p #view .tq-tabla { table-layout: fixed; width: 100% !important; min-width: 1240px !important; }
-  html body.estilo-p #view .tq-tabla th, html body.estilo-p #view .tq-tabla td { min-width: 0 !important; overflow-wrap: break-word; white-space: normal; padding-left: 9px; padding-right: 9px; }
-  html body.estilo-p #view .tq-tabla td :is(span, b, small, div, p):not(.tq-dia):not(.tm-t) { white-space: normal !important; }
-  html body.estilo-p #view .tq-tabla td [style*="min-width"] { min-width: 0 !important; }
-  html body.estilo-p #view .tq-tabla th { overflow-wrap: normal; }
-  .tq-tabla th:nth-child(1) { width: 12%; }
-  .tq-tabla th:nth-child(2) { width: 8.5%; }
-  .tq-tabla th:nth-child(3) { width: 10%; }
-  .tq-tabla th:nth-child(4) { width: 13%; }
-  .tq-tabla th:nth-child(5) { width: 12%; }
-  .tq-tabla th:nth-child(6) { width: 11.5%; }
-  .tq-tabla th:nth-child(7) { width: 13%; }
-  .tq-tabla th:nth-child(8) { width: 10.5%; }
-  .tq-tabla th:nth-child(9) { width: 9.5%; }
 }

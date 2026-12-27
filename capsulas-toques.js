@@ -488,7 +488,6 @@ window.capGuardarResp = async (id, filaId) => {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  .tq-tabla td[data-tq="capsulas"]{min-width:190px;vertical-align:top}
   .cp-cel .pp-h{margin-bottom:3px}
   .cp-cel .tq-sub{margin-top:5px}
   .cp-porque{display:inline-block;font-size:12px;font-weight:700;background:#FBEFD9;color:#8A4A12;padding:2px 8px;border-radius:999px;line-height:1.35}

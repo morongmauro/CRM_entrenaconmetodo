@@ -1,0 +1,33 @@
+// =====================================================
+// HOJA · piezas que comparten Toques, Bandeja, Journey, Rutinas y Pagos
+// =====================================================
+// Los estilos están en hoja.css. Aquí van las piezas que se repiten:
+//   hjTabs   pestañas con línea amarilla y su cantidad
+//   hjCab    el título de una parte de la hoja, con su frase que orienta
+//   hjDato   una fila «nombre · dato» del detalle
+//   hjDos    la lista a la izquierda y el detalle a la derecha
+// En el teléfono el detalle abre encima de la lista (hjAbrir / hjCerrar).
+// =====================================================
+
+const _hj = { abierto: null };
+const hjTabs = (items, attrs = '') => `<div class="hj-tb" role="tablist" ${attrs}>${items.filter(Boolean).map(x => `<button type="button" role="tab" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}" ${x.attrs || ''} onclick="${x.fn}">${x.t}${x.n == null ? '' : ` <i>${x.n}</i>`}</button>`).join('')}</div>`;
+const hjCab = (titulo, sub = '', frase = '', der = '') => `<div class="se-cab"><h4>${titulo}</h4>${sub ? `<span class="se-g">${sub}</span>` : ''}${der ? `<span class="se-cab-d">${der}</span>` : ''}</div>${frase ? `<p class="se-frase" data-hj-frase>${frase}</p>` : ''}`;
+const hjDato = (nombre, html, attrs = '') => (html ? `<div class="se-dato" ${attrs}><b>${nombre}</b><div>${html}</div></div>` : '');
+const hjTag = (t, tono, attrs = '') => `<span class="se-tag se-t-${tono}" ${attrs}>${t}</span>`;
+const hjBarra = (nombre, pct, valor, color = '#1F1F1F') => `<div class="se-rut"><span>${nombre}</span><span class="se-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct || 0)))}%;background:${color}"></i></span><b>${valor}</b></div>`;
+// `clave` es la sección: en el teléfono recuerda si el detalle está abierto.
+const hjDos = (clave, lista, detalle, clase = '') => `<div class="hj-dos ${clase}${_hj.abierto === clave ? ' hj-abierto' : ''}" data-hj-dos="${clave}"><div class="hj-lista">${lista}</div><div class="hj-det" data-hj-det><button type="button" class="hj-b c hj-volver" data-hj-volver onclick="hjCerrar()">‹ Volver a la lista</button><div data-hj-cuerpo>${detalle}</div></div></div>`;
+window.hjAbrir = (clave) => { _hj.abierto = clave; const d = document.querySelector(`[data-hj-dos="${clave}"]`); if (d) { d.classList.add('hj-abierto'); d.querySelector('.hj-det').scrollTop = 0; } };
+window.hjCerrar = () => { _hj.abierto = null; document.querySelectorAll('.hj-abierto').forEach(d => d.classList.remove('hj-abierto')); };
+// Cambia solo el detalle (sin volver a pintar la lista ni leer nada).
+function hjPintarDetalle(clave, html) {
+  const d = document.querySelector(`[data-hj-dos="${clave}"] [data-hj-cuerpo]`);
+  if (d) d.innerHTML = html;
+  return !!d;
+}
+// Al cambiar de sección, el detalle no queda abierto encima.
+if (typeof navigate === 'function') {
+  const antes = navigate;
+  // eslint-disable-next-line no-global-assign
+  navigate = function (v) { if (v !== _currentView) _hj.abierto = null; return antes.apply(this, arguments); };
+}

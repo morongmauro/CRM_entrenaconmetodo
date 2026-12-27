@@ -31,7 +31,7 @@ const TM_CAPSULA = 'Recomendé una cápsula';
 // «Qué tocar»: cada tema va a su área.
 const TM_QT_AREA = { fuerza: 'entreno', adherencia: 'entreno', tecnica: 'entreno', registro: 'comida', macros: 'comida', medicion: 'pendientes' };
 const TM_PEDIDO = { fotos: 'Pediste fotos', medidas: 'Pediste medidas', peso: 'Pediste peso' };
-const _tm = { id: null, area: null, sel: new Set(), cap: null };
+const _tm = { D: null, id: null, area: null, sel: new Set(), cap: null };
 const tmDia = (v) => String(v || '').slice(0, 10);
 
 // Todo lo que le tocaste entre dos fechas, con su área: [{ fecha, t, area,
@@ -121,9 +121,36 @@ function tmFalta(f, area, D) {
   return null;
 }
 
-// La marca de una celda (esta semana).
-function tmBarraHTML(f, area, D) {
+// El dato corto que va al lado de la casilla en la tabla de Toques.
+function tmDatoCorto(f, area, D) {
+  const id = f.c.id, S = typeof _tp !== 'undefined' && _tp.S ? _tp.S[`${id}|${D.lunes}`] : undefined;
+  if (f.estado === 'pausa') return '—';
+  if (area === 'entreno' || area === 'comida') {
+    if (S === undefined) return '…';
+    if (area === 'entreno') { const F = S && S.F; return F && (F.plan || F.hechas) ? F.plan ? `${F.hechas || 0} de ${F.plan}` : `${F.hechas} hecho${F.hechas === 1 ? '' : 's'}` : 'Sin plan'; }
+    const K = S && S.K;
+    if (!K) return 'Sin datos';
+    const mp = K.macros && K.macros.p, dias = `${K.dias} de ${K.base || 7} días`;
+    if (!mp || mp.reg == null || (mp.reg >= 0.8 && K.base >= 3 && K.dias / K.base < 0.6)) return dias;
+    return `${Math.round(mp.reg * 100)} % prot.`;
+  }
+  if (!D.actual) return '—';
+  if (area === 'aprende') {
+    if (tmFalta(f, area, D)) return 'Una duda';
+    const x = typeof capDe === 'function' ? capDe(id) : null;
+    return !x ? '—' : { sugerida: 'Sugerida 1', enviada: 'Sin leer', recordar: 'Recordar', leida: 'La leyó', respondio: 'Respondió', todas: 'Leyó todas' }[x.estado] || '—';
+  }
+  if (f.videos && f.videos.porRevisar) return `Revisar ${f.videos.porRevisar === 1 ? 'video' : `${f.videos.porRevisar} videos`}`;
+  const its = typeof ppDe === 'function' ? ppDe(id) : [], nom = (x) => String((typeof PP_NOMBRE !== 'undefined' && PP_NOMBRE[x.tipo]) || x.tipo).toLowerCase();
+  const de = (e) => its.find(i => i.estado === e);
+  return de('recordar') ? `Recordar ${nom(de('recordar'))}` : de('toca') ? `Pedir ${nom(de('toca'))}` : de('pedido') ? `Espera ${nom(de('pedido'))}` : 'Nada';
+}
+
+// La marca de una celda (esta semana). `corta`: solo la casilla y el dato,
+// para la tabla; la completa (qué le dijiste y por qué toca) va en el detalle.
+function tmBarraHTML(f, area, D, corta = false) {
   const id = f.c.id;
+  if (corta && (!D.actual || f.estado === 'pausa')) return `<div class="hj-c" data-tm-barra="${area}" data-tm-id="${id}" data-tm-corta><span class="tm-dato">${escapeHtml(tmDatoCorto(f, area, D))}</span></div>`;
   const evs = tmEventos(id, D.lunes, D.hoy).filter(e => e.area === area);
   const falta = evs.length ? null : tmFalta(f, area, D);
   const click = `event.stopPropagation();tmAbrir('${id}','${area}')`;
@@ -136,7 +163,8 @@ function tmBarraHTML(f, area, D) {
   } else if (falta) { cls = 'tm-falta'; cuad = ''; txt = 'Tocar'; tag = 'Falta'; }
   else { cls = 'tm-no'; cuad = ''; txt = 'Tocar'; tag = ''; }
   const titulo = evs.length ? evs.map(e => `${tqDiaCorto(e.fecha)}: ${e.label} (${e.fuente === 'tu' ? 'tú' : 'auto'})`).join('\n') : (falta || 'Nada urgente. Márcalo si le hablaste de esto.');
-  return `<div class="tm-wrap" data-tm-barra="${area}" data-tm-id="${id}"><button type="button" class="tm-barra ${cls}" data-tm-estado="${cls.slice(3)}" onclick="${click}" title="${escapeHtml(titulo)}"><span class="tm-cuad">${cuad}</span><span class="tm-txt">${txt}</span>${tag ? `<span class="tm-tag">${tag}</span>` : ''}</button>${falta ? `<div class="tm-por" data-tm-por>${escapeHtml(falta)}</div>` : ''}</div>`;
+  if (corta) return `<div class="hj-c" data-tm-barra="${area}" data-tm-id="${id}" data-tm-corta><button type="button" class="tm-k1 k-${cls.slice(3)}" data-tm-estado="${cls.slice(3)}" onclick="${click}" title="${escapeHtml(titulo)}" aria-label="${TM_AREAS[area]} de ${escapeHtml(f.c.nombre)}: ${evs.length ? 'ya lo tocaste' : falta ? `falta, ${escapeHtml(falta)}` : 'marcar que lo tocaste'}">${cuad}</button><span class="tm-dato">${escapeHtml(tmDatoCorto(f, area, D))}</span></div>`;
+  return `<div class="tm-wrap" data-tm-barra="${area}" data-tm-id="${id}"><button type="button" class="tm-barra ${cls}" data-tm-estado="${cls.slice(3)}" onclick="${click}" title="${escapeHtml(titulo)}"><span class="tm-cuad">${cuad}</span><span class="tm-txt">${txt}</span>${tag ? `<span class="tm-tag">${tag}</span>` : ''}</button>${falta && !(area === 'entreno' && /^Faltó/.test(falta)) ? `<div class="tm-por" data-tm-por>${escapeHtml(falta)}</div>` : ''}</div>`;
 }
 
 // El resumen de hoy en «Tus toques».
@@ -159,15 +187,16 @@ function tmHoyHTML(f, D) {
 
 // Repintar las marcas de un cliente (cuando llega su semana).
 function tmRepintar(id) {
-  const D = typeof _tq !== 'undefined' ? _tq.datos : null;
-  if (!D || !D.actual) return;
+  const D = _tm.D || (typeof _tq !== 'undefined' ? _tq.datos : null);
+  if (!D) return;
   const f = D.filas.find(x => String(x.c.id) === String(id));
   if (!f) return;
-  document.querySelectorAll(`[data-tm-barra][data-tm-id="${id}"]`).forEach(el => { el.outerHTML = tmBarraHTML(f, el.dataset.tmBarra, D); });
+  document.querySelectorAll(`[data-tm-barra][data-tm-id="${id}"]`).forEach(el => { el.outerHTML = tmBarraHTML(f, el.dataset.tmBarra, D, 'tmCorta' in el.dataset); });
+  if (!D.actual) return;
   const h = document.querySelector(`[data-tm-hoy="${id}"]`);
   if (h) h.outerHTML = tmHoyHTML(f, D);
   // La sugerida de cápsulas también depende de su semana.
-  const ap = document.querySelector(`tr[data-tq-cliente="${id}"] td[data-tq="capsulas"]`);
+  const ap = document.querySelector(`[data-tq-det="${id}"] [data-tq="capsulas"]`);
   if (ap && typeof tpCeldaAprendizaje === 'function') ap.innerHTML = tmBarraHTML(f, 'aprende', D) + tpCeldaAprendizaje(f, D);
 }
 if (typeof tpPintarFila === 'function') {
@@ -241,7 +270,10 @@ window.tmQuitar = async (filaId) => {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  .tq-tabla td[data-tq="entreno"],.tq-tabla td[data-tq="comida"],.tq-tabla td[data-tq="capsulas"],.tq-tabla td[data-tq-col="pendientes"],.tq-tabla td[data-tq-col="toques"]{vertical-align:top}
+  html body.estilo-p #view .hj .tm-k1{width:24px;height:24px;border-radius:7px;border:2px solid #A9A59B!important;background:#fff;flex:none;display:grid;place-items:center;color:#fff!important;font:inherit;font-size:14px!important;font-weight:800;line-height:1;min-height:0;padding:0;box-shadow:none!important;cursor:pointer;position:relative}
+  .tm-k1::after{content:'';position:absolute;inset:-10px -6px}
+  html body.estilo-p #view .hj .tm-k1.k-tu{background:#1F1F1F;border-color:#1F1F1F!important}html body.estilo-p #view .hj .tm-k1.k-auto{background:#2F7A45;border-color:#2F7A45!important}html body.estilo-p #view .hj .tm-k1.k-falta{border-color:#C2571A!important}html body.estilo-p #view .hj .tm-k1:hover{box-shadow:0 0 0 3px rgba(31,31,31,.12)!important}
+  .tm-dato{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tm-wrap{margin-bottom:10px;min-width:180px}
   .tm-barra{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;padding:6px 8px;border-radius:9px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-align:left;line-height:1.25}
   .tm-barra .tm-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -256,8 +288,8 @@ window.tmQuitar = async (filaId) => {
   .tm-tu{border:1.5px solid #1F1F1F;background:#1F1F1F;color:#FCFBF8}
   .tm-tu .tm-cuad{background:#F2C94C;color:#1F1F1F}
   .tm-por{font-size:12px;color:#A84A08;margin-top:4px;line-height:1.3}
-  .tm-hoy{margin-top:8px;border-radius:10px;background:#F3F1EB;padding:7px 9px;min-width:170px}
-  .tm-hoy-t{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#6E6A63;margin-bottom:2px}
+  .tm-hoy{margin-top:8px;max-width:300px}
+  .tm-hoy-t{font-size:14.5px;font-weight:800;color:#1F1F1F;margin-bottom:2px}
   .tm-hoy-f{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;line-height:1.5}
   .tm-hoy-f b.ok{color:#2F7A45}
   .tm-hoy-f b.falta,.tm-hoy-nada.falta{color:#A84A08;font-weight:800}
