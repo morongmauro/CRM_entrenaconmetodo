@@ -253,10 +253,11 @@ function pzMarcarEstados(filas) {
   });
 }
 
-async function pzCortesPagos() {
+// Devuelve lo que leyó: Pagos lo guarda para no volver a leer al tocar un cliente.
+async function pzCortesPagos(dadas) {
   const celdas = document.querySelectorAll('[data-pagos-dia]');
-  if (!celdas.length && !document.querySelector('[data-estado-cliente]')) return;
-  const todas = await pzLeerPausas();
+  if (!celdas.length && !document.querySelector('[data-estado-cliente]') && !document.querySelector('[data-pagos-estado]')) return null;
+  const todas = dadas || await pzLeerPausas();
   pzMarcarEstados(todas);
   const filas = todas.filter(a => a.pausa === 'aprobada');
   const ult = {};
@@ -279,11 +280,10 @@ async function pzCortesPagos() {
     const por = !u.a ? 'un cambio tuyo' : u.a.pausa_cambios.sin_fecha ? 'pausa sin fecha' : `${typeof ausMotivo === 'function' ? ausMotivo(u.a.motivo).toLowerCase() : 'pausa'} (${typeof ausRango === 'function' ? ausRango(u.a) : ''})`;
     td.insertAdjacentHTML('beforeend', `<div class="pz-corte" data-pagos-corte-cambio title="Su corte se movió por ${escapeHtml(por)}: era el ${f(u.p.corte_antes)} (día ${u.p.dia_antes}) y pasó al ${f(u.p.corte_nuevo)} (día ${u.p.dia_nuevo})"><span>antes <s>${f(u.p.corte_antes)}</s></span><span>nuevo <b>${f(u.p.corte_nuevo)}</b></span></div>`);
   });
+  return todas;
 }
 (() => {
-  if (typeof routes === 'undefined' || typeof routes.pagos !== 'function') return;
-  const original = routes.pagos;
-  routes.pagos = async (...args) => { const r = await original(...args); pzCortesPagos().catch(() => {}); return r; };
+  if (typeof routes === 'undefined') return; // en Pagos lo llama pagos-hoja.js al pintar
   if (typeof routes.clientes === 'function') {
     const orig2 = routes.clientes;
     routes.clientes = async (...args) => { const r = await orig2(...args); pzCortesPagos().catch(() => {}); return r; };

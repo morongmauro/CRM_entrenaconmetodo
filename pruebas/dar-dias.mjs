@@ -8,6 +8,7 @@ import { createRequire } from 'module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { cerrarDetalle } from './arnes/hoja.mjs';
 const require_ = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require_('playwright')); }
@@ -99,19 +100,24 @@ const ymd = (n) => { const d = new Date(); const f = new Date(d.getFullYear(), d
 for (const [ancho, alto, nombre] of [[1500, 900, 'pc'], [390, 844, 'telefono']]) {
   const { ctx, p, errores } = await abrir(ancho, alto);
   await p.evaluate(() => navigate('pagos'));
-  await p.waitForSelector('.dar-dias-btn', { timeout: 15000 }); await p.waitForTimeout(600);
-  // En el teléfono Pagos va en tarjetas: el aviso y el botón van dentro de cada una.
-  const fila = (n) => nombre === 'telefono' ? p.locator('.card', { hasText: n }).filter({ has: p.locator('[data-aviso-app-tarjeta]') }).first() : p.locator('tr', { hasText: n }).first();
-  const celda = async (n) => nombre === 'telefono' ? fila(n).locator('[data-aviso-app-tarjeta]').innerText() : fila(n).locator('td').nth(3).innerText();
+  await p.waitForSelector(ancho < 700 ? '[data-pagos-hoja]' : '.dar-dias-btn', { timeout: 15000 }); await p.waitForTimeout(600);
+  // En el teléfono no va la tabla: se toca al cliente y su detalle trae el aviso y el botón.
+  const tel = nombre === 'telefono';
+  if (tel) await p.evaluate(() => switchPagView('todos'));
+  const fila = (n) => (tel ? p.locator('[data-pagos-det]') : p.locator('.pay-table tr', { hasText: n }).first());
+  const abrirDet = async (n) => { if (!tel) return; await cerrarDetalle(p); await p.locator('[data-pagos-cliente]', { hasText: n }).click(); await p.waitForTimeout(150); };
+  const boton = (n) => fila(n).locator(tel ? '[data-pagos-dar-dias]' : '.dar-dias-btn');
+  let botones = 0;
+  const celda = async (n) => { await abrirDet(n); botones += await boton(n).count(); return tel ? fila(n).innerText() : fila(n).locator('td').nth(3).innerText(); };
   const ana = await celda('Ana Pérez'), bruno = await celda('Bruno Díaz'), carla = await celda('Carla Ruiz');
   ok(`${nombre}: bloqueada se ve «App bloqueada · 13 días» y sin emoji`, /App bloqueada · 13 días/.test(ana) && !/🔒/.test(ana), ana);
-  ok(`${nombre}: aviso cuenta sobre 8 («día 3 de 8»)`, /aviso · día 3 de 8/.test(bruno), bruno);
+  ok(`${nombre}: aviso cuenta sobre 8 («día 3 de 8»)`, /(aviso ·|en el) día 3 de 8/.test(bruno), bruno);
   ok(`${nombre}: con prórroga se ve «Prórroga hasta 30 oct»`, /Prórroga hasta 30 oct/.test(carla) && /Cambiar días/.test(carla), carla);
-  ok(`${nombre}: cada cliente con aviso trae su botón`, (await p.locator('.dar-dias-btn').count()) === 3);
+  ok(`${nombre}: cada cliente con aviso trae su botón`, botones === 3, String(botones));
   await fila('Ana Pérez').screenshot({ path: path.join(CAPTURAS, `dar-dias-fila-${nombre}.png`) }).catch(() => {});
   await p.screenshot({ path: path.join(CAPTURAS, `dar-dias-tabla-${nombre}.png`) });
   // Dar +5 a la bloqueada
-  await fila('Ana Pérez').locator('.dar-dias-btn').click();
+  await abrirDet('Ana Pérez'); await boton('Ana Pérez').click();
   await p.waitForSelector('.dar-dias-op'); await p.waitForTimeout(300);
   const ops = await p.locator('.dar-dias-op').allInnerTexts();
   ok(`${nombre}: la ventana ofrece +3, +5 y +7 con su fecha`, ops.length === 3 && /\+3 días/.test(ops[0]) && /\+5 días/.test(ops[1]) && /\+7 días/.test(ops[2]) && /hasta el/.test(ops[1]), JSON.stringify(ops));
@@ -122,7 +128,7 @@ for (const [ancho, alto, nombre] of [[1500, 900, 'pc'], [390, 844, 'telefono']])
   ok(`${nombre}: guarda prorroga_hasta = hoy + 5`, guardada.prorroga_hasta === ymd(5), JSON.stringify(guardada.prorroga_hasta));
   ok(`${nombre}: la ventana se cierra y vuelve a preguntarle a la app`, await p.locator('#modal').evaluate(m => m.classList.contains('hidden')));
   // Quitar la prórroga de Carla
-  await fila('Carla Ruiz').locator('.dar-dias-btn').click();
+  await abrirDet('Carla Ruiz'); await boton('Carla Ruiz').click();
   await p.waitForSelector('.dar-dias-quitar'); await p.locator('.dar-dias-quitar').click(); await p.waitForTimeout(600);
   ok(`${nombre}: «Quitar la prórroga» la deja vacía (sin borrar al cliente)`, await p.evaluate(() => { const c = TABLAS_FALSAS.clientes.find(x => x.id === 'c2'); return c && c.prorroga_hasta === null && TABLAS_FALSAS.clientes.length === 3; }));
   ok(`${nombre}: la página no se desborda a lo ancho`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

@@ -1592,7 +1592,7 @@ let _segModo = (() => { try { return localStorage.getItem('crm:segModo') === 'di
 let _segMesa = (() => { try { return localStorage.getItem('crm:segMesa') === '1'; } catch (e) { return false; } })();   // en el teléfono, Seguimiento muestra la lista o el cliente
 // ¿Se está viendo la versión móvil? (movil.js pone la clase)
 const enMovil = () => document.body.classList.contains('modo-movil');
-let _pagosView = 'table';
+let _pagosView = 'cobrar'; // cobrar | todos | tabla (pagos-hoja.js)
 // Lo que la app del cliente le está mostrando AHORA sobre su pago. Se pide al
 // Mealtracker en una sola llamada (no una por cliente) y se guarda aquí.
 let _avisosApp = null;      // { [nombre]: {due, motivo, meses, visto, …} }
@@ -5973,14 +5973,16 @@ window.togglePendienteCtx = async (id, estado, clienteId, semana) => {
 const pagosDiaBoton = (c, antes = '') => `<button type="button" class="pc-dia" data-pagos-corte-editar="${c.id}" onclick="pagCambiarCorte('${c.id}')" title="Cambiar su fecha de corte">${c.dia_pago ? antes + c.dia_pago : 'Poner'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>`;
 
 routes.pagos = async () => {
-  cargando();
+  if (!document.querySelector('[data-pagos-hoja]')) cargando(); // ya abierta: se cambia sin parpadear
   if (!_pagosDesde) _pagosDesde = pagSumarMes(fmt.mesActual(), -2);
   const meses = Array.from({ length: 12 }, (_, i) => pagSumarMes(_pagosDesde, i));
-  const [clientesTodos, pagos] = await Promise.all([db.clientes.list(), db.pagos.listRango(meses[0], meses[11])]);
+  const mesActual = fmt.mesActual();
+  // El mes en curso se lee siempre: la hoja habla de él aunque la tabla esté en otros meses.
+  const [clientesTodos, pagosRango, pagosHoy] = await Promise.all([db.clientes.list(), db.pagos.listRango(meses[0], meses[11]), db.pagos.listMes(mesActual)]);
+  const pagos = meses.includes(mesActual) ? pagosRango : pagosRango.concat(pagosHoy);
   // Los que no generan pagos (familia, cuentas de prueba…) no van en la tabla
   // ni en los totales; se ven aparte, abajo (pagos-sin-cobro.js).
   const clientes = clientesTodos.filter(c => !c.sin_cobro);
-  const mesActual = fmt.mesActual();
 
   // Mapa cliente_id -> { mes -> pago }
   const map = {};
@@ -6006,7 +6008,6 @@ routes.pagos = async () => {
     totalAnio += pag + fal;
   }
 
-  const mesActualNum = new Date().getMonth() + 1;
   const cobradoMes = pagos.filter(p => p.mes === mesActual && p.pagado).reduce((s, p) => s + copPago(p, cliPorId), 0);
   // Lo que falta este mes: lo pendiente registrado (con su monto) y, de los
   // activos que aún no tienen cobro generado, el monto de su ficha.
@@ -6026,12 +6027,9 @@ routes.pagos = async () => {
   // generados es un mes en el que NADIE recibe recordatorio. El día 1 lo hace
   // el cron solo; esto es por si el cron no está configurado todavía, o falló,
   // o alguien entró antes de que corriera. Solo aparece cuando de verdad
-  // faltan, y solo en el año en curso.
-  const anioActual = meses.includes(mesActual);
-  const sinCobro = anioActual
-    ? clientes.filter(c => c.estado === 'activo' && !c.sin_cobro && !map[c.id]?.[mesActual]
-        && !(String(c.fecha_inicio || '').slice(0, 7) > mesActual))
-    : [];
+  // faltan, y solo en el mes en curso.
+  const sinCobro = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro && !map[c.id]?.[mesActual]
+    && !(String(c.fecha_inicio || '').slice(0, 7) > mesActual));
   // Los cobros del mes se crean SOLOS: si faltan (el proceso del día 1 no
   // corrió), se crean ahora mismo, sin preguntarte, y la tabla se refresca.
   // Una vez por visita a Pagos, para no repetir si alguno no tiene monto.
@@ -6040,116 +6038,21 @@ routes.pagos = async () => {
     setTimeout(() => window.generarMesActual({ silencioso: true }), 0);
   }
 
-  view.innerHTML = `
-    <div class="flex items-baseline justify-between flex-wrap gap-3 mb-5">
-      <div>
-        <h2 class="text-2xl font-bold text-slate-900">Pagos</h2>
-        <p class="text-sm text-slate-500">Estado de cobros</p>
-      </div>
-      <div class="flex items-center gap-3 flex-wrap">
-        <div class="bg-slate-200 rounded-xl p-1 flex gap-1" data-pagos-vistas>
-          <button class="toggle-btn ${_pagosView === 'table' ? 'active' : ''}" onclick="switchPagView('table')">Tabla 12 meses</button>
-          <button class="toggle-btn ${_pagosView === 'cards' ? 'active' : ''}" onclick="switchPagView('cards')">Cards del mes</button>
-        </div>
-        <button class="btn btn-secondary btn-sm" onclick="generarMesActual()" title="Crea pagos pendientes del mes actual basado en el último monto de cada cliente">📅 Generar mes</button>
-        <button class="btn btn-secondary btn-sm" onclick="enviarRecordatoriosPago()" title="Envía un push de recordatorio de pago a TODOS los clientes en deuda (con push activo). Te muestra la lista antes de enviar.">🔔 Recordatorio de pago</button>
-        <button class="btn btn-ghost btn-sm" onclick="verHistorialPago()" title="Ver a quiénes y qué día se enviaron recordatorios de pago">🗒️ Historial</button>
-        <div class="flex items-center gap-1" data-pagos-rango>
-          <button class="btn btn-ghost" onclick="pagMoverMeses(-3)" title="3 meses atrás">‹</button>
-          <span class="font-semibold px-2" data-pagos-rango-texto>${fmt.mesEs(meses[0])} ${meses[0].slice(0, 4)} – ${fmt.mesEs(meses[11])} ${meses[11].slice(0, 4)}</span>
-          <button class="btn btn-ghost" onclick="pagMoverMeses(3)" title="3 meses adelante">›</button>
-          ${meses[0] !== pagSumarMes(mesActual, -2) ? '<button class="btn btn-secondary btn-sm" onclick="pagMoverMeses(0)">Hoy</button>' : ''}
-        </div>
-      </div>
-    </div>
+  // «Por cobrar»: los vencidos, contando sus días de gracia, y los de hoy.
+  _pg.d = { mesActual, meses, map, todos: clientesTodos.filter(c => c.estado !== 'finalizado'), totalesMes, pagadoMesT, faltaMesT, totalAnio,
+    cobradoMes, porCobrarMes, totalMes: totalMesActual, sinCobroMonto, sinCobro };
+  _pg.ausencias = null;
+  _pg.d.cobrar = _pg.d.todos.filter(c => c.estado === 'activo' && !c.sin_cobro && pgEstado(c).grupo <= 1).sort(pgOrden);
+  if (_currentView !== 'pagos') return;
+  pgPintar();
 
-    ${sinCobro.length ? `
-    <div class="card border-l-4 border-amber-400 mb-5 flex items-center justify-between gap-4 flex-wrap">
-      <div>
-        <div class="font-bold text-slate-900">Faltan los cobros de ${fmt.mesEsLargo(mesActual)}</div>
-        <p class="text-sm text-slate-600 mt-0.5">
-          ${sinCobro.length} cliente${sinCobro.length > 1 ? 's activos no tienen' : ' activo no tiene'} cobro registrado este mes:
-          <span class="text-slate-500">${sinCobro.slice(0, 6).map(c => escapeHtml(c.nombre)).join(', ')}${sinCobro.length > 6 ? ` y ${sinCobro.length - 6} más` : ''}</span>.
-        </p>
-        <p class="text-xs text-slate-500 mt-1">Mientras no exista el cobro, ${sinCobro.length > 1 ? 'a esos clientes no les llega' : 'a ese cliente no le llega'} ningún recordatorio de pago — ni en la app ni por notificación.</p>
-      </div>
-      <button class="btn btn-primary flex-shrink-0" onclick="generarMesActual()">📅 Generarlos ahora</button>
-    </div>` : ''}
-
-    <div class="bg-gradient-to-br from-slate-900 to-slate-700 text-white rounded-2xl p-6 shadow-md mb-5">
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-6" data-pagos-totales>
-        <div data-pagos-total-mes>
-          <div class="text-xs uppercase tracking-wide text-slate-300 font-semibold">Total a recibir ${fmt.mesEsLargo(mesActual)}</div>
-          <div class="text-3xl font-bold mt-1">${fmt.moneyCop(totalMesActual)}</div>
-        </div>
-        <div data-pagos-cobrado>
-          <div class="text-xs uppercase tracking-wide text-slate-300 font-semibold">Ya pagaron</div>
-          <div class="text-3xl font-bold mt-1 text-emerald-300">${fmt.moneyCop(cobradoMes)}</div>
-          <div class="text-xs text-slate-300 mt-1">${totalMesActual > 0 ? Math.round((cobradoMes / totalMesActual) * 100) : 0}% del mes</div>
-        </div>
-        <div data-pagos-falta>
-          <div class="text-xs uppercase tracking-wide text-slate-300 font-semibold">Falta por pagar</div>
-          <div class="text-3xl font-bold mt-1 text-amber-300">${fmt.moneyCop(porCobrarMes)}</div>
-          ${sinCobroMonto > 0 ? `<div class="text-xs text-slate-300 mt-1">incluye ${fmt.moneyCop(sinCobroMonto)} de cobros aún sin generar</div>` : ''}
-        </div>
-        <div>
-          <div class="text-xs uppercase tracking-wide text-slate-300 font-semibold">Total de estos 12 meses</div>
-          <div class="text-3xl font-bold mt-1">${fmt.moneyCop(totalAnio)}</div>
-        </div>
-      </div>
-      <div class="text-xs text-slate-300 mt-4">Todo en pesos: lo que está en USD se convierte a ${(_settings.usd_cop_rate || 0).toLocaleString('es-CO')} COP por dólar.</div>
-    </div>
-
-    <div id="pagos-cobrar"></div>
-    <div id="pagos-content"></div>
-  `;
-  pagPintarCobrar();
-
-  // En el teléfono la tabla anual no cabe: van las tarjetas del mes.
-  const vistaPag = enMovil() ? 'cards' : _pagosView;
-  if (vistaPag === 'table') renderPagosTabla(clientesTodos, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT, faltaMesT);
-  else renderPagosCards(clientes, map, mesActual);
-
-  // Lo que ve el cliente en su app se pide DESPUÉS de pintar, no antes: la
-  // tabla de pagos es la pantalla que más se abre y no puede quedarse
-  // esperando a una llamada a otro servidor. Llega, y la columna se rellena.
-  // En el teléfono también: las tarjetas traen el aviso y «Dar más días».
-  if ((vistaPag === 'table' || enMovil()) && _avisosApp === null && !_avisosAppError) {
+  // Lo que ve el cliente en su app se pide DESPUÉS de pintar, no antes: Pagos
+  // no puede quedarse esperando a otro servidor. Llega, y se rellena.
+  if (_avisosApp === null && !_avisosAppError) {
     await cargarAvisosApp(clientes.filter(c => c.estado !== 'finalizado'));
-    if (_currentView === 'pagos' && enMovil()) renderPagosCards(clientes, map, mesActual);
-    else if (_currentView === 'pagos' && _pagosView === 'table') {
-      renderPagosTabla(clientesTodos, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT, faltaMesT);
-    }
+    if (_currentView === 'pagos') pgPintar();
   }
 };
-
-// «Para cobrar hoy» (antes en el «Para hoy» de Inicio): los vencidos,
-// contando sus días de gracia, y los que vencen hoy, con «Recordar» (copia el
-// mensaje para WhatsApp) y «Marcar pagado».
-async function pagPintarCobrar() {
-  const caja = document.getElementById('pagos-cobrar');
-  if (!caja) return;
-  let clientes = [], pagosMes = [];
-  try { [clientes, pagosMes] = await Promise.all([db.clientes.list(), db.pagos.listMes(fmt.mesActual())]); } catch (e) { return; }
-  if (!caja.isConnected) return;
-  const diaHoy = new Date().getDate();
-  const pagado = (c) => { const p = pagosMes.find(pp => pp.cliente_id === c.id); return !!(p && (p.pagado || Number(p.monto) === 0)); };
-  const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro && c.dia_pago && !pagado(c));
-  const vencidos = activos.filter(c => c.dia_pago < diaHoy && (diaHoy - c.dia_pago) > (c.dias_gracia || 0));
-  const hoy = activos.filter(c => c.dia_pago === diaHoy);
-  if (!vencidos.length && !hoy.length) { caja.innerHTML = ''; return; }
-  const fila = (c, txt, rojo) => `<div class="flex items-center gap-3" style="border-top:1px solid #F1EFEA;padding:10px 0" data-pagos-cobrar-item="${rojo ? 'vencido' : 'hoy'}">
-      <div class="flex-1 min-w-0"><div class="font-bold text-slate-900 truncate" style="font-size:15px">${escapeHtml(c.nombre)}</div>
-        <div class="text-[13px] truncate" style="color:${rojo ? '#B2402B' : '#9A5B12'}">${txt} · ${fmt.money(c.monto, c.moneda)}</div></div>
-      <button class="btn btn-ghost btn-sm" title="Copiar recordatorio de pago para WhatsApp" onclick="copiarRecordatorioPago('${c.id}')">Recordar</button>
-      <button class="btn btn-secondary btn-sm" onclick="marcarPagoRapido('${c.id}')">Marcar pagado</button>
-    </div>`;
-  caja.innerHTML = `<div class="card mb-5" data-pagos-cobrar>
-      <div class="flex items-center justify-between mb-1"><h3 class="em-h3">Para cobrar hoy</h3><span class="text-sm font-semibold text-slate-500">${vencidos.length + hoy.length}</span></div>
-      ${vencidos.map(c => fila(c, `Vencido · día ${c.dia_pago}`, true)).join('')}
-      ${hoy.map(c => fila(c, 'Vence hoy', false)).join('')}
-    </div>`;
-}
 
 // Tus tareas y los cumpleaños de la semana (antes en Inicio), para «Hoy».
 window.hoyExtrasHTML = async () => {
@@ -6240,21 +6143,6 @@ function celdaAvisoApp(c) {
   </td>`;
 }
 
-// Lo mismo que la columna «En su app», dentro de la tarjeta (teléfono).
-function avisoAppTarjeta(c) {
-  const v = _avisosApp && _avisosApp[c.nombre];
-  if (!v || !v.due) return '';
-  const visto = v.visto ? `Lo vio ${fmt.hace(v.visto)}` : 'Todavía no lo ha abierto desde que le aparece';
-  return `<div class="rounded-xl p-3 mb-3 flex items-center justify-between gap-2" style="background:#FDF0EE" data-aviso-app-tarjeta>
-    <span class="flex flex-col leading-tight min-w-0">
-      <span class="text-xs font-bold" style="color:#991b1b">Aviso de pago en su app · ${v.meses_deuda || 1} mes${(v.meses_deuda || 1) > 1 ? 'es' : ''}</span>
-      ${estadoBloqueoApp(v)}
-      <button type="button" data-ver-historial-aviso class="aviso-hist-btn ${v.visto ? '' : 'sin-ver'}" onclick="event.stopPropagation(); verHistorialAviso('${c.id}')" title="Cuándo le salió el aviso, cada vez que lo vio y cuándo se bloqueó">${escapeHtml(v.visto ? `Lo vio ${fmt.hace(v.visto)}` : 'No lo ha visto')} · historial</button>
-    </span>
-    <button type="button" class="dar-dias-btn" onclick="event.stopPropagation(); abrirDarDias('${c.id}')">${v.prorroga_hasta ? 'Cambiar días' : 'Dar más días'}</button>
-  </div>`;
-}
-
 // Bloqueada, con prórroga o solo con el aviso. La regla (cuántos días, si la
 // prórroga cuenta) vive en la app: aquí solo se lee lo que la app respondió.
 function estadoBloqueoApp(v) {
@@ -6313,7 +6201,7 @@ window.guardarProrroga = async (clienteId, hasta) => {
   routes.pagos();
 };
 
-window.switchPagView = (which) => { _pagosView = which; routes.pagos(); };
+window.switchPagView = (which) => { _pagosView = which; _hj.abierto = null; if (_pg.d && _currentView === 'pagos') pgPintar(); else routes.pagos(); };
 window.cambiarAnio = (d) => { _pagosYear += d; routes.pagos(); };
 window.pagMoverMeses = (n) => { _pagosDesde = n === 0 ? pagSumarMes(fmt.mesActual(), -2) : pagSumarMes(_pagosDesde || pagSumarMes(fmt.mesActual(), -2), n); routes.pagos(); };
 // Estado del cliente desde la etiqueta de la tabla de Pagos.
@@ -6371,31 +6259,32 @@ function sortByEstado(a, b) {
   return d !== 0 ? d : a.nombre.localeCompare(b.nombre, 'es');
 }
 
-function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActualNum, pagadoMesT = {}, faltaMesT = {}) {
+// La tabla va en miles (320 = 320.000): el valor completo sale al pasar el mouse.
+const pagMiles = (n) => (Number(n) / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+// La etiqueta de estado es un selector: en la tabla y en el detalle.
+const pagEstadoSelect = (c) => `<select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+
+function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMesT = {}, faltaMesT = {}) {
   // Los que no generan pagos van al final, con una raya: se ven, pero no cuentan.
   const activos = clientes.filter(c => c.estado !== 'finalizado').sort((a, b) => (a.sin_cobro ? 1 : 0) - (b.sin_cobro ? 1 : 0) || sortByEstado(a, b));
   const diaHoy = new Date().getDate();
   const mesHoy = fmt.mesActual();
   $('#pagos-content').innerHTML = `
-    <div class="card overflow-hidden p-0">
-      <div class="flex items-center justify-between px-5 py-3 border-b border-slate-100 flex-wrap gap-2">
-        <h3 class="font-semibold text-slate-900">Tabla de pagos · ${fmt.mesEsLargo(meses[0])} a ${fmt.mesEsLargo(meses[11])}</h3>
-        <div class="flex gap-2 text-xs">
-          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-100"></span><span class="text-slate-500">Pagado</span></span>
-          <span class="flex items-center gap-1.5" title="Aún no llega su día de pago (o es hoy)"><span class="w-3 h-3 rounded bg-amber-100"></span><span class="text-slate-500">Pendiente (no llega su día)</span></span>
-          <span class="flex items-center gap-1.5" title="Hay un cobro registrado, pasó su día de pago y sigue sin marcarse como pagado. Es lo único que la app le cobra al cliente."><span class="w-3 h-3 rounded bg-red-100"></span><span class="text-slate-500">Vencido (pasó su día)</span></span>
-          <span class="flex items-center gap-1.5" title="Sin cobro registrado: esa persona no tuvo coaching ese mes. No es deuda y la app no le cobra nada."><span class="w-3 h-3 rounded bg-slate-100"></span><span class="text-slate-500">— sin coaching</span></span>
-        </div>
-      </div>
-      <div class="overflow-x-auto scrollbar-thin">
+    ${hjCab('12 meses', 'en miles de COP', '', `<span data-pagos-rango class="pg-rango"><span class="hj-nav">
+        <button type="button" onclick="pagMoverMeses(-3)" title="3 meses atrás">‹</button>
+        <b data-pagos-rango-texto>${fmt.mesEs(meses[0])} ${meses[0].slice(0, 4)} – ${fmt.mesEs(meses[11])} ${meses[11].slice(0, 4)}</b>
+        <button type="button" onclick="pagMoverMeses(3)" title="3 meses adelante">›</button></span>
+        ${meses[0] !== pagSumarMes(mesHoy, -2) ? '<button type="button" class="hj-b c" onclick="pagMoverMeses(0)">Hoy</button>' : ''}</span>`)}
+    <p class="pg-ley"><span><i class="pay-paid"></i>Pagado</span><span title="Aún no llega su día de pago (o es hoy)"><i class="pay-pending"></i>Pendiente</span><span title="Hay un cobro registrado, pasó su día de pago y sigue sin marcarse como pagado. Es lo único que la app le cobra al cliente."><i class="pay-overdue"></i>Vencido</span><span title="Sin cobro registrado: esa persona no tuvo coaching ese mes. No es deuda y la app no le cobra nada.">— sin coaching</span></p>
+      <div class="overflow-x-auto scrollbar-thin pg-tabla">
         <table class="pay-table">
           <thead>
             <tr>
-              <th style="position:sticky; left:0; background:#f8fafc; z-index:3; min-width:200px;">Cliente</th>
+              <th class="pg-fijo">Cliente</th>
               <th>Estado</th>
-              <th>Día</th>
+              <th>Corte</th>
               <th title="Lo que la app del cliente le está mostrando AHORA sobre su pago, y si ya lo vio">En su app</th>
-              ${meses.map((m, i) => `<th class="${m === mesHoy ? 'pay-th-hoy' : ''}" data-pagos-mes="${m}">${fmt.mesEs(m)}${i === 0 || m.endsWith('-01') ? `<div class="text-[10px] font-normal text-slate-400">${m.slice(0, 4)}</div>` : ''}</th>`).join('')}
+              ${meses.map((m, i) => `<th class="${m === mesHoy ? 'pay-th-hoy' : ''}" data-pagos-mes="${m}">${fmt.mesEs(m)}${i === 0 || m.endsWith('-01') ? `<div class="pg-anio">${m.slice(0, 4)}</div>` : ''}</th>`).join('')}
               <th>Total</th>
             </tr>
           </thead>
@@ -6407,7 +6296,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                   const p = map[c.id]?.[m];
                   const monthNum = i + 1;
                   const monedaCel = (p && p.moneda) || c.moneda || 'COP';
-                  const fmtVal = (n) => monedaCel === 'USD' ? `$${Number(n).toFixed(0)}` : Number(n).toLocaleString('es-CO');
+                  const fmtVal = (n) => monedaCel === 'USD' ? `$${Number(n).toFixed(0)}` : pagMiles(n);
                   let cls, val, titleExtra = '';
                   if (p && p.pagado) {
                     cls = 'pay-paid';
@@ -6462,41 +6351,39 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
                     cls = 'pay-future';
                     val = '—';
                   }
-                  return `<td class="pay-cell ${cls}" onclick="abrirPago('${c.id}', '${m}')" title="${fmt.mesEsLargo(m)}${titleExtra}">${val}</td>`;
+                  return `<td class="pay-cell ${cls}" onclick="abrirPago('${c.id}', '${m}')" title="${fmt.mesEsLargo(m)}${p && Number(p.monto) > 0 ? ` · ${fmt.money(p.monto, monedaCel)}` : ''}${titleExtra}"><span>${val}</span></td>`;
                 }).join('');
                 return `
                   <tr class="${c.sin_cobro ? 'pay-row-nopaga' : ''}" ${c.sin_cobro ? 'data-pagos-nopaga' : ''}>
-                    <td class="name-cell" style="position:sticky; left:0; background:white; z-index:2;">
-                      <a class="text-emerald-700 cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</a>
+                    <td class="name-cell pg-fijo">
+                      <a class="cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</a>
                       <div class="text-xs text-slate-400 font-normal">${c.sin_cobro ? '<span class="pay-nopaga-tag" title="No genera pagos: no cuenta en los totales ni se le cobra">No paga</span>' : c.moneda}</div>
                     </td>
-                    <td class="px-2"><select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">
-                      ${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}
-                    </select></td>
+                    <td class="px-2">${pagEstadoSelect(c)}</td>
                     <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.sin_cobro ? '—' : pagosDiaBoton(c)}</td>
                     ${celdaAvisoApp(c)}
                     ${celdas}
-                    <td class="total-cell">${c.sin_cobro && !totalFila ? '—' : fmt.moneyCop(totalFila).replace('COP ', '')}</td>
+                    <td class="total-cell" title="${fmt.moneyCop(totalFila)}">${c.sin_cobro && !totalFila ? '—' : pagMiles(totalFila)}</td>
                   </tr>
                 `;
               }).join('')}
             ${(() => {
               const fila = (titulo, vals, total, clase, attr) => `
             <tr class="${clase}" ${attr}>
-              <td style="position:sticky; left:0; background:inherit; z-index:2; padding:0.65rem 0.8rem;" colspan="4">${titulo}</td>
-              ${meses.map(m => `<td class="px-2 py-3 text-right ${vals[m] > 0 ? '' : 'opacity-50'}">${vals[m] > 0 ? Math.round(vals[m]).toLocaleString('es-CO') : '—'}</td>`).join('')}
-              <td class="px-3 py-3 text-right">${Math.round(total).toLocaleString('es-CO')}</td>
+              <td class="pg-pie" colspan="4">${titulo}</td>
+              ${meses.map(m => `<td class="pg-num" title="${fmt.moneyCop(vals[m] || 0)}">${vals[m] > 0 ? pagMiles(vals[m]) : '—'}</td>`).join('')}
+              <td class="pg-num" title="${fmt.moneyCop(total)}">${pagMiles(total)}</td>
             </tr>`;
               const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-              return fila('Ya pagaron (COP)', pagadoMesT, sum(pagadoMesT), 'pagos-fila-pagado', 'data-pagos-fila="pagado"')
-                + fila('Falta por pagar (COP)', faltaMesT, sum(faltaMesT), 'pagos-fila-falta', 'data-pagos-fila="falta"')
-                + fila('Total mes (COP)', totalesMes, totalAnio, 'pagos-fila-total', 'data-pagos-fila="total"');
+              return fila('Ya pagaron', pagadoMesT, sum(pagadoMesT), 'pagos-fila-pagado', 'data-pagos-fila="pagado"')
+                + fila('Falta por pagar', faltaMesT, sum(faltaMesT), 'pagos-fila-falta', 'data-pagos-fila="falta"')
+                + fila('Total mes', totalesMes, totalAnio, 'pagos-fila-total', 'data-pagos-fila="total"');
             })()}
           </tbody>
         </table>
       </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 text-xs text-slate-500">
-        Click en cualquier celda para registrar o editar el pago. Conversión USD→COP a tasa ${_settings.usd_cop_rate.toLocaleString('es-CO')}.
+      <details class="hj-ver pg-ayuda"><summary>Cómo leer la tabla</summary><div>
+        Haz clic en cualquier celda para registrar o editar el pago. Los pesos van en miles: 320 es COP 320.000. Conversión USD→COP a tasa ${_settings.usd_cop_rate.toLocaleString('es-CO')}.
         Convención: una celda del mes en curso pasa de <strong>Pendiente</strong> a <strong>Vencido</strong> al día siguiente del día de pago del cliente — el mismo día en que le empieza a salir el recordatorio en su Mealtracker.
         <div class="mt-2 pt-2 border-t border-slate-200">
           <strong>En su app</strong>: se lo pregunta a la app del cliente, no lo calcula el CRM — es literalmente lo que él está viendo.
@@ -6509,68 +6396,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, mesActual
               : ''}
           <br>La app le cobra <strong>solo lo que aquí se ve en rojo con cifra</strong>: un cobro que registraste y sigue sin marcar como pagado.
           Un <strong>—</strong> o un <strong>0</strong> no son deuda — son meses sin coaching o de cortesía, y la app no los menciona.
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderPagosCards(clientes, map, mesActual) {
-  const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro);
-  const diaHoy = new Date().getDate();
-
-  const cards = activos.map(c => {
-    const p = map[c.id]?.[mesActual];
-    let cls = 'pay-pending';
-    let banner = 'bg-amber-50';
-    let labelClass = 'text-amber-700';
-    let label = 'Pendiente';
-    let estado = 'pending';
-    if (p && p.pagado) {
-      cls = 'pay-paid'; banner = 'bg-emerald-50'; labelClass = 'text-emerald-700';
-      label = '✓ Pagado'; estado = 'paid';
-    } else if (p && Number(p.monto) === 0) {
-      banner = 'bg-slate-50'; labelClass = 'text-slate-500';
-      label = '🎁 Mes sin cobro'; estado = 'free';
-    } else if (c.dia_pago && c.dia_pago < diaHoy) {
-      banner = 'bg-red-50'; labelClass = 'text-red-700';
-      label = `Vencido hace ${diaHoy - c.dia_pago} días`; estado = 'overdue';
-    } else if (c.dia_pago) {
-      const dif = c.dia_pago - diaHoy;
-      label = dif === 0 ? 'Vence hoy' : `Vence en ${dif} día(s)`;
-    }
-    return { c, p, banner, labelClass, label, estado };
-  });
-
-  $('#pagos-content').innerHTML = `
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      ${cards.map(({ c, p, banner, labelClass, label, estado }) => `
-        <div class="card card-hover overflow-hidden p-0">
-          <div class="h-1.5 ${estado === 'paid' ? 'bg-emerald-500' : estado === 'overdue' ? 'bg-red-500' : estado === 'free' ? 'bg-slate-300' : 'bg-amber-500'}"></div>
-          <div class="p-5">
-            <div class="flex items-center gap-3 mb-4">
-              ${helpers.avatar(c.nombre, 12).replace('rounded-full','rounded-2xl')}
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-slate-900 truncate cursor-pointer hover:text-emerald-700" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</div>
-                <div class="text-xs text-slate-500">${c.sin_cobro ? '' : `${pagosDiaBoton(c, 'Día ')} · `}${c.moneda}</div>
-              </div>
-            </div>
-            <div class="${banner} rounded-xl p-3 mb-3">
-              <div class="text-xs font-bold ${labelClass} uppercase tracking-wide mb-1">${label}</div>
-              <div class="text-2xl font-bold text-slate-900">${fmt.money(p?.monto || c.monto, c.moneda)}</div>
-              ${p && p.fecha_pago ? `<div class="text-xs text-slate-500 mt-1">${fmt.fecha(p.fecha_pago)}${p.metodo ? ' · ' + p.metodo : ''}</div>` : ''}
-            </div>
-            ${enMovil() ? avisoAppTarjeta(c) : ''}
-            ${(estado === 'paid' || estado === 'free')
-              ? `<button class="btn btn-secondary w-full" onclick="abrirPago('${c.id}', '${mesActual}')">Ver / editar</button>`
-              : `<div class="flex gap-2">
-                  <button class="btn btn-dark flex-1" onclick="abrirPago('${c.id}', '${mesActual}')">Marcar pagado</button>
-                  <button class="btn btn-secondary" title="Copiar recordatorio de pago para WhatsApp" onclick="copiarRecordatorioPago('${c.id}')">💬</button>
-                </div>`}
-          </div>
-        </div>
-      `).join('')}
-    </div>
+        </div></div></details>
   `;
 }
 

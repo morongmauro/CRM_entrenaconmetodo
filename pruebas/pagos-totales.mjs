@@ -74,16 +74,18 @@ await p.waitForTimeout(1500);
 await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 });
 ok('cobros automáticos: el de Carla se creó solo (50 USD, sin pagar) y el pagado de Ana no se tocó',
   await p.evaluate(() => { const c = TABLAS_FALSAS.pagos.find(x => x.cliente_id === 'c'); const a = TABLAS_FALSAS.pagos.find(x => x.cliente_id === 'a'); return !!c && c.pagado === false && Number(c.monto) === 50 && a.pagado === true; }));
-ok('cobros automáticos: ya no sale la tarjeta «Faltan los cobros»', (await p.locator('.card', { hasText: 'Faltan los cobros' }).count()) === 0);
+ok('cobros automáticos: ya no sale la tarjeta «Faltan los cobros»', (await p.locator('.card', { hasText: 'Faltan los cobros' }).count()) === 0 && (await p.locator('[data-pagos-sin-generar]').count()) === 0);
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''));
 const r = await p.evaluate(() => ({
-  total: document.querySelector('[data-pagos-total-mes] .text-3xl').textContent,
-  cobrado: document.querySelector('[data-pagos-cobrado] .text-3xl').textContent,
-  falta: document.querySelector('[data-pagos-falta] .text-3xl').textContent,
-  filas: Object.fromEntries([...document.querySelectorAll('[data-pagos-fila]')].map(f => [f.dataset.pagosFila, [...f.querySelectorAll('td')].map(td => td.textContent.trim())])),
+  total: document.querySelector('[data-pagos-total-mes]').textContent,
+  cobrado: document.querySelector('[data-pagos-cobrado]').textContent,
+  falta: document.querySelector('[data-pagos-falta]').textContent,
+  filas: Object.fromEntries([...document.querySelectorAll('[data-pagos-fila]')].map(f => [f.dataset.pagosFila, [...f.querySelectorAll('td')].map(td => td.title || td.textContent.trim())])),
 }));
 // La tabla muestra 12 meses seguidos desde 2 meses atrás: el mes en curso es
 // la 3.ª columna de meses (después del título).
+// En la tabla van en miles; el valor completo está en el título de la casilla.
+ok('tabla en miles: 280.000 se ve como 280', (await p.locator('.pay-table tbody tr', { hasText: 'Ana COP' }).locator('.pay-paid').first().innerText()).trim() === '280');
 const col = await p.evaluate((mes) => [...document.querySelectorAll('.pay-table thead th[data-pagos-mes]')].findIndex(th => th.dataset.pagosMes === mes) + 1, MES);
 ok('tabla: 12 meses seguidos, con el mes en curso en la 3.ª columna', col === 3 && (await p.locator('.pay-table thead th[data-pagos-mes]').count()) === 12, String(col));
 ok('Ya pagaron: 280.000', num(r.cobrado) === 280000, r.cobrado);
@@ -92,7 +94,7 @@ ok('Total a recibir del mes: 880.000', num(r.total) === 880000, r.total);
 ok('tabla, fila «Ya pagaron» del mes: 280.000', num(r.filas.pagado[col]) === 280000, JSON.stringify(r.filas.pagado));
 ok('tabla, fila «Falta por pagar» del mes: Beto (USD sin moneda) + Carla (creado solo) = 600.000', num(r.filas.falta[col]) === 600000, JSON.stringify(r.filas.falta));
 ok('tabla, fila «Total mes»: 880.000', num(r.filas.total[col]) === 880000, JSON.stringify(r.filas.total));
-const fila = await p.evaluate(() => [...document.querySelectorAll('.pay-table tbody tr')].find(tr => tr.textContent.includes('Beto USD'))?.querySelector('.total-cell')?.textContent);
+const fila = await p.evaluate(() => [...document.querySelectorAll('.pay-table tbody tr')].find(tr => tr.textContent.includes('Beto USD'))?.querySelector('.total-cell')?.title);
 ok('total año de Beto (USD) en pesos: 400.000', num(fila) === 400000, fila);
 await p.screenshot({ path: path.join(CAPTURAS, 'pagos-totales.png') });
 await p.locator('.pay-table').screenshot({ path: path.join(CAPTURAS, 'pagos-totales-tabla.png') });

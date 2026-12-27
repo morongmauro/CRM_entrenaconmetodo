@@ -579,7 +579,7 @@ body.modo-movil #app-screen > header { position: static; }
 body.modo-movil .seg-volver { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 0 0 2px; font: 700 15px Figtree, system-ui, sans-serif; color: #2F63B0; cursor: pointer; }
 body.modo-movil [data-seg-movil="lista"] > :not(aside) { display: none !important; }
 body.modo-movil [data-seg-movil="cliente"] > aside { display: none !important; }
-body.modo-movil [data-seg-controles], body.modo-movil [data-pagos-vistas] { display: none !important; }
+body.modo-movil [data-seg-controles] { display: none !important; }
 body.modo-movil #seg-list { max-height: none !important; }
 body.modo-movil .seg-cab-btns { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
 body.modo-movil .seg-cab-btns::-webkit-scrollbar { display: none; }

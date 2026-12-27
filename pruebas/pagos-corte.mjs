@@ -70,7 +70,7 @@ const abrir = async (id) => { await p.locator(`[data-pagos-corte-editar="${id}"]
 const poner = async (f) => { await p.locator('#pc-fecha').fill(f); await p.waitForTimeout(300); return (await p.locator('[data-pc-res]').innerText()).replace(/\s+/g, ' '); };
 const guardar = async () => { await p.locator('[data-pc-guardar]').click(); await p.waitForTimeout(1500); await p.locator('[data-pagos-corte-editar="a"]').waitFor({ timeout: 8000 }); };
 
-ok('«Para cobrar hoy»: se ve el nombre de quién debe', await p.locator('[data-pagos-cobrar-item]').first().evaluate(d => d.firstElementChild.getBoundingClientRect().width > 60 && /Ana Prueba/.test(d.textContent)));
+ok('«Para cobrar hoy»: se ve el nombre de quién debe', await p.locator('[data-pagos-cobrar-item]').first().evaluate(d => d.querySelector('.m b').getBoundingClientRect().width > 60 && /Ana Prueba/.test(d.textContent)));
 await p.locator('#pagos-cobrar').screenshot({ path: path.join(CAPTURAS, 'pagos-cobrar.png') });
 // 1. Mismo mes: Ana debe diciembre (corte 7) y pasa al 28.
 await abrir('a');
@@ -81,8 +81,8 @@ await foto('pagos-corte-ventana.png');
 await guardar();
 let c = await cli('a');
 ok('guarda: día 28, su cobro de diciembre sigue igual y queda el rastro', c.dia_pago === 28 && (await pagos('a')) === '2026-12:300000:false' && c.cortes_cambios.length === 1 && c.cortes_cambios[0].corte_antes === '2026-12-07' && c.cortes_cambios[0].corte_nuevo === '2026-12-28', JSON.stringify(c) + await pagos('a'));
-await p.locator('[data-pagos-dia="a"] [data-pagos-corte-cambio]').waitFor({ timeout: 5000 }).catch(() => {});
-t = await p.locator('[data-pagos-dia="a"]').innerText();
+await p.locator('.pay-table [data-pagos-dia="a"] [data-pagos-corte-cambio]').waitFor({ timeout: 5000 }).catch(() => {});
+t = await p.locator('.pay-table [data-pagos-dia="a"]').innerText();
 ok('en la tabla: el día nuevo con el corte viejo y el nuevo debajo', /28[\s\S]*antes[\s\S]*7 dic[\s\S]*nuevo[\s\S]*28 dic/i.test(t), t);
 
 // 2. Pasa a otro mes: el cobro sin pagar se mueve y diciembre queda en $0.
@@ -120,7 +120,7 @@ ok('cancelar: no cambia nada', (await cli('a')).dia_pago === 28);
 await foto('pagos-corte-tabla.png', p.locator('.pay-table'));
 // Dos cambios seguidos: en la tabla manda el último.
 await abrir('a'); await poner('2026-12-30'); await guardar(); await p.waitForTimeout(500);
-t = await p.locator('[data-pagos-dia="a"]').innerText();
+t = await p.locator('.pay-table [data-pagos-dia="a"]').innerText();
 ok('dos cambios: muestra el último', /28 dic[\s\S]*30 dic/i.test(t), t);
 await foto('pagos-corte-pagina.png');
 

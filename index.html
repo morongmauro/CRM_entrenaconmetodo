@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="/marca-app.css?v=20261226a" />
   <link rel="stylesheet" href="/crm-orden.css?v=20261216a" />
   <!-- Diseño: jerarquía, menú en grupos y botones como la app. AL FINAL. -->
-  <link rel="stylesheet" href="/diseno.css?v=20261115a" />
+  <link rel="stylesheet" href="/diseno.css?v=20261228d" />
   <!-- Tailwind ya compilado (tailwind.config.cjs). Antes lo armaba el CDN en
        el navegador, en cada carga y de nuevo con cada cambio de pantalla: era
        lo que más frenaba el CRM. Va AL FINAL del <head>, que es donde el CDN
@@ -49,7 +49,7 @@
   <!-- Estilo Portafolio: filtros y botones sobrios, línea de cifras, ventanas con vidrio y ancho completo (la letra, Figtree). EL ÚLTIMO. -->
   <link rel="stylesheet" href="/estilo-portafolio.css?v=20261228a" />
   <!-- La hoja: la estructura que comparten Seguimiento, Toques, Bandeja, Journey, Rutinas y Pagos -->
-  <link rel="stylesheet" href="/hoja.css?v=20261228c" />
+  <link rel="stylesheet" href="/hoja.css?v=20261228d" />
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen estilo-p">
 
@@ -141,9 +141,9 @@
   <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-lg z-50 text-sm"></div>
 
   <script src="/config.js?v=20261104"></script>
-  <script src="/app.js?v=20261227c"></script>
+  <script src="/app.js?v=20261228d"></script>
   <!-- Piezas de la hoja (lista y detalle, pestañas, frases); las usan las secciones de abajo -->
-  <script src="/hoja.js?v=20261228a"></script>
+  <script src="/hoja.js?v=20261228d"></script>
   <script src="/meta-agente.js?v=20261203a"></script>
   <!-- Figura muscular: dibuja qué trabaja cada ejercicio. ANTES de
        entrenamiento.js, que la usa en la ficha y en el editor. No depende
@@ -226,11 +226,12 @@
        la Bandeja y «Hoy». DESPUÉS de seguimiento-areas.js. -->
   <script src="/ausencias-crm.js?v=20261228a"></script>
   <!-- Pagos: pausar (vacaciones con fechas / sin fecha) y reactivar desde la etiqueta de estado. DESPUÉS de app.js y ausencias-crm.js. -->
-  <script src="/pagos-pausa.js?v=20261223a"></script>
+  <script src="/pagos-pausa.js?v=20261228d"></script>
   <script src="/pagos-corte.js?v=20261223a"></script>
   <!-- Pagos: clientes que no generan pagos. DESPUÉS de app.js. -->
-  <script src="/pagos-sin-cobro.js?v=20261212c"></script>
+  <script src="/pagos-sin-cobro.js?v=20261228d"></script>
   <script src="/pagos-historial.js?v=20261217a"></script>
+  <script src="/pagos-hoja.js?v=20261228d"></script>
   <!-- Mis tareas por cliente: en su Seguimiento y en la lista (usa la tabla pendientes) -->
   <script src="/puntos-app.js?v=20261104"></script>
   <script src="/tareas-coach.js?v=20261104"></script>

@@ -179,3 +179,47 @@ html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31
 /* Teléfono: los botones flotantes no tapan las opciones de una ventana abierta. */
 @media (max-width:640px){ body:has(#modal:not(.hidden)) .ag-fab{ display:none !important } }
 @media (max-width:640px){ #view{ padding-bottom:130px !important } }
+
+/* ── Pagos ── */
+.pg-res{display:grid;grid-template-columns:minmax(260px,400px) minmax(0,760px);gap:20px 56px;align-items:start}
+.pg-bar{margin-top:12px}.pg-res .se-dato{grid-template-columns:104px 1fr}
+.pg-sin{margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+[data-pagos-det] .se-dato{align-items:center}[data-pagos-det] .se-dato .se-lk{padding:0 0 0 4px}
+#pagos-cobrar .hj-dos{margin-top:14px}.pg-rango{display:inline-flex;gap:12px;align-items:center}
+html body.estilo-p #view .hj select.pay-estado.status-active{background-color:#E1F0E4!important;color:#24663A!important}
+html body.estilo-p #view .hj select.pay-estado.status-hold{background-color:#FBE6D3!important;color:#8A3F0B!important}
+html body.estilo-p #view .hj .dar-dias-btn{background:#fff!important;border:1px solid rgba(31,31,31,.25)!important;color:#1F1F1F!important;font-size:14px!important;font-weight:600;padding:4px 12px;margin-top:6px}html body.estilo-p #view .hj .dar-dias-btn:hover{border-color:#1F1F1F!important}
+html body.estilo-p #view .hj .pay-table .aviso-hist-btn{font-size:14px!important;font-weight:600;color:#2752A8;text-decoration:none}html body.estilo-p #view .hj .pay-table .aviso-hist-btn:hover{text-decoration:underline}
+#view .hj .pz-corte{display:inline-flex;flex-direction:row;gap:8px;font-size:14px;color:#55534E;margin:0}#view .hj .pz-corte s{color:#6E6A63}#view .hj .pz-corte b{color:#A34E12}
+#view .hj td .pz-corte{flex-direction:column;gap:0;margin-top:3px}
+#view .hj .pz-pausa-ir{font-size:14px;color:#2752A8;text-decoration:none;font-weight:600;display:inline-block;margin-left:8px}#view .hj td .pz-pausa-ir{display:block;margin:3px 0 0}
+html body.estilo-p #view .hj select.pay-estado{font-size:14px!important;border-radius:7px!important;padding:4px 26px 4px 10px!important;min-height:0!important;width:auto!important;height:auto!important}
+#pagos-content:not(.se-s){display:none}#pagos-sin-cobro{border-top:1px solid rgba(31,31,31,.12)}
+.pg-nopagan{margin:4px 0 0;font-size:15.5px;color:#55534E}.pg-nopagan .se-lk{margin-right:16px}
+.pg-ley{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 12px;font-size:14.5px;color:#55534E}.pg-ley span{display:inline-flex;align-items:center;gap:7px}.pg-ley i{width:16px;height:16px;border-radius:5px;display:inline-block;box-sizing:border-box}
+.pg-ayuda div{font-size:14.5px;line-height:1.5;color:#55534E;max-width:96ch}
+/* La tabla: líneas finas y el mes como casilla que se toca. */
+html body.estilo-p #view .hj .pg-tabla{border:0;border-radius:0}
+html body.estilo-p #view .hj .pay-table{font-size:15px;border-collapse:separate;border-spacing:0}
+html body.estilo-p #view .hj .pay-table th,html body.estilo-p #view .hj .pay-table td{background:#fff!important;border:0!important;border-bottom:1px solid rgba(31,31,31,.09)!important;padding:7px 6px!important;font-size:15px!important;text-align:center;vertical-align:middle}
+html body.estilo-p #view .hj .pay-table th{font-size:14.5px!important;font-weight:600!important;color:#55534E!important;white-space:nowrap}
+html body.estilo-p #view .hj .pay-table th.pay-th-hoy{color:#1F1F1F!important;font-weight:800!important;box-shadow:inset 0 -3px 0 #F2C94C}
+.pg-anio{font-size:14px;font-weight:500}
+html body.estilo-p #view .hj .pay-table .pg-fijo{position:sticky;left:0;z-index:2;text-align:left;min-width:150px;padding-left:0!important}
+html body.estilo-p #view .hj .pay-table td.name-cell a{font-weight:700;color:#1F1F1F!important}
+html body.estilo-p #view .hj .pay-table td.pay-cell{min-width:0;padding:5px 3px!important;cursor:pointer}
+.hj .pay-cell span{display:block;min-width:54px;padding:6px 6px;border-radius:8px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-sizing:border-box}
+.hj .pay-cell:hover span{box-shadow:0 0 0 2px rgba(31,31,31,.35)}
+.hj .pay-paid span,.pg-ley .pay-paid{background:#E1F0E4!important;color:#24663A}
+.hj .pay-overdue span,.pg-ley .pay-overdue{background:#FBE3DE!important;color:#A03A27}
+.hj .pay-pending span,.pg-ley .pay-pending{background:#fff!important;color:#1F1F1F;box-shadow:inset 0 0 0 1.5px #B9B5AC}
+.hj .pay-future span{color:#8A867E;font-weight:500}
+html body.estilo-p #view .hj .pay-table td.pay-cell.pay-nopaga{background:linear-gradient(#A9A6A0,#A9A6A0) center/100% 2px no-repeat,#fff!important}.hj .pay-nopaga span{min-height:32px}
+html body.estilo-p #view .hj .pay-table .total-cell,html body.estilo-p #view .hj .pay-table .pg-num{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#1F1F1F!important}
+html body.estilo-p #view .hj .pay-table .pg-pie{text-align:left;font-weight:700;color:#1F1F1F!important;position:sticky;left:0;z-index:2;padding-left:0!important}
+html body.estilo-p #view .hj .pay-table [data-pagos-fila="pagado"] td{color:#24663A!important;border-top:2px solid rgba(31,31,31,.3)!important}
+html body.estilo-p #view .hj .pay-table [data-pagos-fila="falta"] td{color:#8A3F0B!important}
+html body.estilo-p #view .hj .pay-table [data-pagos-fila="total"] td{font-weight:800}
+@media (max-width:900px){ .pg-res{grid-template-columns:1fr} }
+.hj-t-h .hj-nom b{font-size:20px;font-weight:800;letter-spacing:-.01em}
+@media (max-width:640px){ #view .hj .hj-row .m small{white-space:normal} }

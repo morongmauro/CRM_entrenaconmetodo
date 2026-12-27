@@ -137,9 +137,9 @@ async function abrir(ancho, alto, conComida = true) {
   await p.locator('[data-seg-volver]').click();
   ok('«‹ Clientes» vuelve a la lista', await p.locator('#seg-list').isVisible() && !(await p.locator('[data-seg-cabecera]').isVisible()));
   await p.locator('[data-mv-tab="pagos"]').click();
-  await p.locator('#pagos-content').waitFor({ timeout: 15000 });
+  await p.locator('[data-pagos-hoja]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(500);
-  ok('Pagos en el teléfono: las tarjetas del mes, no la tabla anual', await p.evaluate(() => _currentView === 'pagos' && !document.querySelector('#pagos-content table') && document.querySelector('[data-mv-tab="pagos"]').classList.contains('activa')));
+  ok('Pagos en el teléfono: la lista por cobrar, no la tabla anual', await p.evaluate(() => _currentView === 'pagos' && !document.querySelector('#pagos-content table') && !!document.querySelector('[data-pagos-cobrar]') && document.querySelector('[data-mv-tab="pagos"]').classList.contains('activa')));
   await p.locator('[data-mv-mas]').click();
   const mas = await p.evaluate(() => [...document.querySelectorAll('[data-mv-ir]')].map(b => b.dataset.mvIr));
   ok('«Más»: todas las secciones (no se quita ninguna)', ['dashboard', 'clientes', 'entrenamiento', 'nutricion', 'pagos', 'ajustes'].every(v => mas.includes(v)), JSON.stringify(mas));

@@ -19,17 +19,12 @@ async function scPintar() {
   const sin = _sc.lista.filter(c => c.sin_cobro).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
   document.getElementById('pagos-sin-cobro')?.remove();
   caja.insertAdjacentHTML('afterend', `
-    <div id="pagos-sin-cobro" class="card mt-4" data-sin-cobro>
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="min-w-0">
-          <div class="font-semibold text-slate-900">No generan pagos <span class="text-slate-400 font-normal">· ${sin.length}</span></div>
-          <div class="text-sm text-slate-500 mt-0.5">${sin.length
-            ? sin.map(c => `<a class="cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</a>`).join(' · ')
-            : 'Nadie. Marca aquí a familia o cuentas de prueba: salen en la tabla con una raya, no cuentan en los totales y su app no les cobra.'}</div>
-        </div>
-        <button class="btn btn-secondary btn-sm" data-sin-cobro-elegir onclick="scAbrir()">Elegir quiénes</button>
-      </div>
-    </div>`);
+    <section id="pagos-sin-cobro" class="se-s" data-sin-cobro>
+      ${hjCab('No generan pagos', String(sin.length), '', '<button type="button" class="hj-b c" data-sin-cobro-elegir onclick="scAbrir()">Elegir quiénes</button>')}
+      <p class="pg-nopagan">${sin.length
+        ? sin.map(c => `<button type="button" class="se-lk" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</button>`).join(' ')
+        : 'Nadie. Marca aquí a familia o cuentas de prueba: salen en la tabla con una raya, no cuentan en los totales y su app no les cobra.'}</p>
+    </section>`);
 }
 
 window.scAbrir = () => {
@@ -74,8 +69,4 @@ window.scGuardar = async () => {
   }
 };
 
-(() => {
-  if (typeof routes === 'undefined' || typeof routes.pagos !== 'function') return;
-  const original = routes.pagos;
-  routes.pagos = async (...args) => { const r = await original(...args); scPintar().catch(() => {}); return r; };
-})();
+// Lo pinta pagos-hoja.js con el resto de Pagos.
