@@ -92,9 +92,11 @@ async function abrir(ancho, alto) {
   const J = (x) => ({ contentType: 'application/json', body: JSON.stringify(x) });
   await p.route('**/*', (ruta) => {
     const u = ruta.request().url();
+    // Sin leer por adelantado: aquí se cuenta lo que pide cada clic.
+    if (u.includes('/calentar.js')) return ruta.fulfill({ contentType: 'text/javascript', body: '' });
     if (u.startsWith(BASE)) return ruta.continue();
     if (u.includes('cdn.tailwindcss.com')) return ruta.fulfill({ contentType: 'text/javascript', body: `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(tailwind)};document.head.prepend(s);window.tailwind={config:{}};})();` });
-    if (u.includes('supabase-js')) return ruta.fulfill({ contentType: 'text/javascript', body: falso.replace('return Promise.resolve().then(ejecutar)', 'window.__q=(window.__q||0)+1;window.__v=(window.__v||0)+1;(window.__qs=window.__qs||[]).push(nombre);return new Promise(r=>setTimeout(r,'+LAT+')).then(ejecutar).finally(()=>{window.__v--;})') });
+    if (u.includes('supabase-js')) return ruta.fulfill({ contentType: 'text/javascript', body: falso.replace('Promise.resolve().then(ejecutar)', '(window.__q=(window.__q||0)+1,window.__v=(window.__v||0)+1,(window.__qs=window.__qs||[]).push(nombre),new Promise(r=>setTimeout(r,'+LAT+')).then(ejecutar).finally(()=>{window.__v--;}))') });
     if (u.startsWith('https://mt.prueba/api/coach-auth')) return ruta.fulfill(J({ token: 't', expiresAt: Date.now() + 3600e3 }));
     if (u.startsWith('https://mt.prueba/api/coach-data')) { const a = new URL(u).searchParams.get('action'); return ruta.fulfill(J(a === 'reminders' ? { reminders: [{ id: 'r1', text: 'Toca tu medición del mes: peso, % de grasa y fotos.', created_at: hace(12) + 'T10:00:00Z', done_at: null }] } : app(a))); }
     if (u.includes('/rest/v1/reading_state')) return ruta.fulfill(J(LECT));

@@ -2997,6 +2997,7 @@ window.invalidarCache = invalidarCache;
 // Llegaron datos distintos por detrás (memoria.js): lo que cada sección tenía
 // calculado deja de valer y la que está en pantalla se repinta donde está.
 window.seccionesAlDia = () => {
+  if (typeof _cm !== 'undefined') _cm.en = 0;
   invalidarCache();
   if (typeof _tq !== 'undefined') _tq.leido = 0;
   if (typeof _bdj !== 'undefined') _bdj.cargadoEn = 0;

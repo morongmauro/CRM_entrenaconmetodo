@@ -14,7 +14,7 @@
 const CM_SEC = { toques: 'Toques', pagos: 'Pagos', comida: 'Alimentación', entreno: 'Entrenamiento', composicion: 'Composición', aprendizaje: 'Aprendizaje', equipo: 'Equipo' };
 const cmEs = (n) => /^c:/.test(String((n && n.tipo) || ''));
 const cmSec = (n) => String(n.tipo).slice(2);
-const _cm = { por: null, error: false, id: null, sec: null, todos: false, t: null };
+const _cm = { por: null, en: 0, error: false, id: null, sec: null, todos: false, t: null };
 const CM_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const cmFecha = (f) => { const [y, m, d] = String(f || '').slice(0, 10).split('-').map(Number); return m ? `${d} ${CM_MES[m - 1]}${y !== Number(fmt.hoy().slice(0, 4)) ? ` ${y}` : ''}` : ''; };
 
@@ -22,7 +22,7 @@ async function cmCargar() {
   const { data, error } = await sb.from('notas_cliente').select('id, cliente_id, fecha, texto, tipo, created_at').like('tipo', 'c:%').order('created_at', { ascending: false }).limit(1000);
   _cm.error = !!error;
   if (error) return _cm.por;
-  _cm.por = {};
+  _cm.por = {}; _cm.en = Date.now();
   (data || []).filter(cmEs).forEach(n => { (_cm.por[n.cliente_id] = _cm.por[n.cliente_id] || []).push(n); });
   return _cm.por;
 }
@@ -35,12 +35,13 @@ function cmDentro(id, sec) {
   return u ? `<span class="cm-t">${escapeHtml(u.texto)}</span><small>${cmFecha(u.fecha || u.created_at)}${xs.length > 1 ? ` · ${xs.length} en total` : ''}</small>` : '<span class="cm-mas">+ Comentar</span>';
 }
 window.cmCelda = (id, sec) => {
-  clearTimeout(_cm.t); _cm.t = setTimeout(cmPintar, 30);
+  clearTimeout(_cm.t); _cm.t = setTimeout(() => cmPintar(true), 30);
   const u = cmDe(id, sec)[0];
   return `<button type="button" class="cm-cel" data-cm="${id}" data-cm-sec="${sec}" onclick="event.stopPropagation();cmAbrir('${id}','${sec}')" title="${u ? escapeHtml(u.texto) : 'Dejar un comentario con la fecha de hoy'}">${cmDentro(id, sec)}</button>`;
 };
-async function cmPintar() {
-  await cmCargar().catch(() => {});
+async function cmPintar(sirveLoLeido = false) {
+  // Filtrar u ordenar una tabla no vuelve a leer lo de hace un momento.
+  if (!(sirveLoLeido && _cm.por && Date.now() - _cm.en < 15000)) await cmCargar().catch(() => {});
   document.querySelectorAll('[data-cm]').forEach(b => {
     const h = _cm.por ? cmDentro(b.dataset.cm, b.dataset.cmSec) : '<span class="cm-mas">+ Comentar</span>';
     if (b.innerHTML !== h) b.innerHTML = h;

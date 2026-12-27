@@ -124,7 +124,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   const est = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => `${e.dataset.tqCliente}:${e.dataset.tqGrupo}`));
   ok(`${tag} · por urgencia: responder, te toca (más días primero), al día (${est})`, JSON.stringify(est) === JSON.stringify(['c1:responder', 'c2:toca', 'c4:toca', 'c0:aldia', 'c5:aldia']), JSON.stringify(est));
-  ok(`${tag} · 6 columnas cortas y el detalle al lado`, (await p.locator('[data-tq-tabla] thead th').count()) === 6 && await p.locator('[data-tq-det]').count() === 1);
+  ok(`${tag} · 7 columnas cortas y el detalle al lado`, (await p.locator('[data-tq-tabla] thead th').count()) === 7 && await p.locator('[data-tq-det]').count() === 1);
   ok(`${tag} · sin el inactivo`, !/Pedro/.test(await p.locator('[data-tq-tabla]').innerText()));
   // Buscar por nombre: sin tildes ni mayúsculas, filtra al escribir y se borra con la ×.
   await p.locator('[data-tq-buscar]').fill('lucia');

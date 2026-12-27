@@ -106,6 +106,8 @@ ok('queda guardado con cliente, ejercicio, motivo y nota', tags.length === 1 && 
 ok('…y el ejercicio salió de la rutina', await p.locator('#cons-rutina .ent-fila').count() === filasAntes - 1 && await p.locator(`[data-ns-btn="${re1.id}"]`).count() === 0);
 // En la galería del constructor: etiqueta roja y al final
 await p.evaluate(() => entPintarGaleriaCons()); await p.waitForTimeout(600);
+// La galería entra por partes al bajar.
+await p.evaluate(async () => { for (let i = 0; i < 60 && document.querySelector('[data-gal-sigue]'); i++) { document.querySelector('[data-gal-sigue]').scrollIntoView(); await new Promise(r => setTimeout(r, 60)); } });
 const tarjetas = await p.locator('#cons-gal-lista .ent-gal').evaluateAll(els => els.map(e => e.dataset.ej));
 ok('en la galería sale con la etiqueta «No le sirve · le duele»', /No le sirve · le duele/.test(await p.locator(`#cons-gal-lista .ent-gal[data-ej="${re1.ej}"]`).innerText().catch(() => '')));
 ok('…y al final de la lista', tarjetas.length > 1 && tarjetas[tarjetas.length - 1] === String(re1.ej));

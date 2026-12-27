@@ -145,6 +145,8 @@ for (const [tag, ancho, alto] of [['ancho', 1600, 1000], ['telefono', 390, 844]]
   await p.evaluate(() => { _ent.filtros && Object.keys(_ent.filtros).forEach(k => { _ent.filtros[k] = Array.isArray(_ent.filtros[k]) ? [] : ''; }); });
   await p.evaluate(() => entPintarGaleriaCons());
   await p.waitForTimeout(400);
+  // La galería entra por partes al bajar.
+  await p.evaluate(async () => { for (let i = 0; i < 60 && document.querySelector('[data-gal-sigue]'); i++) { document.querySelector('[data-gal-sigue]').scrollIntoView(); await new Promise(r => setTimeout(r, 60)); } });
   const prev = p.locator(`#cons-gal-lista [data-ver-video="${conVideo.id}"]`);
   ok(`${tag} · la vista previa tiene ▶`, await prev.locator('.ent-play').count() === 1);
   await prev.scrollIntoViewIfNeeded().catch(() => {});
