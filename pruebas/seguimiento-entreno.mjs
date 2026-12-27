@@ -129,7 +129,11 @@ for (const [tag, w, h] of [['ancho', 1720, 1050], ['telefono', 390, 844]].filter
     const l = await limpio(p.locator('[data-se-puntos]'));
     ok(`${tag} · lectura: fuera, lo que movió y lo que hizo además`, /vacaciones, .* no le cuenta como falta/.test(l) && /2 rutinas de día y las hizo todas/.test(l) && /hizo 4 actividades: Caminata ×2/.test(l), l); }
   t = await limpio(p.locator('[data-se-2]'));
-  ok(`${tag} · progreso: cuántos mejoran, récord, estancado y el que se salta`, /Mejora en \d de \d ejercicios; el que más, Remo sentado en polea/.test(t) && /Récord/.test(t) && /Se salta Sentadilla búlgara/.test(t), t.slice(0, 500));
+  ok(`${tag} · progreso: cuántos mejoran, récord, estancado y el que se salta`, /Está \d+ % más fuerte que cuando empezó, hace \d semanas\. Lo que más subió: /.test(t) && /Récord/.test(t) && /Se salta Sentadilla búlgara/.test(t), t.slice(0, 500));
+  ok(`${tag} · panorama de todos: desde que empezó, últimas 4 semanas y la última vez`, /Fuerza desde que empezó ▲ \+\d+ % subió en \d de \d/.test(t) && /Últimas 4 semanas/.test(t) && /La última vez/.test(t) && !/Lo que más subió: Aperturas/.test(t), t.slice(0, 500));
+  { const e = await limpio(p.locator('[data-se-ejd] [data-prg-panorama]'));
+    ok(`${tag} · panorama del ejercicio: de dónde salió, hace 4 semanas y la última vez`, /Va subiendo: \+7,5 kg desde que empezó y \+2,5 kg en las últimas 4 semanas/.test(e) && /Desde que empezó \(8 semanas\) ▲ \+7,5 kg 40 × 12 → 47,5 × 12 \(\+19 %\)/.test(e) && await p.locator('[data-prg-panorama] svg.prg-ln circle').count() >= 4, e + await p.locator('[data-prg-panorama] svg.prg-ln circle').count());
+    ok(`${tag} · mantenerse unas semanas no es «bajó»: una rep menos no cuenta`, await p.locator('[data-se-filtro="bajo"]').count() === 0); }
   ok(`${tag} · movilidad aparte`, /Movilidad y calentamiento 1/.test(t) && !/Gato camello/.test(t));
   t = await limpio(p.locator('[data-se-ejd]'));
   ok(`${tag} · el ejercicio: lo mandado, su marca, qué hacer y sus últimas 4 veces`, /Le mandaste \d × 8-12/.test(t) && /Su mejor marca/.test(t) && /Qué hacer/.test(t) && await p.locator('[data-se-ejd] thead th').count() === 5, t.slice(0, 400));

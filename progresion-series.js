@@ -78,6 +78,64 @@
     return veces;
   };
 
+  // ── El panorama: cómo empezó, las últimas 4 semanas y la última vez ──────
+  // Nadie sube cada semana. Contra la vez anterior casi siempre sale «igual»,
+  // y eso no dice cómo va. De cada día cuenta su mejor serie (peso y reps
+  // juntos), y «ahora» es lo mejor de sus últimas 3 veces: un mal día no pesa.
+  const DIA = 86400000, diasE = (a, b) => Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / DIA);
+  function topeDe(v) {
+    const ls = [...v.series.values()].map(x => x.l), con = ls.filter(l => kgDe(l) > 0), val = (l) => (con.length ? e1rm(kgDe(l), Number(l.reps)) : Number(l.reps));
+    const l = (con.length ? con : ls).reduce((m, z) => (val(z) > val(m) ? z : m));
+    return { fecha: v.fecha, l, kg: kgDe(l), reps: Number(l.reps), val: val(l), origen: v.origen };
+  }
+  function delta(a, b) {
+    const u = uniDe(b.l), f = u === 'lb' ? LB : 1, s = b.l.notas === 'segundos';
+    if (!!a.kg !== !!b.kg) return { t: b.kg ? 'sube' : 'igual', pct: null, txt: b.kg ? `ahora con ${num(Number(b.l.peso))} ${u}` : 'ahora sin peso' };
+    const pct = a.val ? b.val / a.val - 1 : 0, dk = (b.kg - a.kg) / f, dr = b.reps - a.reps, hk = Math.abs(dk) >= (uniDe(a.l) === u ? 0.05 : 1);
+    const reps = `${dr > 0 ? '+' : '−'}${Math.abs(dr)} ${s ? 's' : Math.abs(dr) === 1 ? 'rep' : 'reps'}`, t = pct > 0.01 ? 'sube' : pct < -0.035 ? 'baja' : 'igual';
+    const p = [hk ? `${dk > 0 ? '+' : '−'}${num(Math.abs(dk))} ${u}` : '', dr && (!hk || dr < 0 === dk > 0 || !dk) ? reps : ''].filter(Boolean);
+    return { t, pct, txt: p.join(', ') || 'igual' };
+  }
+  window.prgPanorama = (veces) => {
+    if (!veces || veces.length < 2) return null;
+    const T = veces.map(topeDe), n = T.length, z = T[n - 1], max = (l) => l.reduce((m, x) => (x.val >= m.val ? x : m));
+    const ini = T[0], rec = T.slice(Math.max(1, n - 3)).filter(x => diasE(x.fecha, z.fecha) <= 21), hoy = max(rec);
+    const ven = T.slice(1, n - rec.length).filter(x => { const d = diasE(x.fecha, z.fecha); return d >= 18 && d <= 45; });
+    const sem = ven.length ? max(ven) : null, top = max(T), pri = T.find(x => x.val >= top.val * 0.995);
+    const P = { T, ini, sem, hoy, ult: z, ant: T[n - 2], n, semanas: Math.max(1, Math.round(diasE(ini.fecha, z.fecha) / 7)), dIni: delta(ini, hoy), dSem: sem ? delta(sem, hoy) : null, dUlt: delta(T[n - 2], z), semSem: sem ? Math.max(1, Math.round(diasE(sem.fecha, z.fecha) / 7)) : 0,
+      quieto: Math.round(diasE(pri.fecha, z.fecha) / 7) };
+    const s = (x) => (x === 1 ? '1 semana' : `${x} semanas`), I = P.dIni, S = P.dSem;
+    const gano = `<b>${I.txt}</b> desde que empezó`;
+    P.frase = I.t === 'baja' ? `Está por debajo de como empezó (${I.txt}). Pregúntale si algo le molesta o si cambió la técnica.`
+      : I.t === 'igual' ? (P.semanas < 4 ? 'Está igual que cuando empezó, pero lleva poco tiempo: dale unas semanas.' : `Está igual que cuando empezó, hace ${s(P.semanas)}. Toca cambiarle algo.`)
+      : S && S.t === 'baja' ? `Sigue mejor que al empezar (${gano}), pero en las últimas semanas bajó (${S.txt}).`
+      : S && S.t === 'igual' ? (P.quieto >= 5 ? `Subió ${gano}, pero lleva ${s(P.quieto)} en lo mismo. Ya toca moverle algo.` : `Subió ${gano}. Estas semanas se mantiene, y es normal: no se sube cada semana.`)
+      : S ? `Va subiendo: ${gano} y <b>${S.txt}</b> en las últimas ${s(P.semSem)}.` : `Va subiendo: ${gano}, en ${s(P.semanas)}.`;
+    return P;
+  };
+  const FL = { sube: '▲ ', baja: '▼ ', igual: '' }, topeTxt = (x, u) => (x.kg ? `${num(Number(x.l.peso))}${u ? ` ${uniDe(x.l)}` : ''} × ${x.reps}` : `${x.reps}${x.l.notas === 'segundos' ? ' s' : ' reps'}`);
+  const dHTML = (d) => `<b class="prg-${d.t}">${FL[d.t]}${d.txt === 'igual' ? 'Igual' : d.txt}</b>`;
+  // Toda su historia en una línea: un punto por cada vez, con el primero y el último escritos.
+  function lineaHTML(P) {
+    const W = 560, H = 92, x0 = 8, x1 = W - 8, y0 = 26, y1 = 70, v = P.T.map(x => x.val), mn = Math.min(...v), mx = Math.max(...v), tot = Math.max(1, diasE(P.ini.fecha, P.ult.fecha));
+    const X = (t) => x0 + (diasE(P.ini.fecha, t.fecha) / tot) * (x1 - x0), Y = (t) => (mx === mn ? (y0 + y1) / 2 : y1 - ((t.val - mn) / (mx - mn)) * (y1 - y0));
+    const pts = P.T.map(t => [X(t), Y(t)]);
+    return `<svg class="prg-ln" viewBox="0 0 ${W} ${H}" role="img" aria-label="Su mejor serie de cada día, del ${corta(P.ini.fecha)} al ${corta(P.ult.fecha)}"><line x1="${x0}" x2="${x1}" y1="${pts[0][1].toFixed(1)}" y2="${pts[0][1].toFixed(1)}" stroke="#DAD6CC" stroke-width="1" stroke-dasharray="3 4"/>
+      <polyline points="${pts.map(p => p.map(z => z.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#5F6670" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${P.T.map((t, i) => `<circle cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="${i === P.n - 1 ? 5 : 3.5}" fill="${i === P.n - 1 ? '#1F1F1F' : '#5F6670'}" stroke="#fff" stroke-width="1.5"><title>${corta(t.fecha)}: ${topeTxt(t, true)}</title></circle>`).join('')}
+      <text x="${x0}" y="${(pts[0][1] - 11).toFixed(1)}">${topeTxt(P.ini)}</text><text x="${x1}" y="${(pts[P.n - 1][1] - 12).toFixed(1)}" text-anchor="end" class="u">${topeTxt(P.ult)}</text>
+      <text x="${x0}" y="${H - 2}" class="f">${corta(P.ini.fecha)}</text><text x="${x1}" y="${H - 2}" text-anchor="end" class="f">${corta(P.ult.fecha)}</text></svg>`;
+  }
+  window.prgPanoramaHTML = (veces, { frase = true } = {}) => {
+    const P = prgPanorama(veces); if (!P) return '';
+    const col = (k, t, d, sub) => `<div data-prg-pan="${k}"><span>${t}</span>${d ? dHTML(d) : '<b class="prg-no">—</b>'}<small>${sub}</small></div>`;
+    const pc = (d) => (d.pct != null && Math.abs(d.pct) >= 0.01 ? ` (${d.pct > 0 ? '+' : '−'}${Math.round(Math.abs(d.pct) * 100)} %)` : '');
+    return `<div class="prg-pan" data-prg-panorama>${frase ? `<p>${P.frase}</p>` : ''}<div class="prg-3">
+      ${col('inicio', `Desde que empezó (${P.semanas === 1 ? '1 semana' : `${P.semanas} semanas`})`, P.dIni, `${topeTxt(P.ini)} → ${topeTxt(P.hoy)}${pc(P.dIni)}`)}
+      ${col('semanas', 'Últimas 4 semanas', P.dSem, P.dSem ? `${topeTxt(P.sem)} (${corta(P.sem.fecha)}) → ${topeTxt(P.hoy)}` : 'Sin registros de hace un mes')}
+      ${col('ultima', 'La última vez', P.dUlt, `${topeTxt(P.ant)} (${corta(P.ant.fecha)}) → ${topeTxt(P.ult)}`)}</div>${P.n > 2 ? lineaHTML(P) : ''}</div>`;
+  };
+
   const ICO = { sube: '▲ ', baja: '▼ ', igual: '= ', ajuste: '', nueva: '' };
   const serieTxt = (l, unidadEnCelda) => {
     const r = l.notas === 'segundos' ? `${l.reps} s` : l.reps;
@@ -103,7 +161,7 @@
       }).join('')}</tr>`;
     };
     return `<div class="prg-w"><table class="prg-t${compacta ? ' prg-c' : ''}" data-prg-tabla>
-      <thead><tr><th>${mezcla || !unidades.length ? '' : `${unidades[0]}${compacta ? '' : ' × reps'}`}</th>${veces.map((v, i) => `<th${cl(i)}>${corta(v.fecha)}${v.origen === 'importada' ? '<small>app anterior</small>' : ''}</th>`).join('')}</tr></thead>
+      <thead><tr><th>${mezcla || !unidades.length ? '' : `${unidades[0]}${compacta ? '' : ' × reps'}`}</th>${veces.map((v, i) => `<th${cl(i)}>${corta(v.fecha)}${v.empezo ? '<small>empezó</small>' : v.origen === 'importada' ? '<small>app anterior</small>' : ''}</th>`).join('')}</tr></thead>
       <tbody>${claves(veces).map(fila).join('')}</tbody>
       <tfoot><tr data-prg-prom><th scope="row">${compacta ? 'Prom.' : 'Promedio'}</th>${veces.map((v, i) => compacta ? `<td${cl(i)}><b>${v.prom.peso ? `${num(v.prom.peso)}${mezcla ? ` ${v.prom.u}` : ''} <i>×</i> ` : ''}${num(v.prom.reps)}${v.prom.seg ? ' s' : v.prom.peso ? '' : ' reps'}</b></td>` : `<td${cl(i)}><b>${v.prom.peso ? `${num(v.prom.peso)} ${v.prom.u}` : `${num(v.prom.reps)} ${v.prom.seg ? 's' : 'reps'}`}</b>${v.prom.peso ? `<span>${num(v.prom.reps)} ${v.prom.seg ? 's' : 'reps'}</span>` : ''}</td>`).join('')}</tr>
       ${compacta ? '' : `<tr><th scope="row">Subió en</th>${veces.map((v, i) => `<td${cl(i)}>${v.de ? `${v.sube} de ${v.de} serie${v.de === 1 ? '' : 's'}` : '—'}</td>`).join('')}</tr>`}</tfoot>
@@ -132,7 +190,9 @@
   window.prgNotaHTML = (datos, clienteId, ejercicioId) => {
     const v = prgVeces(datos, ejercicioId);
     if (!v.length) return '';
-    return `<div class="prg-nota" data-prg-nota>${prgTablaHTML(v.slice(-3), { compacta: true })}</div>`;
+    const P = v.length > 3 ? prgPanorama(v) : null;
+    const pan = P ? `<div class="prg-pc" data-prg-nota-pan title="Empezó con ${topeTxt(P.ini)}; ahora ${topeTxt(P.hoy)}">Desde el ${corta(P.ini.fecha)} ${dHTML(P.dIni)}${P.dSem ? ` · 4 sem. ${dHTML(P.dSem)}` : ''}</div>` : '';
+    return `<div class="prg-nota" data-prg-nota>${pan}${prgTablaHTML(v.slice(-3), { compacta: true })}</div>`;
   };
   // Va debajo de la sugerencia: con más de 3 veces, la tabla completa.
   window.prgTodasHTML = (datos, clienteId, ejercicioId) => {
@@ -142,7 +202,7 @@
   window.prgVerTodas = async (clienteId, ejercicioId) => {
     const d = await asiDatos(clienteId);
     const v = prgVeces(d, ejercicioId);
-    openModal(modalShell(esc(nombreDe(d, ejercicioId)), `<div data-prg-modal>${prgTablaHTML(v)}${resumen(v)}</div>`), { wide: true });
+    openModal(modalShell(esc(nombreDe(d, ejercicioId)), `<div data-prg-modal>${prgPanoramaHTML(v)}${prgTablaHTML(v)}${resumen(v)}</div>`), { wide: true });
     alFinal(document.querySelector('[data-prg-modal]'));
   };
 
@@ -197,6 +257,7 @@
       <div class="prg-h"><b class="prg-n" data-prg-nombre>${esc(nombreDe(d, _p.id))}</b>
         ${_p.semana.length > 1 ? `<span class="prg-nav"><button type="button" class="prg-b" data-prg-ant onclick="prgMover(-1)">‹ Anterior</button><button type="button" class="prg-b" data-prg-sig onclick="prgMover(1)">Siguiente ›</button>${i >= 0 ? `<span class="prg-m">${i + 1} de ${_p.semana.length}</span>` : ''}</span>` : ''}</div>
       ${pr ? `<div class="prg-m">Le mandaste ${esc(pr.series || '?')} series de ${esc(pr.reps || '?')}${/^\s*\d+(\s*-\s*\d+)?\s*$/.test(String(pr.reps || '')) ? ' reps' : ''}${fPr ? ` · ${esc(fPr.nombre)}` : ''}</div>` : ''}
+      ${prgPanoramaHTML(todas)}
       <div class="em-tabs prg-tabs">${vistas.map(([k, t]) => `<button type="button" class="${k === sel[0] ? 'on' : ''}" data-prg-vista="${k}" onclick="prgVista('${k}')">${t}</button>`).join('')}</div>
       ${sel[2].length ? prgTablaHTML(sel[2]) + resumen(sel[2]) : '<div class="es-vacio">Todavía no registra series con reps de este ejercicio.</div>'}
       ${otros.size ? `<label class="prg-otros prg-m">Ver otro ejercicio <select data-prg-otro onchange="prgElegir(this.value)"><optgroup label="Esta semana">${_p.semana.map(k => opt(k, nombreDe(d, k))).join('')}</optgroup><optgroup label="Los demás que ha hecho">${[...otros].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => opt(k, n)).join('')}</optgroup></select></label>` : ''}`;
@@ -238,6 +299,13 @@
     .prg-t td .prg-sube,.prg-r .prg-sube{color:#2F7A45}.prg-t td .prg-baja,.prg-r .prg-baja{color:#C2392C}.prg-t td .prg-no{color:#8B877F}
     .prg-r{margin-top:12px;font-size:15px;line-height:1.5;color:#1F1F1F}
     .prg-otros{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}.prg-otros select{max-width:320px;width:auto}
+    .prg-pan{margin:14px 0 6px}#view .prg-pan p,#modal-box .prg-pan p{margin:0 0 12px;font-size:15.5px;line-height:1.45;color:#1F1F1F}
+    .prg-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 22px}.prg-3>div{border-top:2px solid #1F1F1F;padding-top:8px;min-width:0}.prg-3>div+div{border-top-color:#DAD6CC}
+    .prg-3 span{display:block;font-size:14px;color:#55534E}.prg-3 b{display:block;font-size:19px;font-weight:700;line-height:1.3;color:#1F1F1F;font-variant-numeric:tabular-nums}#view .prg-3 small,#modal-box .prg-3 small{display:block;font-size:14px;color:#55534E;line-height:1.35;font-variant-numeric:tabular-nums}
+    .prg-3 .prg-sube,.prg-pc .prg-sube{color:#2F7A45!important}.prg-3 .prg-baja,.prg-pc .prg-baja{color:#B4442F!important}.prg-3 .prg-no{color:#8B877F}
+    .prg-ln{display:block;width:100%;max-width:620px;height:auto;margin:16px 0 18px;overflow:visible}.prg-ln text{font:600 13.5px Figtree,sans-serif;fill:#55534E}.prg-ln .u{fill:#1F1F1F;font-weight:700}.prg-ln .f{font-weight:500;fill:#6E6A63}
+    @media (max-width:600px){.prg-3{grid-template-columns:minmax(0,1fr);gap:10px}.prg-ln text{font-size:18px}}
+    #view .prg-pc,.prg-pc{font-size:14px;line-height:18px;color:#55534E;margin:0}.prg-pc b{color:#1F1F1F;font-weight:700}
     .prg-nota{margin-top:4px}.prg-c th,#view .prg-c th,html body.estilo-p.crm-orden #view table.prg-c thead tr th,#view table.prg-c tr>th{padding:2px 3px!important;font-size:13px!important;line-height:18px!important;height:auto!important;letter-spacing:0!important}.prg-c td,#view table.prg-c tbody td,#view table.prg-c tfoot td{padding:2px 3px!important;font-size:14px!important;line-height:18px!important}
     .prg-c th:first-child{padding-left:0!important}
     #view .prg-c td b,#view .prg-c td span{display:inline;font-size:14px!important;line-height:18px!important;letter-spacing:-.01em}#view .prg-c td span{margin-left:3px;font-size:13px!important}#view .prg-c td b i{margin:0 -2px}#view .prg-c svg{width:9px!important;height:9px!important}#view .prg-lk{padding:2px 0;font-size:13.5px!important}

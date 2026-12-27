@@ -191,7 +191,7 @@
   }
 
   // ── 2. Cómo progresa ────────────────────────────────────────────────────
-  const EST = { record: ['Récord', 'v'], subio: ['Subió', 'v'], estancado: ['Estancado', 'n'], bajo: ['Bajó', 'r'], salta: ['Lo salta', 'r'], igual: ['Igual', 'g'], pocos: ['Pocos datos', 'g'] };
+  const EST = { record: ['Récord', 'v'], subio: ['Subió', 'v'], estancado: ['Estancado', 'n'], bajo: ['Bajó', 'r'], salta: ['Lo salta', 'r'], igual: ['Se mantiene', 'g'], pocos: ['Pocos datos', 'g'] };
   const ORDEN = Object.keys(EST);
   async function armarEjercicios(d) {
     const nom = new Map();
@@ -213,36 +213,46 @@
       const pr = (d.lineas || []).filter(l => l.ejercicio_id === a.id && fase && faseDe.get(l.rutina_id) === fase.id)[0] || null;
       const u = a.puntos[a.puntos.length - 1];
       if (!pr && !(u && entre(u.fecha, hoy) <= 45)) continue;
-      const veces = prgVeces(d, a.id), v = veces[veces.length - 1];
+      const veces = prgVeces(d, a.id), pan = prgPanorama(veces), mov = pan ? (pan.dSem || pan.dIni).t : '';
       // Movilidad y calentamiento (1 serie, sin peso) van aparte: no se progresan.
       const suave = !a.puntos.some(p => p.kg > 0) && Number((pr || a.presc || {}).series || 0) < 2;
       const est = a.salto ? 'salta' : a.puntos.length < 2 ? 'pocos' : a.tendencia === 'sube' ? 'record' : a.tendencia === 'estancado' ? 'estancado'
-        : v && v.sube > v.baja ? 'subio' : a.tendencia === 'baja' || (v && v.baja > v.sube) ? 'bajo' : 'igual';
+        : mov === 'sube' ? 'subio' : mov === 'baja' ? 'bajo' : 'igual';   // contra hace 4 semanas, no contra la vez anterior
       const mejor = a.puntos.length ? a.puntos.reduce((m, p) => (p.valor > m.valor ? p : m)) : null;
-      const rec = a.puntos.slice(-6), pri = rec[0];
       // En este ciclo: cuántas veces lo hizo de las que le tocaba, y por qué faltó.
       const suyas = new Set((d.lineas || []).filter(l => l.ejercicio_id === a.id && fase && faseDe.get(l.rutina_id) === fase.id).map(l => l.rutina_id));
       const enC = C ? veces.filter(z => dia10(z.fecha) >= C.ini && dia10(z.fecha) <= C.fin).length : 0;
       const toco = C ? C.dias.filter(z => conto(z) && suyas.has(z.plan.id)).length : 0, rutH = C ? C.dias.flatMap(z => z.ses).filter(z => suyas.has(z.rutina_id)).length : 0;
       const ciclo = pr && C ? { hizo: enC, de: Math.max(toco, enC), sinRut: Math.max(0, toco - Math.max(rutH, enC)), salto: Math.max(0, rutH - enC) } : null;
-      out.push({ id: String(a.id), ej: media.get(a.id) || ej, ciclo, a, pr, veces, suave, est, mejor, nombre: entNombres(ej).grande || ej.nombre, sug: asiSugerencia(a, pr),
-        dkg: u && pri && u.kg && pri.kg ? u.kg - pri.kg : 0, drep: u && pri ? u.reps - pri.reps : 0, pct: u && pri && pri.valor ? u.valor / pri.valor - 1 : 0 });
+      out.push({ id: String(a.id), ej: media.get(a.id) || ej, ciclo, a, pr, veces, suave, est, mejor, nombre: entNombres(ej).grande || ej.nombre, sug: asiSugerencia(a, pr), pan, pct: pan && pan.dIni.pct != null ? pan.dIni.pct : 0 });
     }
     return out.sort((x, y) => ORDEN.indexOf(x.est) - ORDEN.indexOf(y.est) || y.pct - x.pct || x.nombre.localeCompare(y.nombre));
   }
   const chispa = (a) => {
-    const v = a.puntos.slice(-6).map(p => p.valor); if (v.length < 2) return '<span class="se-sp"></span>';
+    const v = a.puntos.slice(-12).map(p => p.valor); if (v.length < 2) return '<span class="se-sp"></span>';
     const mn = Math.min(...v), mx = Math.max(...v), y = (x) => 20 - ((x - mn) / (mx - mn || 1)) * 16, x = (i) => 3 + i * (54 / (v.length - 1));
     return `<svg class="se-sp" viewBox="0 0 60 24" aria-hidden="true"><polyline points="${v.map((p, i) => `${x(i).toFixed(1)},${(mx === mn ? 12 : y(p)).toFixed(1)}`).join(' ')}" fill="none" stroke="#5F6670" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x(v.length - 1)}" cy="${mx === mn ? 12 : y(v[v.length - 1])}" r="3" fill="#1F1F1F"/></svg>`;
   };
   const tag = (e) => `<span class="se-tag se-t-${EST[e][1]}">${EST[e][0]}</span>`;
-  const ultTxt = (x) => { const p = x.a.puntos[x.a.puntos.length - 1]; return p ? `${p.kg ? `${num(p.kg)} kg × ${p.reps}` : `${p.reps} reps`} · ${corta(p.fecha)}` : 'Sin registros'; };
+  const ultTxt = (x) => { const p = x.a.puntos[x.a.puntos.length - 1]; const I = x.pan && x.pan.dIni; return p ? `${p.kg ? `${num(p.kg)} kg × ${p.reps}` : `${p.reps} reps`}${I ? ` · <span class="${I.t === 'sube' ? 'se-v' : I.t === 'baja' ? 'se-r' : ''}">${I.t === 'sube' ? '▲ ' : I.t === 'baja' ? '▼ ' : ''}${I.txt}</span> desde el ${corta(x.pan.ini.fecha)}` : ` · ${corta(p.fecha)}`}` : 'Sin registros'; };
+  // Todos sus ejercicios juntos: desde que empezó, las últimas 4 semanas y la última vez.
+  const sum = (l) => l.reduce((a, b) => a + b, 0);
+  function totales(es) {
+    const P = es.map(x => x.pan).filter(Boolean), t = (k) => { const l = P.map(p => p[k]).filter(Boolean), q = l.map(d => d.pct).filter(v => v != null); return { de: l.length, n: l.filter(d => d.t === 'sube').length, b: l.filter(d => d.t === 'baja').length, pct: q.length ? sum(q) / q.length : 0 }; };
+    return { ini: t('dIni'), sem: t('dSem'), ult: t('dUlt'), semanas: Math.max(1, ...P.map(p => p.semanas)) };
+  }
+  function totalesHTML(es) {
+    const R = totales(es); if (!R.ini.de) return '';
+    const c = (k, t, r) => { const v = Math.round(r.pct * 100); return `<div data-se-tot="${k}"><span>${t}</span><b class="${v > 0 ? 'prg-sube' : v < 0 ? 'prg-baja' : ''}">${r.de ? (v > 0 ? `▲ +${v} %` : v < 0 ? `▼ −${-v} %` : 'Igual') : '—'}</b><small>${r.de ? `subió en ${r.n} de ${r.de}${r.b ? `, bajó en ${r.b}` : ''}` : 'Sin registros de hace un mes'}</small></div>`; };
+    return `<div class="prg-3 se-tot" data-se-totales title="Fuerza estimada con el peso y las reps de su mejor serie">${c('ini', 'Fuerza desde que empezó', R.ini)}${c('sem', 'Últimas 4 semanas', R.sem)}${c('ult', 'La última vez', R.ult)}</div>`;
+  }
   function lecturaFuerza(es) {
     const de = (k) => es.filter(x => x.est === k), con = es.filter(x => x.a.puntos.length >= 2);
     if (!con.length) return 'Todavía no hay dos registros del mismo ejercicio para comparar.';
-    const suben = de('record').length + de('subio').length, top = de('record').concat(de('subio')).sort((a, b) => b.pct - a.pct)[0];
-    const p = [`Mejora en ${suben} de ${con.length} ejercicios${top ? `; el que más, <b>${esc(top.nombre)}</b>${top.dkg > 0 ? ` (+${num(top.dkg)} kg en sus últimas ${Math.min(6, top.a.puntos.length)} veces)` : top.drep > 0 ? ` (+${top.drep} reps)` : ''}` : ''}.`];
-    if (de('estancado').length) p.push(`${de('estancado').length === 1 ? 'Está estancado' : 'Están estancados'}: <b>${esc(lista(de('estancado').slice(0, 3).map(x => x.nombre)))}</b>.`);
+    const R = totales(es), top = con.filter(x => x.est !== 'estancado' && x.pan && x.pan.dIni.t === 'sube').sort((a, b) => b.pct - a.pct)[0];
+    const p = [R.ini.pct >= 0.01 ? `Está <b>${Math.round(R.ini.pct * 100)} % más fuerte</b> que cuando empezó, hace ${R.semanas} ${R.semanas === 1 ? 'semana' : 'semanas'}${top ? `. Lo que más subió: <b>${esc(top.nombre)}</b> (${top.pan.dIni.txt})` : ''}.` : `Está casi igual que cuando empezó, hace ${R.semanas} ${R.semanas === 1 ? 'semana' : 'semanas'}.`];
+    if (R.sem.de && R.ini.pct >= 0.01) p.push(R.sem.n ? `En las últimas 4 semanas subió en ${R.sem.n} de ${R.sem.de}.` : 'En las últimas 4 semanas se mantuvo.');
+    if (de('estancado').length) p.push(`${de('estancado').length === 1 ? 'Lleva' : 'Llevan'} 4 semanas o más sin subir: <b>${esc(lista(de('estancado').slice(0, 3).map(x => x.nombre)))}</b>.`);
     if (de('salta').length) p.push(`Se salta <b>${esc(lista(de('salta').slice(0, 2).map(x => x.nombre)))}</b>.`);
     const v = es.map(x => (vid(x) || {}).estado), n = (k) => v.filter(z => z === k).length;
     const tv = [n('recibido') ? `<b>${n('recibido')} por revisar</b>` : '', n('pedido') ? `${n('pedido')} por llegar` : ''].filter(Boolean);
@@ -296,7 +306,7 @@
     if (!ver.some(x => x.id === _t.id)) _t.id = (ver[0] || pri[0] || sua[0]).id;
     const f = (k, t, n) => `<button type="button" class="${_t.filtro === k ? 'on' : ''}" data-se-filtro="${k}" onclick="seFiltro('${k}')">${t} <i>${n}</i></button>`;
     const prev = caja.querySelector('.se-lista'), y = prev ? prev.scrollTop : 0;
-    caja.innerHTML = `${cab('Cómo progresa', lecturaFuerza(pri))}
+    caja.innerHTML = `${cab('Cómo progresa', lecturaFuerza(pri))}${totalesHTML(pri)}
       <div class="se-fil">${f('todos', 'Todos', pri.length)}${cuenta.map(([k, n]) => f(k, EST[k][0], n)).join('')}${sua.length ? f('suave', 'Movilidad y calentamiento', sua.length) : ''}</div>
       <div class="se-g2"><div class="se-lista">${ver.map(x => `<div class="se-ej${x.id === _t.id ? ' on' : ''}">${mini(x)}<button type="button" class="se-ej-b" data-se-ej="${esc(x.id)}" onclick="seEj('${esc(x.id)}')"><span class="se-ej-n"><b>${esc(x.nombre)}</b><small>${ultTxt(x)}</small>${bajo(x) ? `<small>${bajo(x)}</small>` : ''}</span>${chispa(x.a)}${tag(x.est)}</button></div>`).join('')}</div>
       <div class="se-ejd" data-se-ejd>${ejHTML(_t.ej.find(x => x.id === _t.id))}</div></div>`;
@@ -312,7 +322,8 @@
         <div class="se-dato"><b>Qué hacer</b><span data-se-que>${esc(x.sug.txt)}</span></div>
         <div class="se-dato" data-se-veces><b>${x.ciclo ? 'En este ciclo' : 'Veces'}</b><span>${cicloTxt(x)}</span></div>
         ${vidHTML(x)}</div></div>
-      ${x.veces.length ? prgTablaHTML(x.veces.slice(-4)) : '<div class="se-g">Todavía no registra series.</div>'}
+      ${prgPanoramaHTML(x.veces)}
+      ${x.veces.length ? prgTablaHTML(x.veces.length > 4 ? [{ ...x.veces[0], empezo: true }, ...x.veces.slice(-3)] : x.veces) : '<div class="se-g">Todavía no registra series.</div>'}
       ${x.veces.length > 4 ? `<button type="button" class="se-lk" onclick="prgVerTodas('${esc(_t.cid)}','${esc(x.id)}')">Ver sus ${x.veces.length} veces ›</button>` : ''}`;
   }
 
@@ -477,6 +488,7 @@
     .se-ej-b{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;padding:4px 0;font:inherit;text-align:left;cursor:pointer;color:#1F1F1F}
     #view .se .se-dia{margin-top:22px}.se-dh{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-bottom:10px}#view .se .se-dh h5{margin:0;font-size:16px;font-weight:700}.se-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px 24px}
     .se-di{display:flex;gap:12px;align-items:flex-start;min-width:0}.se-di>div{min-width:0}.se-di b{font-weight:600}.se-di em{font-style:normal;font-weight:600;font-size:14px;margin-left:6px;white-space:nowrap}#view .se .se-di small{display:flex;flex-wrap:wrap;gap:1px 12px;font-size:14px;color:#55534E;margin-top:2px}.se-di small b{color:#1F1F1F}
+    .se-tot{max-width:860px;margin:14px 0 18px}
     .se-mini{position:relative;flex:none;display:block;width:80px;aspect-ratio:16/9;border:0;border-radius:8px;overflow:hidden;background:#E6E3DC;padding:0}button.se-mini{cursor:pointer}.se-mini img{width:100%;height:100%;object-fit:cover;display:block}
     .se-mini i{position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:99px;background:rgba(31,31,31,.72);color:#fff;font-style:normal;font-size:10px;display:grid;place-items:center;padding-left:2px}button.se-mini:hover i{background:#1F1F1F}
     .se-mini-g{width:236px;border-radius:12px}.se-mini-g i{width:44px;height:44px;font-size:16px}.se-mini-no{display:grid;place-items:center;font-size:14px;color:#55534E;text-align:center;padding:8px}
