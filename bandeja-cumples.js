@@ -36,28 +36,22 @@ function bdcCuando(x) {
   return x.dias < 0 ? `Fue el ${dia}, hace ${-x.dias} días` : `El ${dia}, en ${x.dias} días`;
 }
 
-// { html, arriba }: arriba de todo si hay a quién felicitar.
-function bdcTarjeta(clientes, vistos) {
+// Los de ahora (hoy y los que se te pasaron), los que vienen y, debajo de la
+// lista, quién sigue o a quién le falta la fecha. Lo pinta la Bandeja.
+function bdcCasos(clientes, vistos) {
   const lista = bdcLista(clientes, fmt.hoy());
+  const caso = (x) => ({ k: x.id, clase: 'cumple', cliente_id: x.c.id, cliente: x.c.nombre, dias: x.dias, fecha: x.fecha,
+    linea: `${bdcCuando(x)}${x.edad ? ` · ${x.dias < 0 ? 'cumplió' : 'cumple'} ${x.edad}` : ''}`,
+    cuando: new Date(x.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }), attrs: `data-bdc="${x.c.id}" data-bdc-dias="${x.dias}"` });
   // Primero los de hoy; después los que se te pasaron.
-  const ahora = lista.filter(x => x.dias <= 0 && !vistos.has(x.id)).sort((a, b) => b.dias - a.dias);
-  const vienen = lista.filter(x => x.dias > 0 && x.dias <= BDC_DIAS);
+  const ahora = lista.filter(x => x.dias <= 0 && !vistos.has(x.id)).sort((a, b) => b.dias - a.dias).map(caso);
+  const vienen = lista.filter(x => x.dias > 0 && x.dias <= BDC_DIAS).map(caso);
   const prox = lista.find(x => x.dias > BDC_DIAS);
   const sin = (clientes || []).filter(c => c.estado !== 'finalizado' && !c.fecha_nacimiento);
-  const fila = (x) => `
-    <div class="bdc-f" data-bdc="${x.c.id}" data-bdc-dias="${x.dias}">
-      <div class="bdc-q"><b>${escapeHtml(x.c.nombre)}</b><span class="${x.dias <= 0 ? 'on' : ''}">${bdcCuando(x)}${x.edad ? ` · ${x.dias < 0 ? 'cumplió' : 'cumple'} ${x.edad}` : ''}</span></div>
-      ${x.dias <= 0 ? `<button class="btn btn-primary btn-sm" data-bdc-copiar onclick="bdcCopiar('${x.c.id}')">Copiar felicitación</button>
-      <button class="btn btn-secondary btn-sm" data-bdc-listo onclick="bdjListo('${x.id}')">Ya felicité</button>` : ''}
-    </div>`;
-  const html = `<div class="card mb-4" data-bdj-cumples${ahora.length ? ' style="border:1px solid #F2C94C"' : ''}>
-      <h3 class="font-bold text-slate-900">Cumpleaños</h3>
-      ${ahora.map(fila).join('')}${vienen.map(fila).join('')}
-      ${!ahora.length && !vienen.length ? `<p class="bdc-p">${prox ? `Nadie en los próximos ${BDC_DIAS} días. El próximo es ${escapeHtml(prox.c.nombre)}, el ${new Date(prox.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}.` : 'Ningún cliente tiene su fecha de nacimiento.'}</p>` : ''}
+  const pie = `${!ahora.length && !vienen.length ? `<p class="hj-nada">${prox ? `Nadie en los próximos ${BDC_DIAS} días. El próximo es ${escapeHtml(prox.c.nombre)}, el ${new Date(prox.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}.` : 'Ningún cliente tiene su fecha de nacimiento.'}</p>` : ''}
       ${sin.length ? `<details class="bdc-s" data-bdc-sin><summary>A ${sin.length} ${sin.length === 1 ? 'le' : 'les'} falta la fecha de nacimiento</summary>
-        <div>${sin.map(c => `<button type="button" class="btn btn-secondary btn-sm" onclick="editarCliente('${c.id}')">${escapeHtml(c.nombre)}</button>`).join('')}</div></details>` : ''}
-    </div>`;
-  return { html, arriba: ahora.length > 0 };
+        <div>${sin.map(c => `<button type="button" class="hj-b c" onclick="editarCliente('${c.id}')">${escapeHtml(c.nombre)}</button>`).join('')}</div></details>` : ''}`;
+  return { ahora, vienen, pie: pie.trim() };
 }
 
 window.bdcCopiar = async (id) => {
@@ -75,13 +69,7 @@ window.bdcCopiar = async (id) => {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  .bdc-f{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-top:1px solid #EFECE5}
-  h3 + .bdc-f{border-top:0}
-  .bdc-q{min-width:min(100%,360px);margin-right:10px}
-  .bdc-q b{display:block;font-size:15px;color:#1F1F1F}
-  .bdc-q span{font-size:13.5px;color:#6E6A63}.bdc-q span.on{color:#A8480F;font-weight:600}
-  .bdc-p{font-size:14px;color:#6E6A63;margin-top:4px}
-  .bdc-s{margin-top:8px;font-size:13.5px;color:#6E6A63}.bdc-s summary{cursor:pointer;color:#2F6CC4;font-weight:600}
+  .bdc-s{margin-top:8px;font-size:15px;color:#55534E}.bdc-s summary{cursor:pointer;color:#2F6CC4;font-weight:600}
   .bdc-s div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   `;
   document.head.appendChild(s);

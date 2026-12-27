@@ -204,26 +204,31 @@ window.ccElegir = (k) => {
   if (t) t.placeholder = k === 'puntual' ? 'Ej.: Hoy baja a 55 kg y acorta un poco el recorrido.' : 'Ej.: Baja la barra controlada (2 s) y codos a 45°.';
 };
 
+// Guarda y envía un comentario a un ejercicio. La usan la ventana y la Bandeja.
+async function ccEnviarA(a, texto, tipo) {
+  const ahora = new Date().toISOString();
+  // Uno solo «siempre presente» por ejercicio: el anterior se quita (no se borra).
+  const previo = tipo === 'siempre' ? ccSiempre(ccDe(a.cliente_id, a.ejercicio_id)) : null;
+  const fila = { cliente_id: String(a.cliente_id), ejercicio_id: a.ejercicio_id, rutina_id: String(a.rutina_id || ''), rutina_ejercicio_id: String(a.rutina_ejercicio_id || ''), tipo, texto: String(texto).slice(0, 600) };
+  const { error } = await sb.from('comentarios_coach').insert(fila);
+  if (error) { toast(/does not exist|relation/.test(error.message || '') ? 'Falta correr migraciones/comentarios-coach.sql en Supabase' : error.message); return false; }
+  if (previo) await sb.from('comentarios_coach').update({ quitado_en: ahora }).eq('id', previo.id).then(() => {}, () => {});
+  // El puntual avisa al teléfono al momento (si el cliente tiene push y no
+  // apagó los avisos de su coach). El «siempre presente» no suena: es de
+  // referencia, no una conversación.
+  const aviso = tipo === 'puntual' ? await ccAvisarTelefono(a, texto) : null;
+  toast(tipo === 'puntual'
+    ? `Enviado: le saldrá el circulito en el ejercicio${aviso === true ? ' · aviso al teléfono enviado' : aviso === 'apagado' ? ' · tiene los avisos del coach apagados' : aviso === false ? ' · sin push activo en su app' : ''}`
+    : 'Listo: queda fijo en su tarjeta del ejercicio');
+  await ccCargar(a.cliente_id, [a.ejercicio_id]).catch(() => {});
+  return true;
+}
 window.ccEnviar = async () => {
   const a = _cc.abierto;
   const t = document.getElementById('cc-texto');
   const texto = String(t && t.value || '').trim().slice(0, 600);
   if (!a || !texto) return toast('Escribe el comentario');
-  const ahora = new Date().toISOString();
-  // Uno solo «siempre presente» por ejercicio: el anterior se quita (no se borra).
-  const previo = _cc.tipo === 'siempre' ? ccSiempre(ccDe(a.cliente_id, a.ejercicio_id)) : null;
-  const fila = { cliente_id: String(a.cliente_id), ejercicio_id: a.ejercicio_id, rutina_id: String(a.rutina_id || ''), rutina_ejercicio_id: String(a.rutina_ejercicio_id || ''), tipo: _cc.tipo, texto };
-  const { error } = await sb.from('comentarios_coach').insert(fila);
-  if (error) { toast(/does not exist|relation/.test(error.message || '') ? 'Falta correr migraciones/comentarios-coach.sql en Supabase' : error.message); return; }
-  if (previo) await sb.from('comentarios_coach').update({ quitado_en: ahora }).eq('id', previo.id).then(() => {}, () => {});
-  // El puntual avisa al teléfono al momento (si el cliente tiene push y no
-  // apagó los avisos de su coach). El «siempre presente» no suena: es de
-  // referencia, no una conversación.
-  const aviso = _cc.tipo === 'puntual' ? await ccAvisarTelefono(a, texto) : null;
-  toast(_cc.tipo === 'puntual'
-    ? `Enviado: le saldrá el circulito en el ejercicio${aviso === true ? ' · aviso al teléfono enviado' : aviso === 'apagado' ? ' · tiene los avisos del coach apagados' : aviso === false ? ' · sin push activo en su app' : ''}`
-    : 'Listo: queda fijo en su tarjeta del ejercicio');
-  await ccCargar(a.cliente_id, [a.ejercicio_id]).catch(() => {});
+  if (!await ccEnviarA(a, texto, _cc.tipo)) return;
   ccPintarVentana(); ccPintarFilas(); ccBandejaAlDia();
 };
 

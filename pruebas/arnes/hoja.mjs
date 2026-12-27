@@ -10,3 +10,12 @@ export const detalleDe = async (p, c) => {
   await d.waitFor({ timeout: 5000 });
   return d;
 };
+// Bandeja: el detalle de un caso (`nota:id`, `cliente|día`, `cumple:…`).
+export const casoBdj = async (p, k) => {
+  const d = p.locator(`[data-bdj-det="${k}"]`);
+  if (await d.count() && await d.isVisible()) return d;
+  await cerrarDetalle(p);
+  await p.locator(`[data-bdj-k="${k}"]`).first().click();
+  await d.waitFor({ timeout: 5000 });
+  return d;
+};

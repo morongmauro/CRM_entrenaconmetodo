@@ -69,15 +69,18 @@ ok('salen: el de hoy, el que pasó y los próximos 7 días, en orden', (await id
 ok('dice cuándo y cuántos años', /Ana Prueba Hoy · cumple 34/.test(t) && /Bruno Prueba Fue el lunes, 21 de diciembre, hace 2 días · cumplió 38/.test(t) && /Carla Prueba Mañana/.test(t) && /Dario Prueba El lunes, 28 de diciembre, en 5 días/.test(t), t);
 ok('los finalizados no salen', !/Gina/.test(t));
 ok('va arriba de «Mensajes por responder»', await caja.evaluate(c => !!(c.compareDocumentPosition(document.querySelector('[data-bdj-mensajes]')) & 4)));
-ok('botones solo en hoy y los que pasaron', (await caja.locator('[data-bdc-listo]').count()) === 2);
+// Los botones van en el detalle (derecha) de quien tocas.
+const abrir = async (id) => { await caja.locator(`[data-bdc="${id}"]`).click(); await p.waitForTimeout(200); return p.locator('[data-bdj-det]'); };
+const conBoton = []; for (const id of ['a', 'b', 'c', 'd']) if (await (await abrir(id)).locator('[data-bdc-listo]').count()) conBoton.push(id);
+ok('botones solo en hoy y los que pasaron', conBoton.join() === 'a,b', conBoton.join());
 ok('cuentan en el número de la Bandeja', /\(2\)/.test(await menu()), await menu());
 ok('dice a quién le falta la fecha', /A 1 le falta la fecha/.test(t), t);
 await p.screenshot({ path: path.join(CAPTURAS, 'bandeja-cumples.png') });
-await caja.locator('[data-bdc="a"] [data-bdc-copiar]').click(); await p.waitForTimeout(200);
+await (await abrir('a')).locator('[data-bdc-copiar]').click(); await p.waitForTimeout(200);
 const cop = await p.evaluate(() => navigator.clipboard.readText());
 ok('copia la felicitación con su trato', /^¡Feliz cumpleaños, Anita!/.test(cop), cop);
-await caja.locator('[data-bdc="a"] [data-bdc-listo]').click(); await p.waitForTimeout(700);
-await p.locator('[data-bdc="b"] [data-bdc-listo]').click(); await p.waitForTimeout(700);
+await p.locator('[data-bdj-det] [data-bdc-listo]').click(); await p.waitForTimeout(700);
+await (await abrir('b')).locator('[data-bdc-listo]').click(); await p.waitForTimeout(700);
 ok('«Ya felicité» los quita y baja el número', (await ids()) === 'c,d' && !/\(\d/.test(await menu()), (await ids()) + ' ' + await menu());
 ok('sin nadie por felicitar, baja', await caja.evaluate(c => !!(c.compareDocumentPosition(document.querySelector('[data-bdj-mensajes]')) & 2)));
 const puro = await p.evaluate(() => {

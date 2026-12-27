@@ -3,6 +3,7 @@
 //
 //   NODE_PATH=/ruta/node_modules TAILWIND_CSS=/ruta/tailwind.css node pruebas/notas-listas.mjs
 import { createRequire } from 'module';
+import { casoBdj, cerrarDetalle } from './arnes/hoja.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -119,46 +120,50 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   await p.waitForSelector('[data-bdj-mensajes]', { timeout: 15000 });
   // El mensaje de un ejercicio trae el preview de su video; el que no es de
   // un ejercicio, no. Al tocarlo se reproduce ahí mismo.
-  const vids = await p.evaluate(() => [...document.querySelectorAll('[data-bdj-mensajes] [data-bdj-video]')].map(v => v.closest('.flex.items-start').textContent));
+  const vids = [];
+  for (const k of await p.locator('[data-bdj-mensajes] [data-bdj-k]').evaluateAll(l => l.map(x => x.dataset.bdjK))) {
+    const d = await casoBdj(p, k); if (await d.locator('[data-bdj-video]').count()) vids.push(await d.innerText());
+  }
   ok(`${tag} · mensaje de un ejercicio: con el preview de su video (solo ese)`, vids.length === 1 && /máquina/.test(vids[0]), JSON.stringify(vids));
-  await p.waitForTimeout(400);
-  if (tag === 'ancho') await p.locator('[data-bdj-mensajes]').screenshot({ path: path.join(CAPTURAS, 'bandeja-video.png') });
+  await casoBdj(p, 'nota:n1'); await p.waitForTimeout(400);
+  if (tag === 'ancho') await p.locator('[data-bdj-det]').screenshot({ path: path.join(CAPTURAS, 'bandeja-video.png') });
   const antes = await p.evaluate(() => location.hash + '|' + document.querySelectorAll('[data-bdj-mensajes]').length);
   await p.locator('[data-bdj-video] button').first().click(); await p.waitForTimeout(500);
   ok(`${tag} · al tocarlo se reproduce ahí mismo (sin abrir la ficha)`, (await p.locator('[data-bdj-video-play]').count()) === 1
     && antes === await p.evaluate(() => location.hash + '|' + document.querySelectorAll('[data-bdj-mensajes]').length));
-  if (tag === 'ancho') await p.locator('[data-bdj-mensajes]').screenshot({ path: path.join(CAPTURAS, 'bandeja-video-play.png') });
+  if (tag === 'ancho') await p.locator('[data-bdj-det]').screenshot({ path: path.join(CAPTURAS, 'bandeja-video-play.png') });
   await p.evaluate(() => bdjFiltro('nota'));
   await p.waitForSelector('[data-notas-pendientes]', { timeout: 10000 });
   const cuenta = () => p.evaluate(() => ({
-    pend: [...document.querySelectorAll('[data-notas-pendientes] .text-xs.text-slate-500')].map(x => x.textContent).join('|'),
-    nPend: document.querySelectorAll('[data-notas-pendientes] button').length,
-    nListas: document.querySelectorAll('[data-notas-listas] [data-nota-deshacer]').length,
+    nPend: document.querySelectorAll('[data-notas-pendientes] [data-bdj-k]').length,
+    nListas: document.querySelectorAll('[data-notas-listas] [data-bdj-k]').length,
     listas: document.querySelector('[data-notas-listas]')?.textContent || '',
     pendTxt: document.querySelector('[data-notas-pendientes]')?.textContent || '',
   }));
   let c = await cuenta();
   ok(`${tag} · pendientes: las que no marcaste (${c.nPend})`, /máquina/.test(c.pendTxt) && /hombro/.test(c.pendTxt) && !/viajo/.test(c.pendTxt), JSON.stringify(c));
-  ok(`${tag} · listas: la que ya marcaste, con su fecha`, c.nListas === 1 && /viajo/.test(c.listas) && /listo el/.test(c.listas), JSON.stringify(c));
-  ok(`${tag} · el filtro dice cuántas faltan`, /Notas \(2\)/.test(await p.locator('.chip.active').textContent()));
+  ok(`${tag} · listas: la que ya marcaste, con su fecha`, c.nListas === 1 && /viajo/.test(c.listas) && /listo el/.test(await (await casoBdj(p, 'nota:n3')).innerText()), JSON.stringify(c));
+  ok(`${tag} · el filtro dice cuántas faltan`, /Notas \(2\)/.test((await p.locator('[data-bdj-filtros] .on').innerText()).replace(/ (\d+)$/, ' ($1)')));
+  await cerrarDetalle(p);
   if (tag === 'ancho') await p.locator('#view').screenshot({ path: path.join(CAPTURAS, 'notas-listas.png') }).catch(() => p.screenshot({ path: path.join(CAPTURAS, 'notas-listas.png'), fullPage: true }));
   else await p.screenshot({ path: path.join(CAPTURAS, 'notas-listas-telefono.png'), fullPage: true });
-  await p.locator('[data-notas-pendientes] button', { hasText: 'Listo' }).first().click();
+  await (await casoBdj(p, 'nota:n1')).locator('[data-bdj-listo]').click();
   await p.waitForTimeout(600);
   c = await cuenta();
   ok(`${tag} · «Listo» la pasa a Listas`, c.nListas === 2 && !/máquina/.test(c.pendTxt) && /máquina/.test(c.listas), JSON.stringify(c));
   ok(`${tag} · «Listo» cuenta como toque (queda en su historial para Toques)`, (await p.evaluate(() => (window.TABLAS_FALSAS.seguimiento_mensajes || []).filter(m => m.origen === 'nota' && m.titulo === 'Bandeja: mensaje atendido').length)) >= 1);
   ok(`${tag} · y queda marcada en la base`, await p.evaluate(() => !!TABLAS_FALSAS.notas_entreno.find(n => n.id === 'n1').leida_en));
-  await p.locator('[data-notas-listas] [data-nota-deshacer]').filter({ hasText: 'Deshacer' }).nth(0).click();
+  await (await casoBdj(p, 'nota:n1')).locator('[data-nota-deshacer]').click();
   await p.waitForTimeout(800);
   c = await cuenta();
   ok(`${tag} · «Deshacer» la devuelve a Pendientes`, c.nListas === 1 && /máquina/.test(c.pendTxt) && /viajo/.test(c.listas), JSON.stringify(c));
   ok(`${tag} · no se borró ninguna nota`, await p.evaluate(() => TABLAS_FALSAS.notas_entreno.length) === 3);
-  // Responder desde la Bandeja: solo las notas de un ejercicio traen el botón;
-  // abre la conversación de ese ejercicio y lo que escribes le llega allí.
-  ok(`${tag} · «Responder» sale en la nota del ejercicio (y no en la de la rutina)`, (await p.locator('[data-notas-pendientes] [data-nota-responder]').count()) === 1
-    && /máquina/.test(await p.locator('[data-nota-responder]').locator('xpath=..').innerText()));
-  await p.locator('[data-nota-responder]').click();
+  // La nota de un ejercicio trae su conversación: la ventana completa y, en el
+  // detalle, la caja para responder. Mirarla no la marca leída.
+  const dN = await casoBdj(p, 'nota:n1');
+  ok(`${tag} · mirar el mensaje no lo marca leído`, await p.evaluate(() => !TABLAS_FALSAS.notas_entreno.find(n => n.id === 'n1').leida_en));
+  ok(`${tag} · «Responder» y su caja salen en el mensaje`, (await dN.locator('[data-nota-responder]').count()) === 1 && (await dN.locator('[data-bdj-caja]').count()) === 1 && /máquina/.test(await dN.innerText()));
+  await dN.locator('[data-bdj-conversacion]').click();
   await p.waitForSelector('#cc-texto', { timeout: 8000 }); await p.waitForTimeout(300);
   ok(`${tag} · se abre la conversación con lo que te escribió`, /máquina/.test(await p.locator('#modal').innerText()));
   if (tag === 'ancho') await p.screenshot({ path: path.join(CAPTURAS, 'bandeja-responder.png') });
@@ -171,13 +176,21 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   await p.evaluate(() => closeModal()); await p.waitForTimeout(800);
   c = await cuenta();
   ok(`${tag} · en la Bandeja ya no está pendiente`, !/máquina/.test(c.pendTxt) && /máquina/.test(c.listas), JSON.stringify(c));
+  await p.evaluate(() => { const n = TABLAS_FALSAS.notas_entreno.find(x => x.id === 'n1'); n.leida_en = null; TABLAS_FALSAS.comentarios_coach.length = 0; localStorage.removeItem('bdj:vistos:v1'); return bdjRecargar(); });
+  // Responder desde el detalle, sin abrir ventana.
+  const dR = await casoBdj(p, 'nota:n1');
+  await dR.locator('[data-bdj-caja]').fill('Baja el peso y me cuentas.');
+  await dR.locator('[data-nota-responder]').click(); await p.waitForTimeout(1200);
+  c = await cuenta();
+  ok(`${tag} · responder desde el detalle: le llega al ejercicio y la nota pasa a Listas`, await p.evaluate(() => { const x = TABLAS_FALSAS.comentarios_coach[0]; return !!x && x.texto === 'Baja el peso y me cuentas.' && x.tipo === 'puntual' && !!TABLAS_FALSAS.notas_entreno.find(n => n.id === 'n1').leida_en; }) && !/máquina/.test(c.pendTxt) && /máquina/.test(c.listas), JSON.stringify(c));
   await p.evaluate(() => { const n = TABLAS_FALSAS.notas_entreno.find(x => x.id === 'n1'); n.leida_en = null; TABLAS_FALSAS.comentarios_coach.length = 0; });
   await p.evaluate(() => bdjFiltro('todo'));
   ok(`${tag} · en «Todo» sigue como antes`, await p.locator('[data-bdj-mensajes]').count() === 1 && await p.locator('[data-notas-listas]').count() === 0);
   // Peso, composición y fotos: llegan a la Bandeja (una tarjeta por cliente y día) y suman en su número.
-  const reg = (await p.locator('[data-bdj-registros]').innerText()).replace(/\s+/g, ' ');
-  ok(`${tag} · «Peso, composición y fotos»: Ana registró composición y fotos, con la diferencia`, /Ana Pérez · Registró composición y fotos/.test(reg) && /71,2 kg \(-0,8 kg\)/.test(reg) && /24,8% grasa/.test(reg), reg.slice(0, 300));
-  if (tag === 'ancho') await p.locator('[data-bdj-registros]').screenshot({ path: '/tmp/claude-0/-home-user/72c7c01f-58d6-5368-9640-a3136112d4a6/scratchpad/bdj-registros.png' });
+  const kReg = await p.locator('[data-bdj-registros] [data-bdj-k]').first().getAttribute('data-bdj-k');
+  const reg = `${await p.locator('[data-bdj-registros]').innerText()} ${await (await casoBdj(p, kReg)).innerText()}`.replace(/\s+/g, ' ');
+  ok(`${tag} · «Peso, composición y fotos»: Ana registró composición y fotos, con la diferencia`, /Ana Pérez Registró composición y fotos/.test(reg) && /71,2 kg \(-0,8 kg\)/.test(reg) && /24,8% grasa/.test(reg), reg.slice(0, 300));
+  if (tag === 'ancho') await p.locator('#view').screenshot({ path: path.join(CAPTURAS, 'bandeja-registros.png') });
   const num0 = await p.evaluate(() => document.querySelector('.nav-item[data-view="bandeja"]')?.textContent || '');
   await p.locator('[data-bdj-registro-listo]').first().click(); await p.waitForTimeout(500);
   const num1 = await p.evaluate(() => document.querySelector('.nav-item[data-view="bandeja"]')?.textContent || '');

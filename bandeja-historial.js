@@ -124,11 +124,11 @@ function bdhHTML(items) {
   const nResp = lista.filter(it => it.respuestas.length).length;
   return `
     <div class="bdh-barra">
-      <input type="search" placeholder="Buscar cliente" value="${escapeHtml(_bdh.buscar)}" oninput="bdhBuscar(this.value)" data-bdh-buscar>
-      <div class="bdh-rangos">${BDH_RANGOS.map(([d, t]) => `<button class="chip ${_bdh.dias === d ? 'active' : ''}" onclick="bdhDias(${d})">${t}</button>`).join('')}</div>
+      <span class="hj-in"><input type="search" placeholder="Buscar cliente" value="${escapeHtml(_bdh.buscar)}" oninput="bdhBuscar(this.value)" data-bdh-buscar></span>
+      <div class="bdh-rangos">${BDH_RANGOS.map(([d, t]) => `<button type="button" class="hj-b c ${_bdh.dias === d ? 'n' : ''}" aria-pressed="${_bdh.dias === d}" onclick="bdhDias(${d})">${t}</button>`).join('')}</div>
       <span class="bdh-cuenta">${lista.length} mensaje${lista.length === 1 ? '' : 's'} · ${nResp} con respuesta</span>
     </div>
-    <div class="card p-0" data-bdh-lista>
+    <div data-bdh-lista>
       ${lista.length ? lista.map(it => `
         <div class="bdh-it" data-bdh-item="${escapeHtml(it.clave)}">
           <div class="bdh-cab">
@@ -163,24 +163,23 @@ window.bdhDias = (d) => { _bdh.dias = d; const caja = document.querySelector('[d
   const s = document.createElement('style');
   s.textContent = `
   .bdh-barra{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-  .bdh-barra input{flex:1 1 220px;max-width:320px;height:36px;padding:0 12px;border:1px solid #E2E2E5;border-radius:10px;font:inherit;font-size:14px;background:#fff}
   .bdh-rangos{display:flex;gap:6px;flex-wrap:wrap}
-  .bdh-cuenta{margin-left:auto;font-size:13px;color:#6E6E73}
-  .bdh-it{padding:14px 18px;border-bottom:1px solid #ECECEE}
+  .bdh-cuenta{margin-left:auto;font-size:14.5px;color:#6E6E73}
+  .bdh-it{padding:14px 0;border-bottom:1px solid #ECECEE}
   .bdh-it:last-child{border-bottom:0}
   .bdh-cab{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
   .bdh-cli{font-weight:700;color:#1F1F1F;cursor:pointer}
   .bdh-cli:hover{text-decoration:underline}
-  .bdh-tit{font-size:14px;color:#2E2E31}
-  .bdh-cuando{margin-left:auto;font-size:12.5px;color:#9A9AA0;white-space:nowrap}
-  .bdh-msj{margin-top:6px;font-size:14px;color:#2E2E31;background:#F6F6F4;border-radius:12px 12px 12px 4px;padding:8px 12px;max-width:680px}
-  .bdh-resp{margin:8px 0 0 auto;max-width:680px;font-size:14px;color:#1F1F1F;background:#EAF1FB;border-radius:12px 12px 4px 12px;padding:8px 12px}
-  .bdh-resp-cab{font-size:12px;color:#4A5B78;margin-bottom:2px}
-  .bdh-sin{margin-top:6px;font-size:12.5px;color:#9A9AA0}
+  .bdh-tit{font-size:15px;color:#2E2E31}
+  .bdh-cuando{margin-left:auto;font-size:14px;color:#6E6A63;white-space:nowrap}
+  .bdh-msj{margin-top:6px;font-size:15px;color:#2E2E31;background:#F6F6F4;border-radius:12px 12px 12px 4px;padding:8px 12px;max-width:680px}
+  .bdh-resp{margin:8px 0 0 auto;max-width:680px;font-size:15px;color:#1F1F1F;background:#F3F1EB;border-radius:12px 12px 4px 12px;padding:8px 12px}
+  .bdh-resp-cab{font-size:14px;color:#55534E;margin-bottom:2px}
+  .bdh-sin{margin-top:6px;font-size:14px;color:#6E6A63}
   .bdh-pausa{margin-top:8px;display:flex;flex-direction:column;gap:6px;max-width:680px}
-  .bdh-est{align-self:flex-start;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
-  .bdh-pausa dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 14px;background:#FBFAF7;border:1px solid #EEECE6;border-radius:12px;padding:10px 12px}
-  .bdh-pausa dt{font-size:11.5px;color:#6E6E73;font-weight:600}
+  .bdh-est{align-self:flex-start;font-size:14px;font-weight:700;padding:3px 9px;border-radius:999px}
+  .bdh-pausa dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 14px;padding:2px 0}
+  .bdh-pausa dt{font-size:14px;color:#6E6E73;font-weight:600}
   .bdh-pausa dd{margin:0;font-size:14px;color:#1F1F1F;font-weight:600}
   @media (max-width:640px){ .bdh-cuando{margin-left:0;width:100%} .bdh-cuenta{margin-left:0} }
   `;

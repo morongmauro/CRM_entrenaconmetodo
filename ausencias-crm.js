@@ -288,8 +288,8 @@ window.ausPausaLlenar = async () => {
     try {
       const im = await ausPausaImpacto(a);
       el.innerHTML = `<div class="pz-g">${ausPausaTexto(im)}</div>
-        <div class="pz-b"><button class="btn btn-primary btn-sm" data-pausa-aprobar onclick="ausPausaAprobar('${a.id}')">Aprobar pausa</button>
-        <button class="btn btn-secondary btn-sm" data-pausa-no onclick="ausPausaNo('${a.id}')">No pausar</button></div>
+        <div class="pz-b"><button type="button" class="btn btn-primary btn-sm hj-b n" data-pausa-aprobar onclick="ausPausaAprobar('${a.id}')">Aprobar pausa</button>
+        <button type="button" class="btn btn-secondary btn-sm hj-b" data-pausa-no onclick="ausPausaNo('${a.id}')">No pausar</button></div>
         <div class="pz-p">Nada se mueve hasta que elijas. Al cliente no se le habla del pago.</div>`;
     } catch (e) { el.innerHTML = '<div class="pz-p">No pude calcular el cambio. Inténtalo de nuevo.</div>'; }
   }
@@ -338,11 +338,11 @@ window.ausPausaNo = async (id) => {
   const s = document.createElement('style');
   s.textContent = `
   [data-pausa-impacto]{margin-top:8px}
-  .pz-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .pz-i{background:#F7F6F2;border-radius:12px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
-  .pz-i span{font-size:11px;font-weight:800;color:#6E6E73;text-transform:uppercase;letter-spacing:.04em}
-  .pz-i b{font-size:13.5px;color:#1F1F1F}.pz-i s{color:#8A8A90;font-weight:600}.pz-i em{font-style:normal;font-size:12px;color:#6E6E73}
-  .pz-b{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.pz-p{font-size:11.5px;color:#8A8A90;margin-top:6px}
+  .pz-g{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px}
+  .pz-i{padding:2px 0;display:flex;flex-direction:column;gap:2px}
+  .pz-i span{font-size:14.5px;font-weight:700;color:#55534E}
+  .pz-i b{font-size:15px;color:#1F1F1F}.pz-i s{color:#8A8A90;font-weight:600}.pz-i em{font-style:normal;font-size:14px;color:#55534E}
+  .pz-b{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.pz-p{font-size:14px;color:#6E6A63;margin-top:8px}
   @media (max-width:640px){.pz-g{grid-template-columns:1fr}}`;
   document.head.appendChild(s);
 })();

@@ -135,13 +135,15 @@ const fin = (f) => mas(f.fecha_inicio, f.semanas * 7 - 1);
   const { ctx, p, errores } = await abrir(1440, 1000, false);
   await p.evaluate(() => document.querySelector('[data-pantalla-resumen]')?.remove());
   await p.evaluate(() => navigate('bandeja'));
+  // La pausa es una fila de «Lo que te espera»; al tocarla, su detalle dice qué cambiaría.
+  await p.locator('[data-bdj-pausas] .hj-row').first().click({ timeout: 15000 });
   await p.locator('[data-pausa-impacto]').first().waitFor({ timeout: 15000 });
   await p.waitForFunction(() => document.querySelector('[data-pausa-aprobar]'), null, { timeout: 15000 });
-  const t = (await p.locator('[data-pausa-impacto="pz"]').locator('xpath=ancestor::div[contains(@class,"py-2.5")][1]').innerText()).replace(/\s+/g, ' ');
+  const t = (await p.locator('[data-bdj-det]', { has: p.locator('[data-pausa-impacto="pz"]') }).innerText()).replace(/\s+/g, ' ');
   ok(`la Bandeja muestra «Pide pausar su plan · Viaje · 14 días» (${t.slice(0, 90)})`, /Pide pausar su plan · Viaje · 14 días/.test(t), t);
   ok('…con lo que cambiaría: su ciclo +2 semanas, el siguiente se corre, y su fecha de corte', /Ciclo 7: termina el/.test(t) && /\+2 semanas/.test(t) && /Ciclo 8/.test(t) && /Su fecha de corte/i.test(t), t);
-  ok('…sin el botón «Listo» (hay que decidir)', await p.locator('[data-pausa-impacto="pz"]').locator('xpath=ancestor::div[contains(@class,"py-2.5")][1]').getByRole('button', { name: 'Listo' }).count() === 0);
-  if (process.env.FOTO) await p.locator('[data-pausa-impacto="pz"]').locator('xpath=ancestor::div[contains(@class,"py-2.5")][1]').screenshot({ path: path.join(import.meta.dirname, 'capturas', 'pausa-bandeja.png') });
+  ok('…sin el botón «Listo» (hay que decidir)', await p.locator('[data-bdj-det]', { has: p.locator('[data-pausa-impacto="pz"]') }).getByRole('button', { name: 'Listo' }).count() === 0);
+  if (process.env.FOTO) await p.locator('[data-bdj-det]', { has: p.locator('[data-pausa-impacto="pz"]') }).screenshot({ path: path.join(import.meta.dirname, 'capturas', 'pausa-bandeja.png') });
   const antes = await p.evaluate(() => JSON.parse(JSON.stringify({ f: TABLAS_FALSAS.fases.filter(x => x.cliente_id === 'c4'), c: TABLAS_FALSAS.clientes.find(x => x.id === 'c4') })));
   await p.locator('[data-pausa-impacto="pz"] [data-pausa-aprobar]').click();
   await p.waitForTimeout(2500);
@@ -155,7 +157,7 @@ const fin = (f) => mas(f.fecha_inicio, f.semanas * 7 - 1);
   ok(cruza ? `…cruza de mes: ${corte.slice(0, 7)} queda en $0 por la pausa` : '…no cruza de mes: ningún cobro se toca',
     cruza ? T.pagos.some(x => x.mes === corte.slice(0, 7) && Number(x.monto) === 0 && x.pagado === true) : T.pagos.length === 0, JSON.stringify(T.pagos));
   ok('…la ausencia queda «aprobada» con lo que se movió', T.a.pausa === 'aprobada' && T.a.pausa_cambios && T.a.pausa_cambios.ciclo.fin_nuevo === mas(fin(f4a), 14) && T.a.pausa_cambios.pago.corte_nuevo === nuevo, JSON.stringify(T.a.pausa_cambios));
-  ok('…y deja de salir en la Bandeja', await p.locator('[data-pausa-impacto="pz"]').count() === 0);
+  ok('…y deja de salir en la Bandeja', await p.locator('[data-pausa-impacto="pz"]').count() === 0 && await p.locator('[data-bdj-pausas]').count() === 0);
   ok('sin errores', errores.length === 0, errores.join(' | '));
   await ctx.close();
 }

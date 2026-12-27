@@ -32,7 +32,7 @@ const BDJ_DIAS_SERIES = 56;
 const BDJ_DIAS_NOTAS = 30;         // notas: pendientes y listas de un mes        // para el estancamiento: ocho semanas
 const BDJ_CLAVE_VISTOS = 'bdj:vistos:v1';
 
-const _bdj = { filtro: 'todo', datos: null, cargando: null, cargadoEn: 0 };
+const _bdj = { filtro: 'todo', datos: null, cargando: null, cargadoEn: 0, sel: null, casos: [], borrador: {}, cuentas: {} };
 
 // ── El video del ejercicio del que te escribió ──────────────────────────
 // En «Mensajes por responder», si el mensaje es de un ejercicio, su preview
@@ -491,7 +491,7 @@ async function bdjCargar(forzar = false) {
 
     const [clientes, fases, sesiones, notas, mediciones, actividades, registros, fotos] = await Promise.all([
       db.clientes.list(),
-      leer('fases', sb.from('fases').select('id,cliente_id,fecha_inicio,semanas,dias_semana,estado,visible_cliente').eq('estado', 'activa').eq('visible_cliente', true)),
+      leer('fases', sb.from('fases').select('id,cliente_id,nombre,fecha_inicio,semanas,dias_semana,estado,visible_cliente').eq('estado', 'activa').eq('visible_cliente', true)),
       leerTodo('sesiones', () => sb.from('sesiones').select('*').gte('fecha', desdeSeries).order('fecha', { ascending: false }).order('id')),
       leer('notas_entreno', sb.from('notas_entreno').select('*, ejercicios(nombre, alias, video_fuente, video_ref, video_inicio_seg, poster_url)').gte('fecha', desdeNotas).order('created_at', { ascending: false }).limit(500)),
       leerTodo('mediciones', () => sb.from('mediciones_corporales').select('*').gte('fecha', bdjSumarDias(hoy, -120)).order('fecha').order('id')),
@@ -547,6 +547,7 @@ async function bdjCargar(forzar = false) {
     });
     _bdj.datos.avisos = avisos;
     _bdj.clientes = clientes;
+    _bdj.fases = fases;
     _bdj.cargadoEn = Date.now();
     bdjPintarContador();
     return _bdj.datos;
@@ -559,197 +560,233 @@ async function bdjCargar(forzar = false) {
 // ═════════════════════════════════════════════════════════════════════
 const BDJ_FILTROS = [
   ['todo', 'Todo'],
-  ['entreno', '🏋️ Entreno'],
-  ['comida', '🍽 Comida'],
-  ['medida', '📏 Medidas'],
-  ['nota', '💬 Notas'],
+  ['entreno', 'Entreno'],
+  ['comida', 'Comida'],
+  ['medida', 'Medidas'],
+  ['nota', 'Notas'],
   ['historial', 'Historial'],
 ];
-const BDJ_TONO = {
-  ok: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  ojo: 'bg-amber-50 text-amber-800 border-amber-200',
-  neutro: 'bg-slate-50 text-slate-700 border-slate-200',
+const bdjCuando = (f) => (f === fmt.hoy() ? 'hoy' : f === bdjSumarDias(fmt.hoy(), -1) ? 'ayer' : fmt.fechaCorta(f));
+const bdjPrimer = (n) => escapeHtml(String(n || '').trim().split(/\s+/)[0]);
+
+// Cada cosa que te espera es un «caso»: una fila a la izquierda y su detalle a
+// la derecha. `k` lo identifica (el id de siempre; en los registros, cliente|día).
+function bdjGrupos(d, vistos, clientes) {
+  const libre = (a) => !vistos.has(a.id);
+  const caso = (a, clase) => ({ k: a.id, clase, a, cliente_id: a.cliente_id, cliente: a.cliente, fecha: a.listo_en ? String(a.listo_en).slice(0, 10) : a.fecha,
+    linea: bdjEsMensaje(a) ? `«${a.detalle}»` : a.titulo });
+  // Peso, composición y fotos: una fila por cliente y día (todo junto).
+  const registros = [];
+  d.atencion.filter(a => bdjEsRegistro(a) && libre(a)).forEach(a => {
+    const k = `${a.cliente_id}|${a.fecha}`;
+    let g = registros.find(x => x.k === k);
+    if (!g) { g = { k, clase: 'registro', cliente_id: a.cliente_id, cliente: a.cliente, fecha: a.fecha, items: [] }; registros.push(g); }
+    g.items.push(a);
+  });
+  registros.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).forEach(g => {
+    const tipos = [...new Set(g.items.map(a => /^fotos:/.test(a.id) || /fotogr/i.test(a.titulo) ? 'fotos' : /^registro:/.test(a.id) && /pes[oó]/i.test(a.titulo) ? 'peso' : 'composición'))];
+    g.linea = 'Registró ' + (tipos.length > 1 ? tipos.slice(0, -1).join(', ') + ' y ' + tipos[tipos.length - 1] : tipos[0]);
+  });
+  // Notas: pendientes y las que ya marcaste «Listo» (en la base o en este navegador).
+  const notas = d.atencion.filter(a => a.tipo === 'nota');
+  const c = typeof bdcCasos === 'function' ? bdcCasos(clientes, vistos) : { ahora: [], vienen: [], pie: '' };
+  return {
+    pausas: d.atencion.filter(a => a.pausa_id).map(a => caso(a, 'pausa')),
+    mensajes: d.atencion.filter(a => bdjEsMensaje(a) && libre(a)).map(a => caso(a, 'mensaje')),
+    registros,
+    cumples: [...c.ahora, ...c.vienen], cumplesAhora: c.ahora.length, cumplesPie: c.pie,
+    notasPend: notas.filter(a => libre(a) || a.pausa_id).map(a => caso(a, a.pausa_id ? 'pausa' : bdjEsMensaje(a) ? 'mensaje' : 'aviso')),
+    notasListas: [...notas.filter(a => !libre(a) && !a.pausa_id), ...(d.notasListas || [])]
+      .sort((a, b) => String(b.listo_en || b.fecha).localeCompare(String(a.listo_en || a.fecha))).map(a => caso(a, 'lista')),
+  };
+}
+
+// La frase de arriba: por dónde empezar, con lo que hay de verdad.
+const BDJ_DOLOR = /\b(duele|dolor|dolió|molest\w*|lesi\w*|pinchaz\w*|lastim\w*)\b/i;
+function bdjFrase(G) {
+  const out = [], n = G.mensajes.length;
+  if (n) {
+    const dolor = G.mensajes.find(x => BDJ_DOLOR.test(x.a.detalle || ''));
+    const viejo = G.mensajes.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0];
+    const dias = bdjDiasEntre(viejo.fecha, fmt.hoy());
+    out.push(`<b>${n} mensaje${n === 1 ? '' : 's'} por responder</b>.`);
+    if (dolor) out.push(`${n > 1 ? `Empieza por <b>${bdjPrimer(dolor.cliente)}</b>, que` : `<b>${bdjPrimer(dolor.cliente)}</b>`} habla de dolor o molestia.`);
+    else if (n > 1) out.push(`Empieza por <b>${bdjPrimer(viejo.cliente)}</b>${dias > 0 ? `, que lleva ${dias} día${dias === 1 ? '' : 's'} esperando` : ''}.`);
+  }
+  if (G.pausas.length) out.push(G.pausas.length === 1 ? `<b>${bdjPrimer(G.pausas[0].cliente)}</b> pidió pausar su plan: falta que decidas.` : `<b>${G.pausas.length} pausas</b> esperan que decidas.`);
+  const hoy = G.cumples.filter(x => x.dias === 0);
+  if (hoy.length) out.push(`Hoy cumple${hoy.length === 1 ? '' : 'n'} años <b>${hoy.map(x => bdjPrimer(x.cliente)).join(' y ')}</b>.`);
+  if (!out.length) return G.registros.length ? `Nadie espera respuesta. ${G.registros.length === 1 ? 'Hay un registro' : `Hay ${G.registros.length} registros`} de peso, composición o fotos por mirar.` : 'Nadie espera respuesta. Estás al día.';
+  return out.join(' ');
+}
+
+const bdjFilaHTML = (x, on) => `<button type="button" class="hj-row ${on ? 'on' : ''}" data-bdj-k="${escapeHtml(x.k)}" data-bdj-cliente="${escapeHtml(x.cliente_id)}" ${x.clase === 'registro' ? `data-bdj-registro="${escapeHtml(x.k)}"` : ''} ${x.attrs || ''} onclick="bdjElegir(this.dataset.bdjK)">
+    ${typeof entAvatar === 'function' ? entAvatar(x.cliente) : ''}<span class="m"><b>${escapeHtml(x.cliente)}</b><small>${escapeHtml(x.linea || '')}</small></span><small>${escapeHtml(x.cuando || bdjCuando(x.fecha))}</small></button>`;
+
+// La semana de su ciclo, para ubicarte al responder.
+function bdjCicloDe(id) {
+  const f = (_bdj.fases || []).find(x => x.cliente_id === id);
+  if (!f || !f.fecha_inicio || !f.semanas) return '';
+  const s = Math.floor(bdjDiasEntre(f.fecha_inicio, fmt.hoy()) / 7) + 1;
+  return s >= 1 && s <= f.semanas ? `${f.nombre ? `${escapeHtml(f.nombre)}, ` : ''}semana ${s} de ${f.semanas}` : '';
+}
+const bdjVerSeg = (id) => (typeof segIr === 'function' ? `<button type="button" class="hj-b" data-bdj-ver-seg onclick="segIr('${id}')">Ver su seguimiento</button>` : '');
+
+// La conversación de ese ejercicio (comentarios-coach.js), sin marcarla leída.
+function bdjHilo(a) {
+  const mio = { t: null, de: 'cliente', texto: a.detalle, cuando: bdjCuando(a.fecha) };
+  if (!a.responder || typeof ccDe !== 'function') return [mio];
+  const d = ccDe(a.cliente_id, a.responder.ejercicio_id);
+  const h = [...d.coach.map(c => ({ t: c.creado_en, de: 'coach', texto: c.texto, cuando: ccFecha(c.creado_en) })),
+    ...d.cliente.map(n => ({ t: n.created_at, de: 'cliente', texto: n.texto, cuando: ccFecha(n.created_at) }))].sort((x, y) => String(x.t).localeCompare(String(y.t)));
+  return h.length ? h.slice(-5) : [mio];
+}
+const bdjBurbujas = (a) => bdjHilo(a).map(m => `<div class="bdj-m ${m.de}"><small>${m.de === 'coach' ? 'Tú' : bdjPrimer(a.cliente)}, ${m.cuando}</small><p>${escapeHtml(m.texto || '')}</p></div>`).join('');
+
+function bdjDetalle(x) {
+  if (!x) return '<p class="hj-nada">Nada por atender aquí.</p>';
+  const a = x.a, id = x.cliente_id;
+  const cab = (tag, sub) => `<div class="hj-t-h"><b><button type="button" class="hj-nom" title="Abrir su ficha" onclick="verCliente('${id}')">${escapeHtml(x.cliente)}</button></b>${tag}${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const listo = (t = 'Listo') => `<button type="button" class="hj-b" data-bdj-listo onclick="bdjListo('${a.id}'${a.nota_id ? `, '${a.nota_id}'` : ''})">${t}</button>`;
+  let h = '';
+  if (x.clase === 'cumple') {
+    h = `${cab(hjTag(x.dias === 0 ? 'Cumple hoy' : x.dias < 0 ? 'Ya pasó' : 'Se acerca', x.dias <= 0 ? 'n' : 'g'))}
+      <p class="bdj-p">${escapeHtml(x.linea)}</p>
+      <div class="hj-ac">${x.dias <= 0 ? `<button type="button" class="hj-b n" data-bdc-copiar onclick="bdcCopiar('${id}')">Copiar felicitación</button>
+        <button type="button" class="hj-b" data-bdc-listo onclick="bdjListo('${x.k}')">Ya felicité</button>` : ''}${bdjVerSeg(id)}</div>`;
+  } else if (x.clase === 'registro') {
+    h = `${cab(hjTag('Nuevo', 'v'), bdjCuando(x.fecha))}
+      <p class="bdj-p">${escapeHtml(x.linea)} en su app.</p>
+      ${x.items.map(i => hjDato(escapeHtml(i.titulo.replace(/^(Hizo su|Registró su|Subió|Envió su)\s+/, '').replace(/^./, l => l.toUpperCase())), escapeHtml(String(i.detalle || '').replace(/\s*—\s*(mira|míralas|pídele)[^]*$/, '') || '—'))).join('')}
+      <div class="hj-ac"><button type="button" class="hj-b n" data-bdj-ver-comp onclick="bdjVerComp('${id}')">Ver en Composición</button>
+        <button type="button" class="hj-b" data-bdj-registro-listo onclick="bdjListoVarios('${escapeHtml(x.items.map(i => i.id).join(','))}')">Listo</button>${bdjVerSeg(id)}</div>`;
+  } else if (x.clase === 'pausa') {
+    h = `${cab(hjTag('Por aprobar', 'n'), bdjCuando(a.fecha))}
+      <p class="bdj-p"><b>${escapeHtml(a.titulo)}</b><br>${escapeHtml(a.detalle || '')}</p>
+      <div data-pausa-impacto="${a.pausa_id}"><p class="hj-nada">Calculando qué cambiaría…</p></div>
+      <div class="hj-ac">${bdjVerSeg(id)}</div>`;
+  } else {
+    const esLista = x.clase === 'lista', ciclo = bdjCicloDe(id);
+    const responde = !esLista && x.clase === 'mensaje' && !!(a.responder ? typeof ccEnviarA === 'function' : true);
+    h = `${cab(esLista ? hjTag('Lista', 'v') : x.clase === 'aviso' ? hjTag('Aviso', 'n') : hjTag('Por responder', 'r'), ciclo)}
+      ${a.video ? `<div class="bdj-vid">${bdjVideoHTML(a)}<div><b>${escapeHtml(a.ejercicio || '')}</b><small>El ejercicio sobre el que te escribió. Tócalo para ver el video.</small></div></div>` : ''}
+      <p class="bdj-p"><small>${escapeHtml(a.titulo)}${a.ejercicio && !a.video ? ` · ${escapeHtml(a.ejercicio)}` : ''}${esLista && a.listo_en ? ` · listo el ${fmt.fechaCorta(String(a.listo_en).slice(0, 10))}` : ''}</small></p>
+      ${x.clase === 'aviso' ? `<p class="bdj-p">${escapeHtml(a.detalle || '')}</p>` : `<div class="bdj-hilo" data-bdj-hilo>${bdjBurbujas(a)}</div>`}
+      ${responde ? `<textarea id="${a.responder ? 'bdj-resp-ej' : 'bdj-resp'}" class="bdj-caja" rows="3" maxlength="${a.responder ? 600 : 1000}" data-bdj-caja placeholder="Escribe tu respuesta. Le llega a su app." oninput="_bdj.borrador['${a.id}']=this.value">${escapeHtml(_bdj.borrador[a.id] || '')}</textarea>` : ''}
+      <div class="hj-ac">
+        ${responde ? (a.responder
+          ? `<button type="button" class="hj-b n" data-nota-responder onclick="bdjResponderEj('${a.id}')">Responder</button>`
+          : `<button type="button" class="hj-b n" data-bdj-resp-app onclick="bdjEnviarRespuesta('${a.id}', false)">Responder</button>`) : ''}
+        ${a.escribir && typeof segIr === 'function' ? `<button type="button" class="hj-b n" data-bdj-escribir onclick="segIr('${id}')">Escribirle</button>` : ''}
+        ${esLista ? `<button type="button" class="hj-b" data-nota-deshacer title="Volver a pendientes" onclick="bdjDeshacer('${a.id}'${a.nota_id ? `, '${a.nota_id}'` : ''})">Deshacer</button>` : listo()}
+        ${a.escribir ? '' : bdjVerSeg(id)}
+        ${!esLista && a.responder && typeof ccAbrirDesdeNota === 'function' ? `<button type="button" class="hj-b" data-bdj-conversacion title="Toda la conversación de este ejercicio, y dejarle algo «Siempre presente»" onclick='ccAbrirDesdeNota(${escapeHtml(JSON.stringify(a.responder))})'>Ver la conversación</button>` : ''}
+        ${responde && !a.responder ? `<button type="button" class="hj-b" data-bdj-resp-wa onclick="bdjEnviarRespuesta('${a.id}', true)">Por WhatsApp</button>` : ''}
+      </div>`;
+  }
+  return `<div data-bdj-det="${escapeHtml(x.k)}">${h}</div>`;
+}
+// Lo que el detalle trae de la base al abrirse (una vez por ejercicio).
+async function bdjDetalleLlenar(x) {
+  if (!x) return;
+  if (x.clase === 'pausa') { if (typeof ausPausaLlenar === 'function') ausPausaLlenar(); return; }
+  const r = x.a && x.a.responder;
+  if (!r || typeof ccCargar !== 'function' || _cc.cache[ccClave(r.cliente_id, r.ejercicio_id)]) return;
+  await ccCargar(r.cliente_id, [r.ejercicio_id]).catch(() => {});
+  const caja = document.querySelector(`[data-bdj-det="${CSS.escape(x.k)}"] [data-bdj-hilo]`);
+  if (caja) caja.innerHTML = bdjBurbujas(x.a);
+}
+window.bdjElegir = (k) => {
+  const x = (_bdj.casos || []).find(c => c.k === k);
+  if (!x) return;
+  _bdj.sel = k;
+  document.querySelectorAll('[data-bdj-k]').forEach(b => b.classList.toggle('on', b.dataset.bdjK === k));
+  hjPintarDetalle('bandeja', bdjDetalle(x));
+  hjAbrir('bandeja');
+  bdjDetalleLlenar(x);
 };
 
+// Lo que hicieron en su app: un resumen por cliente y, plegado, día por día.
+function bdjHicieronHTML(d, pasa) {
+  const hoyYmd = fmt.hoy();
+  const diaTitulo = (f) => f === hoyYmd ? 'Hoy' : f === bdjSumarDias(hoyYmd, -1) ? 'Ayer'
+    : new Date(f + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' });
+  const dias = d.dias.map(dia => ({ ...dia, filas: dia.filas.map(f => ({ ...f, chips: f.chips.filter(ch => pasa(ch.tipo)) })).filter(f => f.chips.length) })).filter(x => x.filas.length);
+  if (!dias.length) return '<p class="hj-nada">Sin actividad en estos días.</p>';
+  const por = {};
+  dias.forEach(dia => dia.filas.forEach(f => {
+    const o = (por[f.cliente_id] ||= { cliente_id: f.cliente_id, cliente: f.cliente, ent: 0, com: 0, med: 0, not: 0, otros: 0 });
+    f.chips.forEach(ch => {
+      if (ch.tipo === 'entreno') { if (/✓/.test(ch.texto)) o.ent++; else if (!/récord|no pudo/.test(ch.texto)) o.otros++; }
+      else if (ch.tipo === 'comida') o.com++; else if (ch.tipo === 'medida') o.med++; else if (ch.tipo === 'nota') o.not++;
+    });
+  }));
+  const n = (k, uno, varios) => (k ? `${k} ${k === 1 ? uno : varios}` : null);
+  return `<div class="bdj-tres" data-bdj-resumen-app>${Object.values(por).sort((a, b) => (b.ent + b.com) - (a.ent + a.com) || a.cliente.localeCompare(b.cliente)).map(o => `
+      <button type="button" class="hj-row" onclick="verCliente('${o.cliente_id}')">${typeof entAvatar === 'function' ? entAvatar(o.cliente) : ''}<span class="m"><b>${escapeHtml(o.cliente)}</b><small>${[n(o.ent, 'entreno', 'entrenos'), n(o.otros, 'actividad', 'actividades'), n(o.com, 'día de comida', 'días de comida'), n(o.med, 'registro de cuerpo', 'registros de cuerpo'), n(o.not, 'nota', 'notas')].filter(Boolean).join(', ') || 'no pudo entrenar'}</small></span></button>`).join('')}</div>
+    <details class="hj-ver" data-bdj-dia-a-dia ${_bdj.diaAbierto ? 'open' : ''} ontoggle="_bdj.diaAbierto=this.open"><summary>Ver día por día</summary>
+      ${dias.map(dia => `<div class="hj-gr">${escapeHtml(diaTitulo(dia.fecha))}</div>
+        ${dia.filas.map(f => `<div class="bdj-dia" onclick="verCliente('${f.cliente_id}')"><b>${escapeHtml(f.cliente)}</b><div>${f.chips.map(ch => `<span class="${ch.tono}">${escapeHtml(ch.texto)}</span>`).join('')}</div></div>`).join('')}`).join('')}
+    </details>`;
+}
+
 routes.bandeja = async () => {
+  const tabs = (n = {}) => hjTabs(BDJ_FILTROS.map(([id, t]) => ({ t, n: n[id] || null, on: _bdj.filtro === id, fn: `bdjFiltro('${id}')`, attrs: `data-bdj-filtro="${id}"` })), 'data-bdj-filtros');
+  const cab = `<div class="hj-h"><h2>Bandeja</h2>
+      <button type="button" class="hj-b" data-bdj-historial onclick="navigate('mensajes')">Historial de mensajes enviados</button>
+      <button type="button" class="hj-b" data-bdj-actualizar onclick="bdjRecargar()">Actualizar</button></div>`;
   // «Historial»: todo lo que te escribieron y lo que respondiste (bandeja-historial.js).
   if (_bdj.filtro === 'historial' && typeof bdhPintar === 'function') {
-    view.innerHTML = `
-      <div class="flex items-start justify-between gap-3 mb-4">
-        <div>
-          <h2 class="text-xl font-bold text-slate-900">Bandeja</h2>
-          <p class="text-sm text-slate-500">Historial: todo lo que te escribieron en su app y lo que les respondiste.</p>
-        </div>
-      </div>
-      <div class="flex gap-2 mb-5 overflow-x-auto pb-1">
-        ${BDJ_FILTROS.map(([id, lab]) => `<button class="chip ${_bdj.filtro === id ? 'active' : ''}" onclick="bdjFiltro('${id}')">${lab}</button>`).join('')}
-      </div>
-      <div data-bdh></div>`;
+    view.innerHTML = `<div class="hj" data-bdj-vista>${cab}${tabs(_bdj.cuentas)}
+      <div class="se"><section class="se-s">${hjCab('Historial', 'todo lo que te escribieron en su app y lo que les respondiste')}<div data-bdh></div></section></div></div>`;
     bdhPintar(view.querySelector('[data-bdh]'));
     return;
   }
   cargando('Leyendo lo que hicieron tus clientes…');
-  const d = await bdjCargar();
-  const vistos = bdjVistos();
-  // Cumpleaños (bandeja-cumples.js): arriba si hay a quién felicitar; si no, más abajo.
-  const cumples = _bdj.filtro === 'todo' && typeof bdcTarjeta === 'function' ? bdcTarjeta(await db.clientes.list(), vistos) : { html: '', arriba: false };
-  const pasa = (tipo) => _bdj.filtro === 'todo' || tipo === _bdj.filtro;
-  const pendientes = d.atencion.filter(a => !vistos.has(a.id) && pasa(a.tipo));
-  const mensajes = pendientes.filter(bdjEsMensaje);
-  // Peso, composición y fotos: una tarjeta por cliente y día (todo junto).
-  const registros = [];
-  d.atencion.filter(a => bdjEsRegistro(a) && !vistos.has(a.id)).forEach(a => {
-    const k = `${a.cliente_id}|${a.fecha}`;
-    let g = registros.find(x => x.k === k);
-    if (!g) { g = { k, cliente_id: a.cliente_id, cliente: a.cliente, fecha: a.fecha, items: [] }; registros.push(g); }
-    g.items.push(a);
-  });
-  registros.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-  const felicitar = d.felicitar.filter(a => !vistos.has(a.id) && pasa(a.tipo));
-  // Notas: pendientes y las que ya marcaste «Listo» (en la base o en este navegador).
-  const notasPend = d.atencion.filter(a => a.tipo === 'nota' && !vistos.has(a.id));
-  const notasListas = [
-    ...d.atencion.filter(a => a.tipo === 'nota' && vistos.has(a.id)),
-    ...(d.notasListas || []),
-  ].sort((a, b) => String(b.listo_en || b.fecha).localeCompare(String(a.listo_en || a.fecha)));
-  const soloNotas = _bdj.filtro === 'nota';
-  const pausasPend = d.atencion.filter(a => a.pausa_id);
+  const [d, clientes] = [await bdjCargar(), await db.clientes.list()];
+  const f = _bdj.filtro, G = bdjGrupos(d, bdjVistos(), clientes);
+  const pasa = (tipo) => f === 'todo' || tipo === f;
+  _bdj.cuentas = { todo: G.pausas.length + G.mensajes.length + G.registros.length + G.cumplesAhora, medida: G.registros.length, nota: G.notasPend.length };
 
-  const tarjeta = (a, accion, deshacer) => `
-    <div class="flex items-start gap-3 py-2.5" style="border-bottom:1px solid #f1f5f9">
-      <div class="text-lg leading-none mt-0.5 w-6 text-center flex-shrink-0">${a.icono}</div>
-      <div class="min-w-0 flex-1 cursor-pointer" onclick="verCliente('${a.cliente_id}')">
-        <div class="text-sm"><strong class="text-slate-900">${escapeHtml(a.cliente)}</strong>
-          <span class="text-slate-700"> · ${escapeHtml(a.titulo)}</span></div>
-        ${a.detalle ? `<div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(a.detalle)}${a.ejercicio ? ` — <em>${escapeHtml(a.ejercicio)}</em>` : ''}</div>` : ''}
-        ${a.video ? bdjVideoHTML(a) : ''}
-        ${a.pausa_id ? `<div data-pausa-impacto="${a.pausa_id}" onclick="event.stopPropagation()" style="cursor:default"><div class="text-xs text-slate-400">Calculando qué cambiaría…</div></div>` : ''}
-        <div class="text-[11px] text-slate-400 mt-0.5">${a.fecha === fmt.hoy() ? 'hoy' : fmt.fechaCorta(a.fecha)}${deshacer && a.listo_en ? ` · listo el ${fmt.fechaCorta(String(a.listo_en).slice(0, 10))}` : ''}</div>
-      </div>
-      ${a.escribir && typeof segIr === 'function'
-        ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-bdj-escribir onclick="segIr('${a.cliente_id}')">Escribirle</button>` : ''}
-      ${a.responder && typeof ccAbrirDesdeNota === 'function'
-        ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-nota-responder onclick='ccAbrirDesdeNota(${escapeHtml(JSON.stringify(a.responder))})'>Responder</button>`
-        : (a.tipo === 'nota' && !deshacer && !/^aus:/.test(a.id) && !a.pausa_id ? `<button class="btn btn-primary btn-sm flex-shrink-0" data-nota-responder-sesion onclick="bdjResponder('${a.id}')">Responder</button>` : '')}
-      ${a.pausa_id ? '' : deshacer
-        ? `<button class="btn btn-ghost btn-sm flex-shrink-0" data-nota-deshacer onclick="bdjDeshacer('${a.id}'${a.nota_id ? `, '${a.nota_id}'` : ''})" title="Volver a pendientes">Deshacer</button>`
-        : `<button class="btn btn-secondary btn-sm flex-shrink-0" onclick="bdjListo('${a.id}'${a.nota_id ? `, '${a.nota_id}'` : ''})">${accion}</button>`}
-    </div>`;
-
-  const hoyYmd = fmt.hoy();
-  const diaTitulo = (f) => f === hoyYmd ? 'Hoy' : f === bdjSumarDias(hoyYmd, -1) ? 'Ayer'
-    : new Date(f + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' });
+  // Los grupos de la lista, según la pestaña.
+  const grupo = (titulo, casos, attrs, vacio = '', pie = '', cuenta = casos.length) => ({ casos, html: (on) => (casos.length || vacio || pie ? `<div ${attrs}><div class="hj-gr">${titulo} <i>${cuenta}</i></div>${casos.map(x => bdjFilaHTML(x, x.k === on)).join('') || (vacio ? `<p class="hj-nada">${vacio}</p>` : '')}${pie}</div>` : '') });
+  const gReg = grupo('Peso, composición y fotos', G.registros, 'data-bdj-registros', 'Nada nuevo registrado.');
+  const gCum = grupo('Cumpleaños', G.cumples, 'data-bdj-cumples', '', G.cumplesPie);
+  const grupos = f === 'nota' ? [grupo('Pendientes', G.notasPend, 'data-notas-pendientes', 'Ninguna nota pendiente.'),
+      grupo('Listas', G.notasListas, `data-notas-listas title="Las que ya marcaste «Listo» en los últimos ${BDJ_DIAS_NOTAS} días"`, 'Todavía ninguna.')]
+    : f === 'medida' ? [gReg]
+    : f === 'todo' ? [G.cumplesAhora ? gCum : null, grupo('Pausas por aprobar', G.pausas, 'data-bdj-pausas'), grupo('Mensajes por responder', G.mensajes, 'data-bdj-mensajes', 'Ningún mensaje por responder.'), gReg, G.cumplesAhora ? null : gCum].filter(Boolean)
+    : [];
+  _bdj.casos = grupos.flatMap(g => g.casos);
+  // Se abre en lo que tenías; si ya no está, en lo primero que te espera.
+  const primero = f === 'todo' ? (G.mensajes.find(x => BDJ_DOLOR.test(x.a.detalle || '')) || G.mensajes[0] || G.pausas[0] || _bdj.casos[0]) : _bdj.casos[0];
+  const sel = _bdj.casos.find(x => x.k === _bdj.sel) || primero || null;
+  if (sel && _bdj.sel !== sel.k) _hj.abierto = null;
+  _bdj.sel = sel ? sel.k : null;
 
   const faltan = (d.avisos || []).filter(x => x !== 'comida');
-  view.innerHTML = `
-    <div class="flex items-start justify-between gap-3 mb-4">
-      <div>
-        <h2 class="text-xl font-bold text-slate-900">Bandeja</h2>
-        <p class="text-sm text-slate-500">Lo que tus clientes hicieron en la app, ordenado. Toca a un cliente para abrir su ficha.</p>
-      </div>
-      <div class="flex gap-2 flex-wrap justify-end">
-        <button class="btn btn-secondary btn-sm" data-bdj-historial onclick="navigate('mensajes')">Historial de mensajes enviados</button>
-        <button class="btn btn-secondary btn-sm" onclick="bdjRecargar()">↻ Actualizar</button>
-      </div>
-    </div>
-
-    <div class="flex gap-2 mb-5 overflow-x-auto pb-1">
-      ${BDJ_FILTROS.map(([id, lab]) => `<button class="chip ${_bdj.filtro === id ? 'active' : ''}" onclick="bdjFiltro('${id}')">${lab}${id === 'nota' && notasPend.length ? ` (${notasPend.length})` : ''}</button>`).join('')}
-    </div>
-
-    ${faltan.length ? `<div class="card mb-4 text-xs text-amber-900 bg-amber-50 border border-amber-200">
-      No pude leer: <strong>${faltan.join(', ')}</strong>. Si dice <code>notas_entreno</code>, corre <code>carga/migracion-bandeja.sql</code> en Supabase.</div>` : ''}
-    ${(d.avisos || []).includes('comida') ? `<div class="card mb-4 text-xs text-slate-600">
-      La comida no aparece porque el CRM no está conectado por la API segura del Mealtracker (Ajustes → Conexión Mealtracker).</div>` : ''}
-
-    ${soloNotas ? `
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-      <div class="card" data-notas-pendientes>
-        <div class="flex items-baseline justify-between mb-1">
-          <h3 class="font-bold text-slate-900">Pendientes</h3>
-          <span class="text-xs text-slate-400">${notasPend.length}</span>
-        </div>
-        ${notasPend.length ? notasPend.map(a => tarjeta(a, 'Listo')).join('')
-          : '<div class="text-sm text-slate-500 py-3">Ninguna nota pendiente. 👌</div>'}
-      </div>
-      <div class="card" data-notas-listas>
-        <div class="flex items-baseline justify-between mb-1">
-          <h3 class="font-bold text-slate-900">Listas</h3>
-          <span class="text-xs text-slate-400">${notasListas.length}</span>
-        </div>
-        <p class="text-xs text-slate-500 mb-1">Las que ya marcaste «Listo» en los últimos ${BDJ_DIAS_NOTAS} días.</p>
-        ${notasListas.length ? notasListas.map(a => tarjeta(a, '', true)).join('')
-          : '<div class="text-sm text-slate-500 py-3">Todavía ninguna.</div>'}
-      </div>
-    </div>` : `
-    ${cumples.arriba ? cumples.html : ''}
-    ${pausasPend.length ? `<div class="card mb-4" data-bdj-pausas style="border:1px solid #F2C94C">
-      <div class="flex items-baseline justify-between mb-1">
-        <h3 class="font-bold text-slate-900">Pausas por aprobar</h3>
-        <span class="text-xs text-slate-400">${pausasPend.length}</span>
-      </div>
-      <p class="text-xs text-slate-500 mb-1">Clientes que pidieron en su app pausar su plan (7 días o más fuera). Al aprobar se corren su ciclo y su fecha de corte.</p>
-      ${pausasPend.map(a => tarjeta(a, 'Listo')).join('')}
-    </div>` : ''}
-    <div class="card mb-4" data-bdj-mensajes>
-      <div class="flex items-baseline justify-between mb-1">
-        <h3 class="font-bold text-slate-900">Mensajes por responder</h3>
-        <span class="text-xs text-slate-400">${mensajes.length}</span>
-      </div>
-      <p class="text-xs text-slate-500 mb-1">Lo que tus clientes te escribieron en la app. Los avisos (medidas, entrenos saltados, comida, estancados) y lo que hay para felicitar están en «Hoy».</p>
-      ${mensajes.length ? mensajes.map(a => tarjeta(a, 'Listo')).join('')
-        : '<div class="text-sm text-slate-500 py-3">Ningún mensaje por responder.</div>'}
-    </div>
-    <div class="card mb-4" data-bdj-registros>
-      <div class="flex items-baseline justify-between mb-1">
-        <h3 class="font-bold text-slate-900">Peso, composición y fotos</h3>
-        <span class="text-xs text-slate-400">${registros.length}</span>
-      </div>
-      <p class="text-xs text-slate-500 mb-1">Lo que tus clientes registraron en su app en las últimas 2 semanas. Revísalo en Composición y márcalo «Listo».</p>
-      ${registros.length ? registros.map(g => {
-        const tipos = [...new Set(g.items.map(a => /^fotos:/.test(a.id) || /fotogr/i.test(a.titulo) ? 'fotos' : /^registro:/.test(a.id) && /pes[oó]/i.test(a.titulo) ? 'peso' : 'composición'))];
-        const titulo = 'Registró ' + (tipos.length > 1 ? tipos.slice(0, -1).join(', ') + ' y ' + tipos[tipos.length - 1] : tipos[0]);
-        const detalle = g.items.map(a => String(a.detalle || '').replace(/\s*—\s*(mira|míralas|pídele)[^]*$/, '')).filter(Boolean).join(' · ');
-        const ids = g.items.map(a => a.id).join(',');
-        return `
-        <div class="flex items-start gap-3 py-2.5" style="border-bottom:1px solid #f1f5f9" data-bdj-registro="${escapeHtml(g.k)}">
-          <div class="min-w-0 flex-1 cursor-pointer" onclick="verCliente('${g.cliente_id}')">
-            <div class="text-sm"><strong class="text-slate-900">${escapeHtml(g.cliente || '')}</strong><span class="text-slate-700"> · ${escapeHtml(titulo)}</span></div>
-            ${detalle ? `<div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(detalle)}</div>` : ''}
-            <div class="text-[11px] text-slate-400 mt-0.5">${g.fecha === fmt.hoy() ? 'hoy' : fmt.fechaCorta(g.fecha)}</div>
-          </div>
-          <button class="btn btn-primary btn-sm flex-shrink-0" data-bdj-ver-comp onclick="bdjVerComp('${g.cliente_id}')">Ver en Composición</button>
-          <button class="btn btn-secondary btn-sm flex-shrink-0" data-bdj-registro-listo onclick="bdjListoVarios('${escapeHtml(ids)}')">Listo</button>
-        </div>`; }).join('')
-        : '<div class="text-sm text-slate-500 py-3">Nada nuevo registrado.</div>'}
-    </div>
-    ${cumples.arriba ? '' : cumples.html}`}
-
-    <details class="card" data-bdj-dia-a-dia>
-      <summary class="font-bold text-slate-900 mb-1" style="cursor:pointer">Lo que hicieron en su app · últimos ${BDJ_DIAS_VISTA} días</summary>
-      <p class="text-xs text-slate-500 mb-3">Cliente por cliente, día por día. Es para consultar: no son pendientes.</p>
-      ${d.dias.map(dia => {
-        const filas = dia.filas.map(f => ({ ...f, chips: f.chips.filter(ch => pasa(ch.tipo)) })).filter(f => f.chips.length);
-        if (!filas.length) return '';
-        return `
-          <div class="mt-3">
-            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">${escapeHtml(diaTitulo(dia.fecha))}</div>
-            ${filas.map(f => `
-              <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3 py-2 cursor-pointer hover:bg-slate-50 rounded-lg px-1" onclick="verCliente('${f.cliente_id}')" style="border-bottom:1px solid #f8fafc">
-                <div class="text-sm font-semibold text-slate-800 sm:w-36 flex-shrink-0 truncate">${escapeHtml(f.cliente)}</div>
-                <div class="flex flex-wrap gap-1.5 min-w-0">
-                  ${f.chips.map(ch => `<span class="text-xs border rounded-full px-2 py-0.5 ${BDJ_TONO[ch.tono] || BDJ_TONO.neutro}">${ch.icono} ${escapeHtml(ch.texto)}</span>`).join('')}
-                </div>
-              </div>`).join('')}
-          </div>`;
-      }).join('') || '<div class="text-sm text-slate-500 py-3">Sin actividad en estos días.</div>'}
-    </details>
-  `;
-  if (typeof ausPausaLlenar === 'function') ausPausaLlenar();
+  const lista = grupos.map(g => g.html(_bdj.sel)).join('');
+  view.innerHTML = `<div class="hj" data-bdj-vista>${cab}${tabs(_bdj.cuentas)}
+    <div class="se">
+      ${faltan.length || (d.avisos || []).includes('comida') ? `<section class="se-s" data-bdj-avisos>
+        ${faltan.length ? `<p class="hj-nada"><span class="hj-n">No pude leer: ${faltan.join(', ')}.</span> Si dice <code>notas_entreno</code>, corre <code>carga/migracion-bandeja.sql</code> en Supabase.</p>` : ''}
+        ${(d.avisos || []).includes('comida') ? '<p class="hj-nada">La comida no aparece porque el CRM no está conectado por la API segura del Mealtracker (Ajustes → Conexión Mealtracker).</p>' : ''}</section>` : ''}
+      ${grupos.length ? `<section class="se-s">${hjCab(f === 'nota' ? 'Lo que te escribieron' : f === 'medida' ? 'Lo que registraron de su cuerpo' : 'Lo que te espera', f === 'medida' ? 'últimas 2 semanas' : f === 'nota' ? `último mes` : '',
+          f === 'todo' ? bdjFrase(G) : f === 'nota' ? (G.notasPend.length ? `${G.notasPend.length} nota${G.notasPend.length === 1 ? '' : 's'} pendiente${G.notasPend.length === 1 ? '' : 's'}. ${G.notasPend.length === 1 ? 'Es' : 'La más nueva es'} de <b>${bdjPrimer(G.notasPend[0].cliente)}</b>.` : 'No tienes notas pendientes.')
+            : (G.registros.length ? `<b>${bdjPrimer(G.registros[0].cliente)}</b> fue quien registró de último. Revísalo en Composición y márcalo «Listo».` : 'Nada nuevo por revisar.'))}
+        ${hjDos('bandeja', lista, bdjDetalle(sel))}</section>` : ''}
+      <section class="se-s" data-bdj-hicieron>${hjCab('Lo que hicieron en su app', `últimos ${BDJ_DIAS_VISTA} días${f === 'todo' ? '. Los avisos (entrenos saltados, comida, estancados) están en «Hoy»' : ''}`)}${bdjHicieronHTML(d, pasa)}</section>
+    </div></div>`;
+  bdjPintarContador();
+  bdjDetalleLlenar(sel);
 };
 
-window.bdjFiltro = (f) => { _bdj.filtro = f; routes.bandeja(); };
-window.bdjRecargar = async () => { await bdjCargar(true); routes.bandeja(); };
+window.bdjFiltro = (f) => { _bdj.filtro = f; _bdj.sel = null; hjCerrar(); return routes.bandeja(); };
+window.bdjRecargar = async () => {
+  // Las conversaciones también se vuelven a leer (al abrir cada una).
+  if (typeof _cc !== 'undefined') (_bdj.casos || []).forEach(x => { if (x.a && x.a.responder) delete _cc.cache[ccClave(x.cliente_id, x.a.responder.ejercicio_id)]; });
+  await bdjCargar(true); return routes.bandeja();
+};
 window.bdjListo = async (id, notaId) => {
   bdjMarcarVisto(id);
   // «Listo» en un mensaje suyo cuenta como toque tuyo en Toques (queda en su
@@ -841,6 +878,22 @@ setTimeout(function bdjSondeo() {
 function bdjNotaDe(clave) {
   return ((_bdj.datos && _bdj.datos.atencion) || []).find(x => x.id === clave) || null;
 }
+// Una nota sobre un ejercicio: tu respuesta va a la conversación de ese
+// ejercicio, «Para la próxima vez» (lo mismo que «Comentario del coach»).
+window.bdjResponderEj = async (clave) => {
+  const a = bdjNotaDe(clave), t = document.getElementById('bdj-resp-ej');
+  const texto = String((t && t.value) || '').trim();
+  if (!a || !a.responder) return toast('No encuentro esa nota');
+  if (!texto) return toast('Escribe la respuesta');
+  const b = document.querySelector('[data-nota-responder]'); if (b) b.disabled = true;
+  const { data } = await sb.from('ejercicios').select('*').eq('id', a.responder.ejercicio_id).maybeSingle().then(r => r, () => ({ data: null }));
+  const bien = await ccEnviarA({ ...a.responder, ejercicio_id: String(a.responder.ejercicio_id), e: data || { id: a.responder.ejercicio_id } }, texto, 'puntual');
+  if (!bien) { if (b) b.disabled = false; return; }
+  delete _bdj.borrador[clave];
+  if (a.nota_id) { try { await sb.from('notas_entreno').update({ leida_en: new Date().toISOString() }).eq('id', a.nota_id); } catch (e) { /* queda en este navegador */ } }
+  bdjMarcarVisto(clave);
+  await bdjRecargar();
+};
 // «Al terminar Upper Body Training te dijo» → «Al terminar Upper Body Training».
 const bdjContexto = (a) => String(a.titulo || '').replace(/\s+te dijo$/, '').replace(/^Te escribió\s*/, '').trim() || null;
 window.bdjResponder = (clave, alTerminar = null) => {
@@ -887,7 +940,7 @@ window.bdjEnviarRespuesta = async (clave, wa) => {
     }
   }
   if (typeof segRegistrar === 'function') await segRegistrar(c.id, { origen: 'nota', titulo: wa ? 'Respuesta por WhatsApp' : 'Respuesta en su app', texto: conTema }).catch(() => {});
-  bdjMarcarVisto(clave);
+  bdjMarcarVisto(clave); delete _bdj.borrador[clave];
   if (a.nota_id) { try { await sb.from('notas_entreno').update({ leida_en: new Date().toISOString() }).eq('id', a.nota_id); } catch (e) { /* queda en este navegador */ } }
   closeModal();
   toast(wa ? 'Abierto en WhatsApp y guardado' : `Le llegó a su app${aviso}`);
@@ -895,3 +948,4 @@ window.bdjEnviarRespuesta = async (clave, wa) => {
   const fn = _bdj.alResponder; _bdj.alResponder = null;
   if (typeof fn === 'function') fn(); else routes.bandeja();
 };
+
