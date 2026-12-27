@@ -175,6 +175,21 @@ await Promise.all([['ancho', 1720, 1050], ['telefono', 390, 844]].filter(x => !p
   await p.locator('[data-s3="aprendizaje"] [data-s3-mas="todo"]').click();
   ok(`${tag} · aprendizaje: lo que le falta sigue ahí`, /Le falta/.test(await T('[data-st-aprendizaje]')));
 
+  // En cualquier ancho de pantalla, nada se sale de su tarjeta (las cuatro pestañas).
+  if (tag === 'ancho') {
+    const mal = [];
+    for (const k of ['entreno', 'comida', 'composicion', 'aprendizaje']) {
+      await p.locator(`[data-st-tab-btn="${k}"]`).click(); await p.waitForTimeout(k === 'entreno' ? 1800 : 300);
+      for (const ancho of [820, 1024, 1180, 1280, 1366, 1440, 1500, 1600, 1720, 1920]) {
+        await p.setViewportSize({ width: ancho, height: 1000 }); await p.waitForTimeout(120);
+        const x = await p.evaluate((k) => { const s = document.querySelector(k === 'entreno' ? '[data-se]' : `[data-s3="${k}"]`), R = s.getBoundingClientRect().right; const e = [...s.querySelectorAll('*')].find(e => e.offsetParent && !e.closest('.s3-tw,.se-tw,[style*="overflow"],.se-t,table') && e.getBoundingClientRect().right > R + 1); return (e ? `${e.className}` : '') + (document.documentElement.scrollWidth > innerWidth + 1 ? ' página por ' + [...document.querySelectorAll('body *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3).map(e => e.className + '/' + e.id + JSON.stringify(e.dataset)).join(' ; ') : ''); }, k);
+        if (x) mal.push(`${k} ${ancho}: ${x}`);
+      }
+    }
+    ok('nada se sale de su tarjeta, de 820 a 1920 px', !mal.length, mal.join(' | '));
+    await p.setViewportSize({ width: w, height: h });
+  }
+
   // Un cliente sin nada, y volver a las otras pestañas
   await p.evaluate(() => segIr('c1')); await p.waitForTimeout(1500);
   for (const [k, re] of [['comida', /No pude leer su registro/], ['composicion', /todavía no tiene mediciones/], ['aprendizaje', /todavía no ha abierto nada/]]) { await p.locator(`[data-st-tab-btn="${k}"]`).click(); await p.waitForTimeout(1300); ok(`${tag} · ${k} sin datos: lo dice y no falla`, re.test(await T(`[data-s3="${k}"]`)) && !/Leyendo sus datos/.test(await T(`[data-s3="${k}"]`)), (await T(`[data-s3="${k}"]`)).slice(0, 300)); }
