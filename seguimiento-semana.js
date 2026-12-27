@@ -104,7 +104,7 @@ function esPlanes(vigentes, rutinas, cambiosDe) {
     const extras = (cambios.extras || []).filter(x => porId[x.rutina_id]).map(x => ({ fecha: String(x.fecha).slice(0, 10), rutina: porId[x.rutina_id], origen: x.origen || 'cliente' }));
     const { porDia } = entRepartirRutinas(f, rs);
     const semanal = Object.fromEntries(Object.entries(porDia).map(([d, s]) => [d, s ? s.r : null]));
-    planes.push({ fase: f, fin: fin(f), rutinaDe: entRutinaPorFechaDia(f, semanal, cambios.movimientos || [], extras, cambios.quitados || []) });
+    planes.push({ fase: f, fin: fin(f), rutinas: rs, rutinaDe: entRutinaPorFechaDia(f, semanal, cambios.movimientos || [], extras, cambios.quitados || []) });
   }
   return planes.sort((a, b) => b.fase.fecha_inicio.localeCompare(a.fase.fecha_inicio));
 }

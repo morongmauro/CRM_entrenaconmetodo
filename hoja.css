@@ -33,6 +33,11 @@ button.se-c{cursor:pointer}button.se-c:hover{box-shadow:0 0 0 2px rgba(31,31,31,
 .se-cubierto,.se-movida{background:#ECEAE4!important;color:#55534E!important}
 .se-falto{background:#FBE9E5!important;color:#A03A27!important}.se-aus{background:#DFEAF9!important;color:#23528F!important}
 .se-act .se-a{margin-top:0}
+.se-c .se-a-ap,.se-c .se-a-an{background:none;color:#24663A;padding:0;margin:2px 0 0}.se-c .se-a-an{color:#B4442F}
+.se-c .se-a-r,.se-c .se-a-rp,.se-c .se-a-rn{background:#ECE6F7;color:#573A97}.se-c .se-a-rp{background:none;padding:0;margin:2px 0 0}.se-c .se-a-rn{background:none;padding:0;margin:2px 0 0;color:#B4442F}
+.se-c .se-a-g{background:none;color:#7A5B00;padding:0;margin:2px 0 0}.se-c .se-a-g.se-ok{color:#24663A}.se-c .se-a-g.se-debe{color:#B4442F}.se-c .se-a-g.se-viejo{text-decoration:line-through;color:#6E6A63}
+.se-hecho .se-a-ap,.se-hecho .se-a-an,.se-hecho .se-a-rp,.se-hecho .se-a-rn,.se-hecho .se-a-g,.se-hecho .se-a-g.se-ok{color:#F2C94C}.se-hecho .se-a-g.se-debe{color:#FFB3A5}
+.se-ley .se-rk{background:#D9CDEF}.se-dol{color:#7A5B00;font-weight:800}
 .se-pendiente{box-shadow:inset 0 0 0 1.5px #B9B5AC;color:#1F1F1F}.se-hoy{outline:2px solid #F2C94C;outline-offset:1px}.se-c.on{box-shadow:0 0 0 2px #1F1F1F}
 .se-det{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:#55534E;margin-top:10px;max-width:660px;min-height:22px}.se-ley{display:inline-flex;align-items:center;gap:6px}.se-ley .se-c{width:16px;height:16px;min-height:0;padding:0;border-radius:5px}.se-ley .se-act{background:#BFE0C6}
 .se-big{font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}.se-big-t{font-size:15.5px;margin-top:6px}.se-big-c{font-size:14.5px;margin-top:2px}.se-cmp{font-weight:700}.se-v{color:#2F7A45}.se-r{color:#B4442F}
