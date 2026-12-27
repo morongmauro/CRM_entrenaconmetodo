@@ -192,6 +192,9 @@
 
   // ── 2. Cómo progresa ────────────────────────────────────────────────────
   const EST = { record: ['Récord', 'v'], subio: ['Subió', 'v'], estancado: ['Estancado', 'n'], bajo: ['Bajó', 'r'], salta: ['Lo salta', 'r'], igual: ['Se mantiene', 'g'], pocos: ['Pocos datos', 'g'] };
+  // Cómo va un ejercicio: contra hace 4 semanas, no contra la vez anterior.
+  const estadoDe = (a, pan) => { const mov = pan ? (pan.dSem || pan.dIni).t : ''; return a.salto ? 'salta' : a.puntos.length < 2 ? 'pocos' : a.tendencia === 'sube' ? 'record' : a.tendencia === 'estancado' ? 'estancado' : mov === 'sube' ? 'subio' : mov === 'baja' ? 'bajo' : 'igual'; };
+  window.seEstadoEj = (a, pan) => EST[estadoDe(a, pan)];
   const ORDEN = Object.keys(EST);
   async function armarEjercicios(d) {
     const nom = new Map();
@@ -213,11 +216,10 @@
       const pr = (d.lineas || []).filter(l => l.ejercicio_id === a.id && fase && faseDe.get(l.rutina_id) === fase.id)[0] || null;
       const u = a.puntos[a.puntos.length - 1];
       if (!pr && !(u && entre(u.fecha, hoy) <= 45)) continue;
-      const veces = prgVeces(d, a.id), pan = prgPanorama(veces), mov = pan ? (pan.dSem || pan.dIni).t : '';
+      const veces = prgVeces(d, a.id), pan = prgPanorama(veces);
       // Movilidad y calentamiento (1 serie, sin peso) van aparte: no se progresan.
       const suave = !a.puntos.some(p => p.kg > 0) && Number((pr || a.presc || {}).series || 0) < 2;
-      const est = a.salto ? 'salta' : a.puntos.length < 2 ? 'pocos' : a.tendencia === 'sube' ? 'record' : a.tendencia === 'estancado' ? 'estancado'
-        : mov === 'sube' ? 'subio' : mov === 'baja' ? 'bajo' : 'igual';   // contra hace 4 semanas, no contra la vez anterior
+      const est = estadoDe(a, pan);
       const mejor = a.puntos.length ? a.puntos.reduce((m, p) => (p.valor > m.valor ? p : m)) : null;
       // En este ciclo: cuántas veces lo hizo de las que le tocaba, y por qué faltó.
       const suyas = new Set((d.lineas || []).filter(l => l.ejercicio_id === a.id && fase && faseDe.get(l.rutina_id) === fase.id).map(l => l.rutina_id));

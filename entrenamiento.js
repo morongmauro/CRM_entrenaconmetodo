@@ -536,7 +536,7 @@ const entDb = {
   async ejerciciosDeRutinas(rutinaIds) {
     if (!rutinaIds || !rutinaIds.length) return {};
     const { data, error } = await sb.from('rutina_ejercicios')
-      .select('*, ejercicios(id, nombre, alias, patron, segmento, tipo, equipo, descripcion, musculos_primarios, musculos_secundarios, unilateral)')
+      .select('*, ejercicios(id, nombre, alias, patron, segmento, tipo, equipo, descripcion, musculos_primarios, musculos_secundarios, unilateral, video_fuente, video_ref, video_path, video_inicio_seg, poster_url, poster_path)')
       .in('rutina_id', rutinaIds).order('orden');
     if (error) { toast(error.message); return {}; }
     const porRutina = {};
@@ -653,34 +653,19 @@ routes.entrenamiento = async () => {
 
   // Todo empieza por el cliente: ahí están su calendario, sus rutinas y sus
   // ciclos. Lo demás son herramientas: qué ciclos vencen, las plantillas y
-  // la galería para corregir ejercicios.
-  const tabs = [
-    ['clientes', 'Clientes'],
-    ['ciclos', 'Ciclos por vencer'],
-    ['rutinas', 'Plantillas de rutinas'],
-    ['ejercicios', 'Galería de ejercicios'],
-  ];
-  // Editando la rutina de un cliente, la pestaña que se ve es la del cliente.
-  const pestana = _ent.rutinaId && _ent.volver && _ent.volver.tab === 'clientes' ? 'clientes' : _ent.tab;
-
+  // la galería para corregir ejercicios. La barra de arriba: rutinas-hoja.js.
+  // El aviso de ciclos por vencer sale donde no se ve ya en la lista.
+  const conAviso = ['rutinas', 'ejercicios'].includes(_ent.tab) && !_ent.rutinaId;
   view.innerHTML = `
-    <div class="mb-4">
-      <h2 class="text-2xl font-bold text-slate-900">Entrenamiento</h2>
-      <p class="text-sm text-slate-500">Crear y ajustar: calendario, rutinas, ciclos, plantillas y galería. El seguimiento de la semana está en Seguimiento.</p>
-    </div>
-    <!-- Aviso de ciclos por vencer (ciclos-vencen.js); vacío si no hay nada. -->
-    ${_ent.tab !== 'ciclos' ? '<div id="cic-aviso"></div>' : ''}
+    <div id="ent-cabeza" class="hj" data-ent-vista></div>
+    ${conAviso ? '<div id="cic-aviso"></div>' : ''}
     <!-- Los videos de YouTube que no se ven en la app (videos-rotos.js): en la galería. -->
     ${_ent.tab === 'ejercicios' && typeof vrCajaHTML === 'function' ? vrCajaHTML() : ''}
-    <div class="em-seg mb-5">
-      ${tabs.map(([id, lab]) => `
-        <button class="chip ${pestana === id ? 'active' : ''}" data-ent-tab="${id}" onclick="entTab('${id}')">${lab}</button>
-      `).join('')}
-    </div>
     <div id="ent-body"></div>
   `;
+  rhCabecera();
 
-  if (typeof cicAviso === 'function' && _ent.tab !== 'ciclos') cicAviso('cic-aviso');
+  if (typeof cicAviso === 'function' && conAviso) cicAviso('cic-aviso');
   if (_ent.tab === 'ejercicios' && typeof vrPintar === 'function') vrPintar();
   if (_ent.tab === 'ejercicios') await entVistaEjercicios();
   else if (_ent.tab === 'rutinas') await entVistaRutinas();
@@ -3522,12 +3507,12 @@ window.entBorrarRutina = async (id, esPlantilla) => {
 // y si lo está usando (cuándo abrió por última vez una rutina de ese ciclo),
 // cuántos días lleva y cuántos le faltan, su cumplimiento (entrenos hechos
 // frente a los que tocaban hasta hoy según su plan semanal) y sus rutinas.
-async function entResumenCiclos(estado) {
+async function entResumenCiclos(estado, rutinasDadas = null) {
   const actuales = Object.values(estado).filter(e => e.actual).map(e => e.actual);
   const ids = actuales.map(f => f.id);
   if (!ids.length) return {};
   const [rRut, rSes] = await Promise.all([
-    sb.from('rutinas').select('*').in('fase_id', ids),
+    rutinasDadas ? { data: rutinasDadas } : sb.from('rutinas').select('*').in('fase_id', ids),
     sb.from('sesiones').select('fase_id, fecha, estado, created_at').in('fase_id', ids),
   ]);
   const hoy = fmt.hoy();
@@ -3543,12 +3528,15 @@ async function entResumenCiclos(estado) {
     rutinas.filter(r => !r.complementaria).forEach(r => (r.dias_semana || []).forEach(d => { porDia[d] = (porDia[d] || 0) + 1; }));
     let planeadas = 0;
     for (let d = f.fecha_inicio; d <= hasta; d = evtSumarDias(d, 1)) planeadas += porDia[evtCodigoDe(d)] ? 1 : 0;
-    const hechas = new Set(ses.filter(x => x.estado === 'completada' && x.fecha <= hoy).map(x => x.fecha)).size;
+    const diasHechos = new Set(ses.filter(x => x.estado === 'completada' && x.fecha <= hoy).map(x => x.fecha)), hechas = diasHechos.size;
+    // Qué día de la semana se le pasa: los que tocaban, antes de hoy, sin entreno.
+    const faltas = {};
+    for (let d = f.fecha_inicio; d < hoy && d <= hasta; d = evtSumarDias(d, 1)) { const k = evtCodigoDe(d); if (porDia[k] && !diasHechos.has(d)) faltas[k] = (faltas[k] || 0) + 1; }
     // La última vez que abrió una rutina de este ciclo (la fecha de la sesión:
     // las importadas de Trainerize traen la hora de la importación).
     const ultimo = ses.map(x => String(x.fecha || '')).filter(x => x && x <= hoy).sort().pop() || null;
     out[f.cliente_id] = {
-      fase: f, rutinas, planeadas, hechas,
+      fase: f, rutinas, planeadas, hechas, faltas,
       pct: planeadas ? Math.min(100, Math.round((hechas / planeadas) * 100)) : null,
       lleva: cicDias(f.fecha_inicio, hoy) + 1, quedan: cicDias(hoy, fin),
       abrio: ultimo ? cicDias(ultimo.slice(0, 10), hoy) : null,
@@ -3580,43 +3568,6 @@ function entAro(pct, titulo = '', t = 54, color = EM_COLOR.entreno) {
     ${v > 0 ? `<circle cx="${t / 2}" cy="${t / 2}" r="${r}" stroke="${color}" stroke-width="${g}" fill="none" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - v / 100)).toFixed(1)}"/>
     <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${Math.max(1.6, g * 0.3).toFixed(1)}" fill="#fff" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))"/>` : ''}</svg>
     <span style="position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:${t >= 80 ? 22 : t >= 60 ? 17 : 12}px;letter-spacing:-.03em;color:#1F1F1F">${pct == null ? '—' : pct + '%'}</span></span>`;
-}
-
-function entTarjetaCiclo(r, e) {
-  if (!r) return '';
-  const f = r.fase, sig = e && e.siguiente;
-  const chip = (txt, tono = 'gris') => {
-    const c = { ok: ['#E9F4EC', '#2F6B3E'], rojo: ['#FDECE8', '#A3301B'], ambar: ['#FDF4DF', '#8A5A00'], gris: ['#F1F2F4', '#5F6670'], azul: ['#EAF1FB', '#2F68C0'] }[tono];
-    return `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 whitespace-nowrap" style="background:${c[0]};color:${c[1]}">${txt}</span>`;
-  };
-  const semanas = Number(f.semanas) || 0;
-  const semana = Math.min(semanas || 99, Math.floor((r.lleva - 1) / 7) + 1);
-  const total = r.lleva + r.quedan;
-  const avance = total ? Math.round((r.lleva / total) * 100) : 0;
-  return `
-    <div class="mt-3 pt-3" style="border-top:1px solid #F0EEE9" data-resumen-ciclo>
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(f.nombre || 'Ciclo')}</div>
-          <div class="text-xs text-slate-500">Semana ${semana}${semanas ? ` de ${semanas}` : ''}</div>
-        </div>
-        <div class="text-right flex-none" data-cumplimiento title="${r.hechas} entrenos hechos de ${r.planeadas} que tocaban hasta hoy">
-          <div class="text-xs font-bold text-slate-800">${r.planeadas ? `${r.hechas} de ${r.planeadas} entrenos` : 'Sin entrenos aún'}</div>
-          <div class="text-[11px] text-slate-500 mt-0.5">cumplimiento ${r.pct == null ? '—' : r.pct + ' %'}</div>
-        </div>
-      </div>
-      <div class="flex flex-wrap gap-1 mt-2">
-        ${chip('Vigente', 'ok')}
-        ${sig ? chip(`Después: ${escapeHtml(sig.nombre || 'otro ciclo')}${sig.visible_cliente ? '' : ' (sin enviar)'}`, sig.visible_cliente ? 'azul' : 'ambar') : chip('Último armado', 'gris')}
-        ${f.visible_cliente ? chip('Enviado', 'ok') : chip('Sin enviar', 'rojo')}
-        ${f.visible_cliente ? (r.abrio == null ? chip('No ha abierto sus rutinas', 'ambar') : chip(r.abrio === 0 ? 'Entró hoy' : `Entró hace ${r.abrio} ${r.abrio === 1 ? 'día' : 'días'}`, r.abrio > 7 ? 'ambar' : 'gris')) : ''}
-      </div>
-      <div class="mt-2.5">
-        <div class="flex justify-between text-[11px] text-slate-500"><span>Lleva ${r.lleva} ${r.lleva === 1 ? 'día' : 'días'}</span><span>${r.quedan === 0 ? 'Termina hoy' : `Faltan ${r.quedan} ${r.quedan === 1 ? 'día' : 'días'}`}</span></div>
-        <div class="h-1.5 rounded-full mt-1" style="background:#EEECE7"><div class="h-1.5 rounded-full" style="width:${avance}%;background:#1D1D1F"></div></div>
-      </div>
-      ${r.rutinas.length ? `<div class="flex flex-wrap gap-1 mt-2.5" data-rutinas-ciclo>${r.rutinas.map(x => `<span class="text-[11px] font-semibold rounded-lg px-2 py-1" style="background:#F6F5F2;color:#1D1D1F">${escapeHtml(x.nombre)}${(x.dias_semana || []).length ? ` <span style="color:#8E8E93;font-weight:500">${x.dias_semana.join(' ')}</span>` : ''}</span>`).join('')}</div>` : ''}
-    </div>`;
 }
 
 // Inicio del CRM: cómo va el equipo con su entrenamiento (todos los ciclos
@@ -3675,45 +3626,15 @@ async function entVistaClientes() {
     || (_ent.clienteId && c.id === _ent.clienteId));
 
   if (!_ent.clienteId) {
+    if (!document.querySelector('#ent-cabeza [data-ent-buscar]')) rhCabecera();
     // El estado del ciclo de cada uno (ciclos-vencen.js): lo urgente primero.
     let estado = {};
     try { if (typeof cicDatos === 'function') estado = Object.fromEntries((await cicDatos()).map(f => [f.cliente.id, f])); } catch (e) {}
     let resumen = {};
     try { resumen = await entResumenCiclos(estado); } catch (e) { resumen = {}; }
-    const peso = (c) => (estado[c.id] ? estado[c.id].orden : 9);
-    const lista = clientes.slice().sort((a, b) => peso(a) - peso(b) || String(a.nombre).localeCompare(String(b.nombre)));
-    body.innerHTML = `
-      <div class="text-sm text-slate-600 mb-3">Cómo va cada cliente con su ciclo. Toca uno para armar su calendario, sus rutinas y sus ciclos. Arriba, los que necesitan algo.</div>
-      ${clientes.length ? `<div class="mb-3" style="max-width:420px">
-        <input type="search" data-ent-buscar placeholder="Buscar cliente por nombre…" autocomplete="off" value="${escapeHtml(_ent.buscar || '')}"
-          oninput="entFiltrarClientes(this.value)" class="w-full" style="height:40px;border-radius:12px;padding:0 14px;font-size:14px">
-      </div>
-      <div class="card text-center text-slate-500 py-6 mb-3" data-ent-sin-resultados style="display:none">Nadie con ese nombre.</div>` : ''}
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        ${lista.map(c => {
-          const e = estado[c.id];
-          const t = e && typeof CIC_TONO !== 'undefined' ? CIC_TONO[e.tono] : null;
-          return `
-          <div class="card card-hover cursor-pointer" data-cliente-ent="${c.id}" data-nombre-buscar="${escapeHtml(entNormBuscar(c.nombre))}" onclick="entVerCliente('${c.id}')">
-            <div class="flex items-center gap-3">
-              ${entAvatar(c.nombre)}
-              <div class="min-w-0 flex-1">
-                <div class="font-bold text-slate-900 truncate" style="font-size:15.5px">${escapeHtml(c.nombre)}</div>
-                <div class="text-xs text-slate-500 truncate">
-                  ${c.objetivo ? escapeHtml(c.objetivo) : 'Sin objetivo definido'}
-                  ${(c.dias_entreno || []).length ? ` · ${c.dias_entreno.join(' ')}` : ''}
-                </div>
-              </div>
-              ${resumen[c.id] ? entAro(resumen[c.id].pct, `${resumen[c.id].hechas} de ${resumen[c.id].planeadas} entrenos hechos de los que tocaban hasta hoy`) : ''}
-            </div>
-            ${e && t ? `<div class="text-xs font-semibold mt-1.5 flex items-center gap-1.5" style="color:${t.tinta}" data-ciclo-tono="${e.tono}">
-              <span style="width:8px;height:8px;border-radius:99px;background:${t.punto};flex:none"></span>${escapeHtml(e.texto)}</div>` : ''}
-            ${entTarjetaCiclo(resumen[c.id], e)}
-          </div>`;
-        }).join('')}
-      </div>
-      ${clientes.length === 0 ? '<div class="card text-center text-slate-500 py-8">No hay clientes activos.</div>' : ''}
-    `;
+    // La lista y el detalle de cada uno: rutinas-hoja.js.
+    body.innerHTML = rhListaHTML(clientes, estado, resumen);
+    rhVencen(Object.values(estado));
     // Si ya había escrito algo (volvió de un cliente), se respeta el filtro.
     if (_ent.buscar) entFiltrarClientes(_ent.buscar);
     // Los videos de técnica de todos se revisan en Toques («con videos por revisar»).
@@ -3748,9 +3669,12 @@ async function entVistaClientes() {
   // Los ejercicios de todas las rutinas de la fase, de un solo viaje: son los
   // que se despliegan al abrir cada rutina, y contarlos en la tarjeta.
   // Y la etiqueta de video de técnica de cada ejercicio (videos-tecnica.js).
-  const [ejerciciosPorRutina, vtUlt] = await Promise.all([
+  const [ejerciciosPorRutina, vtUlt, resumen] = await Promise.all([
     entDb.ejerciciosDeRutinas(rutinas.map(r => r.id)),
     typeof vtEtiquetasCliente === 'function' ? vtEtiquetasCliente(_ent.clienteId).catch(() => ({})) : Promise.resolve({}),
+    // Cuánto lleva del ciclo y cuántos entrenos ha hecho.
+    fase && fase.fecha_inicio && _ent.subtab === 'rutinas' && typeof cicFin === 'function'
+      ? entResumenCiclos({ x: { actual: { ...fase, fecha_inicio: String(fase.fecha_inicio).slice(0, 10) } } }, rutinas).then(x => x[fase.cliente_id] || null).catch(() => null) : null,
   ]);
   _ent.vtUlt = vtUlt || {};
 
@@ -3765,73 +3689,19 @@ async function entVistaClientes() {
     _ent.cicloComp = entCompararCiclo(rutinas, ejerciciosPorRutina, rutAnt, ejsAnt);
   }
 
-  const cabecera = `
-    <div class="ent-cab flex justify-between items-start mb-4 gap-2 flex-wrap">
-      <div>
-        ${entEnPanelCliente() ? '' : '<button class="btn btn-ghost btn-sm mb-1" onclick="entVerCliente(null)">← Todos los clientes</button>'}
-        <div class="font-bold text-lg text-slate-900">${escapeHtml(cliente?.nombre || 'Cliente')}</div>
-        <div class="text-xs text-slate-500">
-          ${(cliente?.dias_entreno || []).length ? `Su ficha dice que entrena: ${cliente.dias_entreno.join(' · ')}` : 'Sin días de entreno definidos en su ficha'}
-        </div>
-      </div>
-      <div class="flex gap-1 flex-wrap">
-        <button class="btn btn-secondary btn-sm" data-traer-btn onclick="entImportarFase()" title="Una rutina de fuerza o el ciclo completo, con su calendario">⇄ Traer de otro cliente</button>
-        <button class="btn btn-primary btn-sm" onclick="entNuevaFase()">+ Nueva fase</button>
-      </div>
-    </div>
-    ${typeof esFranjaHTML === 'function' ? esFranjaHTML(cliente, 'entreno') : ''}`;
-
-  // Su ciclo: si vence pronto, ya venció o no está enviado, se dice aquí
-  // arriba con el botón para resolverlo (ciclos-vencen.js).
-  let avisoCiclo = '';
-  try {
-    if (typeof cicEstado === 'function' && typeof CIC_TONO !== 'undefined') {
-      const e = cicEstado(fases.filter(f => f.estado !== 'archivada'), fmt.hoy());
-      if (e.tono === 'rojo' || e.tono === 'ambar') {
-        const t = CIC_TONO[e.tono];
-        const base = e.actual || e.ultima;
-        const boton = e.accion === 'Envíaselo' && (e.siguiente && !e.siguiente.visible_cliente ? e.siguiente : e.actual)
-          ? `<button class="btn btn-primary btn-sm" onclick="entEnviarFase('${(e.siguiente && !e.siguiente.visible_cliente ? e.siguiente : e.actual).id}')">📤 Envíaselo</button>`
-          : e.accion === 'Arma el siguiente' && base ? `<button class="btn btn-primary btn-sm" onclick="entDuplicarCiclo('${base.id}')">⧉ Arma el siguiente</button>` : '';
-        avisoCiclo = `<div class="rounded-2xl border p-3 mb-3 flex items-center gap-3 flex-wrap" data-aviso-ciclo-cliente style="background:${t.fondo};border-color:${t.punto}55">
-          <span style="width:10px;height:10px;border-radius:99px;background:${t.punto};flex:none"></span>
-          <span class="flex-1 min-w-0 text-sm font-semibold" style="color:${t.tinta}">${escapeHtml(e.texto)}</span>${boton}</div>`;
-      }
-    }
-  } catch (err) { avisoCiclo = ''; }
-
+  if (!entEnPanelCliente()) rhCabecera(cliente || { id: _ent.clienteId, nombre: 'Cliente' });
+  const noSirven = window.nsListaClienteHTML ? `<section class="se-s rh-ns">${nsListaClienteHTML(_ent.clienteId)}</section>` : '';
   if (fases.length === 0) {
     // Sin ciclos también va el agente: desde aquí se le pide el primer ciclo
     // y sus rutinas («crea el Ciclo 1…»).
-    body.innerHTML = cabecera + `
-      <div id="rut-panel" class="mb-4"></div>
-      <div class="card text-center text-slate-500 py-8">
-        Este cliente no tiene ciclos todavía. Pídeselo al botón «Agente», crea
-        uno con «+ Nueva fase», o trae uno que armaste para otro cliente.
-      </div>`;
+    body.innerHTML = `<div class="hj"><div id="rut-panel" class="mb-4"></div><div class="se">${rhCicloHTML(cliente, fases, null, null)}${noSirven}</div></div>`;
     if (typeof rutMontarPanel === 'function') rutMontarPanel();
     return;
   }
 
-  // Selector de fase: solo si hay más de una. Con una sola, un desplegable de
-  // un elemento es ruido.
-  const selectorFase = fases.length > 1 ? `
-    <div class="flex items-center gap-2 mb-3 flex-wrap">
-      <label class="!mb-0 !normal-case !text-xs">Fase</label>
-      <select class="!w-auto min-w-[220px] text-sm" onchange="entVerFase(this.value)">
-        ${fases.map(f => `<option value="${f.id}" ${f.id === _ent.faseId ? 'selected' : ''}>
-          ${escapeHtml(f.nombre)}${entEtiquetaCiclo(f, fases) ? ' · ' + entEtiquetaCiclo(f, fases) : ''}
-        </option>`).join('')}
-      </select>
-    </div>` : '';
-
   const subtabs = [
-    ['calendario', '📅 Calendario'],
-    ['rutinas', `📋 Rutinas${rutinas.length ? ` (${rutinas.length})` : ''}`],
-    ['sesiones', '✅ Lo que entrenó'],
-    ['lecturas', '🔎 Lecturas'],
-    ['fases', '🗂️ Ciclos'],
-    ['mezcla', '🔀 Unir y separar'],
+    ['calendario', 'Calendario'], ['rutinas', 'Rutinas', rutinas.length || null], ['sesiones', 'Lo que entrenó'],
+    ['lecturas', 'Lecturas'], ['fases', 'Ciclos', fases.length], ['mezcla', 'Unir y separar'],
   ];
 
   // Sin parpadeo: al repintar el MISMO calendario (después de mover, poner o
@@ -3840,28 +3710,24 @@ async function entVistaClientes() {
   const calAntes = _ent.subtab === 'calendario' ? $('#ent-cal') : null;
   const calPrevio = calAntes && fase && calAntes.dataset.fase === String(fase.id) && calAntes.dataset.mes === entMesVisible(fase) ? calAntes.innerHTML : null;
   const scrolls = [document.scrollingElement, $('#view'), $('main'), $('#rut-hilo')].filter(Boolean).map(el => [el, el.scrollTop]);
-  body.innerHTML = cabecera + (window.nsListaClienteHTML ? nsListaClienteHTML(_ent.clienteId) : '') + avisoCiclo + selectorFase + `
-    <!-- El agente de rutinas, ARRIBA (antes iba al final y no se encontraba).
-         Se monta aquí si asistente-rutinas.js está cargado; si no, queda vacío. -->
+  body.innerHTML = `<div class="hj" data-ent-cliente="${_ent.clienteId}">
+    ${hjTabs(subtabs.map(([k, t, n]) => ({ t, n, on: _ent.subtab === k, fn: `entSubtab('${k}')`, attrs: `data-ent-sub="${k}"` })))}
+    <!-- El agente de rutinas (asistente-rutinas.js) se abre aquí; cerrado no ocupa. -->
     <div id="rut-panel" class="mb-4"></div>
-    <div class="em-tabs bg-slate-100 rounded-xl p-1 flex gap-1 mb-4 overflow-x-auto">
-      ${subtabs.map(([id, lab]) => `
-        <button class="px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${_ent.subtab === id ? 'on bg-white shadow-sm text-slate-900' : 'text-slate-500'}"
-                onclick="entSubtab('${id}')">${lab}</button>`).join('')}
-    </div>
+    <div class="se">${rhCicloHTML(cliente, fases, fase, resumen)}
+    <section class="se-s rh-cont" data-ent-cont="${_ent.subtab}">
     ${_ent.subtab === 'calendario' ? entCalendarioHTML(cliente, fase, rutinas, ejerciciosPorRutina)
       : _ent.subtab === 'rutinas'  ? entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina)
       : _ent.subtab === 'sesiones' ? `<div id="ent-sesiones" class="card text-sm text-slate-400">Leyendo lo que registró…</div>`
       : _ent.subtab === 'lecturas' ? '<div id="ent-lecturas" class="card text-sm text-slate-400">Calculando…</div>'
       : _ent.subtab === 'mezcla' ? '<div id="ent-mezcla"></div>'
-      : fases.map(f => entTarjetaFase(f, rutinasPorFase[f.id] || [])).join('')}
-
-  `;
+      : fases.map(f => entTarjetaFase(f, rutinasPorFase[f.id] || [])).join('')}</section>${noSirven}</div></div>`;
 
   if (calPrevio) { const c2 = $('#ent-cal'); if (c2) c2.innerHTML = calPrevio; }
   if (typeof rutMontarPanel === 'function') rutMontarPanel();
   scrolls.forEach(([el, y]) => { const vivo = el.id ? document.getElementById(el.id) : el; if (vivo) vivo.scrollTop = y; });
   if (_ent.subtab === 'calendario') entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina);
+  if (_ent.subtab === 'rutinas') rhProgreso(_ent.clienteId, fase).catch(() => {});
   if (_ent.subtab === 'sesiones') entPintarSesiones(cliente);
   if (_ent.subtab === 'lecturas') entPintarLecturas(cliente);
   if (_ent.subtab === 'mezcla' && typeof mzAbrir === 'function') mzAbrir({ caja: '#ent-mezcla', fuentes: rutinas, faseId: fase?.id || null, clienteId: cliente?.id || null });
@@ -3961,11 +3827,6 @@ window.entVerFase = (id) => {
   _ent.mes = null;            // el mes de la fase anterior no vale para esta
   entVistaClientes();
 };
-window.entToggleRutina = (id) => {
-  _ent.rutinaAbierta = _ent.rutinaAbierta === id ? null : id;
-  entVistaClientes();
-};
-
 // =====================================================
 // CALENDARIO DE LA FASE
 // =====================================================
@@ -4923,72 +4784,11 @@ function entCalVivo(cliente, fase, rutinas, ejerciciosPorRutina) {
 window.entAbrirRutinaDesdeCalendario = (rutinaId) => {
   _ent.subtab = 'rutinas';
   _ent.rutinaAbierta = rutinaId;
+  _hj.abierto = 'ent-rut';        // en el teléfono, con la rutina abierta
   entVistaClientes();
 };
 
-// =====================================================
-// LISTA DE RUTINAS · se despliegan con sus ejercicios
-// =====================================================
-// Antes, para ver qué tenía la rutina "Push" había que entrar al constructor,
-// que es una pantalla de EDICIÓN completa. Aquí se ve de un clic, en modo
-// lectura, y el constructor queda a un botón de distancia.
-function entListaRutinasHTML(fase, rutinas, ejerciciosPorRutina) {
-  if (!fase) return '<div class="card text-center text-slate-500 py-8">Elige una fase.</div>';
-  if (!rutinas.length) {
-    return `
-      <div class="card text-center text-slate-500 py-8">
-        <div class="mb-3">Esta fase no tiene rutinas todavía.</div>
-        <div class="flex gap-2 justify-center flex-wrap">
-          <button class="btn btn-primary btn-sm" onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}')">+ Rutina nueva</button>
-          <button class="btn btn-secondary btn-sm" onclick="entAsignarPlantilla('${fase.id}')">↓ Traer de la biblioteca</button>
-        </div>
-      </div>`;
-  }
-
-  // Las de respaldo (Plan B) van aparte, en su sección, debajo de las del ciclo.
-  const esB = (r) => typeof entEsRespaldo === 'function' && entEsRespaldo(r);
-  const rutinasB = rutinas.filter(esB);
-  rutinas = rutinas.filter(r => !esB(r));
-  const tarjetaRutina = (r) => {
-    const ejs = ejerciciosPorRutina[r.id] || [];
-    const abierta = _ent.rutinaAbierta === r.id;
-    const series = ejs.reduce((a, e) => a + (e.series || 0), 0);
-    return `
-      <div class="card mb-2 ent-rut"${esB(r) ? ` data-rutina-planb="${r.id}"` : ''}>
-        <div class="flex items-center justify-between gap-2 flex-wrap cursor-pointer" onclick="entToggleRutina('${r.id}')">
-          <div class="min-w-0 flex items-center gap-2">
-            <span class="ent-flecha ${abierta ? 'ent-flecha-abierta' : ''}">▶</span>
-            <div class="min-w-0">
-              <div class="font-bold text-slate-900">${escapeHtml(r.nombre)}${typeof entEsBloque === 'function' && entEsBloque(r) ? ' <span class="tag" data-tag-bloque title="Va el mismo día que la fuerza, debajo de ella">Bloque complementario</span>' : ''}${entEtiquetaCicloHTML((_ent.cicloComp || {})[r.id])}</div>
-              ${typeof rpAvisoLista === 'function' ? rpAvisoLista(r) : ''}
-              <div class="text-xs text-slate-500">
-                ${esB(r) ? 'Sin día fijo' : `Día ${r.dia_orden}${entDiasTexto(r) ? ` · ${entDiasTexto(r)}` : ''}`}
-                · ${ejs.length} ejercicio${ejs.length === 1 ? '' : 's'}
-                ${series ? ` · ${series} series` : ''}
-                ${r.duracion_estimada_min ? ` · ${r.duracion_estimada_min} min` : ''}
-              </div>
-            </div>
-          </div>
-          <div class="flex gap-1 flex-shrink-0" onclick="event.stopPropagation()">
-            <button class="btn btn-secondary btn-sm" onclick="entAbrirConstructor('${r.id}')">Construir</button>
-            ${typeof rpBotonLista === 'function' ? rpBotonLista(r) : ''}
-            <button class="btn btn-ghost btn-sm" onclick="entCopiarRutinaA('${r.id}')" title="Copiar a otro cliente o fase">⇄</button>
-            <button class="btn btn-ghost btn-sm" onclick="entBorrarRutina('${r.id}')">✕</button>
-          </div>
-        </div>
-        ${abierta && (_ent.cicloComp || {})[r.id]?.cambios.length ? `<div class="mt-3 text-xs rounded-xl p-2.5" data-cambios-ciclo style="background:#FEF5EE;color:#7A3E14">
-          <div class="font-bold mb-1">Cambios respecto al ciclo anterior</div>
-          ${_ent.cicloComp[r.id].cambios.map(t => `<div>${escapeHtml(t)}</div>`).join('')}</div>` : ''}
-        ${abierta ? `<div class="mt-3 pt-3 border-t border-slate-100">${entResumenEjerciciosHTML(ejs, r)}</div>` : ''}
-      </div>`;
-  };
-  const seccionB = typeof rpSeccionLista === 'function' ? rpSeccionLista(fase, rutinasB.map(tarjetaRutina).join(''), [...rutinas, ...rutinasB][0]) : '';
-  return (rutinas.length > 1 ? `<div class="flex justify-end mb-2"><button class="btn btn-ghost btn-sm" data-ir-mezcla onclick="entSubtab('mezcla')" title="Push + Pull → Upper, Upper + Lower → Full Body, o al revés">🔀 Unir o separar rutinas</button></div>` : '') + rutinas.map(tarjetaRutina).join('') + `
-    <div class="flex gap-2 flex-wrap mt-3">
-      <button class="btn btn-dark btn-sm" onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}')">+ Rutina nueva</button>
-      <button class="btn btn-secondary btn-sm" onclick="entAsignarPlantilla('${fase.id}')">↓ Traer de la biblioteca</button>
-    </div>` + seccionB;
-}
+// La lista de rutinas y su detalle: rutinas-hoja.js.
 
 // Cada rutina contra su versión del ciclo anterior. La pareja es la rutina de
 // la que se copió (`origen_rutina_id`, al duplicar el ciclo); si no, la del
@@ -5031,47 +4831,6 @@ function entCompararCiclo(rutinas, ejs, rutAnt, ejsAnt) {
     out[r.id] = { igual: !cambios.length, cambios };
   });
   return out;
-}
-
-function entEtiquetaCicloHTML(c) {
-  if (!c) return '';
-  if (c.igual) return ' <span class="tag" data-tag-ciclo="igual" style="background:#E6F2E9;color:#2F6B3E" title="Mismos ejercicios, orden, series, reps, peso y descanso que en el ciclo anterior">Igual al ciclo anterior</span>';
-  return ` <span class="tag" data-tag-ciclo="cambios" style="background:#FDEBDC;color:#B5561A" title="${escapeHtml(c.cambios.join('\n'))}">Con cambios respecto al ciclo anterior</span>`;
-}
-
-// Los ejercicios en modo lectura: la prescripción tal como la verá el cliente.
-function entResumenEjerciciosHTML(ejs, rutina) {
-  if (!ejs.length) {
-    return `<div class="text-xs text-slate-400">Rutina vacía.
-      <button class="btn btn-ghost btn-sm" onclick="entAbrirConstructor('${rutina.id}')">Añadir ejercicios →</button></div>`;
-  }
-  return `
-    <div class="overflow-x-auto">
-      <table class="ent-tabla-ejs">
-        <thead><tr>
-          <th>#</th><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Peso</th><th>Desc.</th><th>Patrón</th><th title="Video de técnica pedido al cliente">Video</th>
-        </tr></thead>
-        <tbody>
-          ${ejs.map((re, i) => {
-            const e = re.ejercicios || {};
-            return `
-              <tr>
-                <td class="text-slate-400">${i + 1}</td>
-                <td class="font-medium text-slate-800">${escapeHtml(entNombres(e).grande)}
-                  ${entNombreChico(e)}
-                  ${re.notas ? `<div class="text-[11px] text-slate-500">${escapeHtml(re.notas)}</div>` : ''}</td>
-                <td>${re.series ?? '—'}</td>
-                <td>${escapeHtml(re.reps || '—')}</td>
-                <td>${escapeHtml(re.peso_objetivo || '—')}</td>
-                <td>${re.descanso_seg != null ? `${re.descanso_seg}s` : '—'}</td>
-                <td><span class="tag tag-gray">${escapeHtml(entLabel(ENT_PATRONES, e.patron))}</span></td>
-                <td>${typeof vtEtiquetaHTML === 'function' && _ent.clienteId && !['calentamiento', 'estiramiento_pasivo', 'cardio'].includes(e.tipo)
-                  ? vtEtiquetaHTML((_ent.vtUlt || {})[e.id], { ejercicioId: e.id, nombre: entNombres(e).grande, clienteId: _ent.clienteId }) : ''}</td>
-              </tr>`;
-          }).join('')}
-        </tbody>
-      </table>
-    </div>`;
 }
 
 window.entVerCliente = (id) => {

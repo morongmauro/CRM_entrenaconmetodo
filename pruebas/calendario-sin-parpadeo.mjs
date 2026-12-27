@@ -114,7 +114,8 @@ const min = await p.evaluate(async () => {
 ok2('al repintar, el calendario nunca se queda sin lo que ya mostraba (los ✓ de lo entrenado)', antes > 0 && min.minimo === antes, `antes ${antes} · mínimo ${min.minimo}`);
 // Pestaña Rutinas: «Plan B» sin abrir nada, y el aviso si el nombre suena a Plan B.
 await p.evaluate(() => entSubtab('rutinas')); await p.waitForTimeout(1200);
-ok2('Rutinas: la llamada «Plan B» sin marcar trae el aviso y su botón', await p.locator('[data-rp-aviso]').count() === 1 && await p.locator('[data-rp-toggle="rp-b"]').count() === 1);
+ok2('Rutinas: la llamada «Plan B» sin marcar trae el aviso y su botón', await p.locator('[data-ent-rutina="rp-b"] [data-rp-aviso]').count() === 1 && await p.locator('[data-rp-aviso]').count() === 1);
+await p.locator('[data-ent-rutina="rp-b"]').click();
 await p.locator('[data-rp-toggle="rp-b"]').click(); await p.waitForTimeout(1200);
 const fila = await p.evaluate(() => TABLAS_FALSAS.rutinas.find(r => r.id === 'rp-b'));
 ok2('un toque en «Plan B» la marca de respaldo (sin días)', fila.respaldo === true && JSON.stringify(fila.dias_semana) === '[]', JSON.stringify(fila));

@@ -160,7 +160,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   ok(`${tag} · «Poner solo este día»: Pull el lunes 21 (como del coach) y nada más`, (await chip(p, '2026-09-21')).some(t => /Pull/.test(t)) && !(await chip(p, '2026-09-28')).some(t => /Pull/.test(t))
     && JSON.parse(await filas('rutina_extras')).some(x => x.fecha === '2026-09-21' && x.origen === 'coach') && await dias(p, 'Pull Training') === '["J","V"]', await filas('rutina_extras'));
   // 7. Arrastrar el Pull del jueves 24 al sábado 26 → solo ese día.
-  await p.locator('.ent-celda[data-fecha="2026-09-26"]').scrollIntoViewIfNeeded();
+  await p.locator('.ent-celda[data-fecha="2026-09-26"]').evaluate(el => el.scrollIntoView({ block: 'center' }));
   await p.locator('.ent-celda[data-fecha="2026-09-24"] .ent-chip-rutina').dragTo(p.locator('.ent-celda[data-fecha="2026-09-26"]'));
   await p.waitForSelector('[data-fz-alcance]', { timeout: 5000 });
   ok(`${tag} · arrastrar pregunta: solo este día o todos los jueves → sábados`, await p.locator('[data-fz-todos]', { hasText: 'jueves' }).count() === 1);

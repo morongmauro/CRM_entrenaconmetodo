@@ -10,6 +10,7 @@ import { createRequire } from 'module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { abrirEnRutinas } from './arnes/hoja.mjs';
 const require_ = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require_('playwright')); }
@@ -101,9 +102,9 @@ await p.evaluate(() => {
   // Semana 2 (14–20 sep): Upper y el Lower del martes en otro día; Pull dos veces; el Lower del sábado sin hacer.
   s('push', '2026-09-16'); s('pull', '2026-09-17'); s('low', '2026-09-18'); s('pull', '2026-09-18'); s('up', '2026-09-20');
 });
-await p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
+await p.evaluate(() => navigate('entrenamiento'));
 await p.waitForTimeout(1000);
-await p.locator('[data-cliente-ent="c0"]').first().click();
+await abrirEnRutinas(p, 'c0');
 await p.waitForTimeout(1500);
 await p.evaluate(async () => { _ent.mes = '2026-09'; await entVerFase('55fa07ff-b474-4d15-ac16-1788e7fdeb16'); });
 await p.waitForTimeout(2500);

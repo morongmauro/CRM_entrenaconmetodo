@@ -99,20 +99,23 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   const a = await abrir(ancho, alto);
   const p = a.p;
   await p.evaluate(() => { fmt.hoy = () => '2026-09-24'; _ent.tab = 'clientes'; _ent.clienteId = null; navigate('entrenamiento'); });
-  const t = p.locator('[data-cliente-ent="c0"] [data-resumen-ciclo]');
+  // El detalle sale al tocar la fila (en el teléfono, encima de la lista).
+  await p.locator('[data-cliente-ent="c0"]').waitFor({ timeout: 10000 });
+  await p.locator('[data-cliente-ent="c0"]').click();
+  const t = p.locator('[data-ent-det="c0"] [data-resumen-ciclo]');
   await t.waitFor({ timeout: 10000 }).catch(() => {});
   const txt = await t.innerText().catch(() => '');
   ok(`${tag} · dice el ciclo vigente y la semana`, /Ciclo 18/.test(txt) && /Semana 3 de 5/.test(txt), txt);
   ok(`${tag} · cumplimiento: hechos frente a los que tocaban hasta hoy`, /71 %/.test(txt) && /10 de 14 entrenos/.test(txt), txt);
-  ok(`${tag} · vigente, qué sigue y si está enviado`, /Vigente/.test(txt) && /Después: Ciclo 19 \(sin enviar\)/.test(txt) && /Sin enviar/.test(txt), txt);
+  ok(`${tag} · vigente, qué sigue y si está enviado`, /Después\s+Ciclo 19.*\(sin enviar\)/.test(txt) && /Sin enviar/.test(txt), txt);
   ok(`${tag} · días que lleva y los que faltan`, /Lleva 18 días/.test(txt) && /Faltan 17 días/.test(txt), txt);
   ok(`${tag} · sus rutinas con sus días`, (await t.locator('[data-rutinas-ciclo] span').filter({ hasText: /Push Training/ }).count()) >= 1 && /Lower Body \+ Core Training/.test(txt), txt);
   // Enviado: dice cuándo entró por última vez.
   await p.evaluate(() => { TABLAS_FALSAS.fases.forEach(f => { if (f.nombre === 'Ciclo 18') f.visible_cliente = true; }); navigate('entrenamiento'); });
   await p.waitForTimeout(1500);
-  const txt2 = await p.locator('[data-cliente-ent="c0"] [data-resumen-ciclo]').innerText().catch(() => '');
+  const txt2 = await p.locator('[data-ent-det="c0"] [data-resumen-ciclo]').innerText().catch(() => '');
   ok(`${tag} · enviado: dice cuándo entró por última vez`, /Enviado/.test(txt2) && /Entró hace 1 día/.test(txt2), txt2);
-  if (tag === 'ancho') await p.locator('[data-cliente-ent="c0"]').screenshot({ path: path.join(CAPTURAS, 'inicio-entreno-tarjeta.png') }).catch(() => {});
+  if (tag === 'ancho') await p.locator('[data-ent-det="c0"]').screenshot({ path: path.join(CAPTURAS, 'inicio-entreno-tarjeta.png') }).catch(() => {});
   const m = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   ok(`${tag} · cabe en la pantalla`, m[0] <= m[1] + 1, JSON.stringify(m));
   ok(`${tag} · sin errores en la página`, a.errores.length === 0, a.errores.join(' | '));

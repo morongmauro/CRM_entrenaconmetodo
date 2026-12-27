@@ -150,3 +150,32 @@ html body.estilo-p #view .hj .bdj-caja:focus{border-color:#1F1F1F!important;outl
 .bdj-dia{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 14px;padding:8px 9px;border-radius:12px;cursor:pointer}.bdj-dia:hover{background:rgba(31,31,31,.04)}
 .bdj-dia b{font-weight:700}.bdj-dia div{display:flex;flex-wrap:wrap;gap:3px 16px}.bdj-dia .ok{color:#246238}.bdj-dia .ojo{color:#A8460B}
 @media (max-width:600px){.bdj-dia{grid-template-columns:minmax(0,1fr)}}
+
+/* ── Rutinas ── */
+.rh-chip{display:inline-flex;align-items:center;gap:10px;background:#fff;border-radius:99px;padding:3px 5px 3px 4px}.rh-chip>b{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.hj .rh-bar{max-width:520px;margin:4px 0 14px}.rh-bar .se-rut{grid-template-columns:78px minmax(60px,1fr) 52px}
+.rh-av{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:8px 0 4px}.rh-av .se-frase{margin:0}
+.rh-cic{display:grid;grid-template-columns:minmax(260px,520px) minmax(300px,640px);gap:4px 44px;align-items:start;margin-top:14px}.rh-cic .rh-bar{margin-bottom:0}
+html body.estilo-p .hj .es-franja{border:0!important;padding:10px 0 0!important;margin:0!important}
+.rh-ns:has([data-ns-lista-cliente]:empty){display:none}.rh-ns [data-ns-lista]{border:0!important;padding:0!important;margin:0!important}
+.rh-sus{margin-top:14px}.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)}
+.hj-gr.rh-pb{display:flex;align-items:center;gap:12px}
+.rh-tabw{overflow-x:auto;scrollbar-width:thin}
+html body.estilo-p #view .hj .rh-n{color:#6E6A63;width:18px}.rh-f{width:80px}.rh-u{white-space:nowrap}.rh-u small,.rh-e small{display:block}.rh-e b{font-weight:700}
+.hj .text-slate-400,.hj .text-slate-300{color:#6E6A63!important}html body.estilo-p #view .hj .rh-e small,html body.estilo-p #view .hj .rh-u small{color:#55534E!important}
+/* Los botones, al lado de lo que acompañan. */
+.rh-cont .justify-between{justify-content:flex-start;column-gap:22px}.rh-cont[data-ent-cont="sesiones"] .ml-auto{margin-left:18px}
+.cic-c span.rounded-full{border-radius:7px}
+/* Lo que va dentro de la hoja no lleva otra caja: se separa con líneas. */
+html body.estilo-p #view .rh-cont .card,html body.estilo-p #view .rh-ns .card{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31,.12)!important;padding-top:18px!important}
+.cic-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 34px;margin-top:4px}.cic-4 h5 i{font-style:normal;margin-left:4px}.cic-4 .hj-row.cic-f{padding:7px 8px;margin-left:-8px;width:calc(100% + 8px)}.cic-4 .cic-f small{white-space:normal}
+.cic-ley{display:inline-flex;flex-wrap:wrap;gap:4px 16px}.cic-ley>span{display:inline-flex;align-items:center;gap:6px}.cic-ley i{width:18px;height:8px;border-radius:4px}
+.cic-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:0 34px;margin-top:8px}
+.cic-c{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;border:0;border-top:1px solid rgba(31,31,31,.08);background:none;font:inherit;color:inherit;text-align:left;padding:16px 10px;cursor:pointer}.cic-c:hover{background:rgba(31,31,31,.03)}
+@media (max-width:1300px){.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}}
+@media (max-width:1000px){.rh-cic,.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr)}}
+
+/* Teléfono: los botones flotantes no tapan las opciones de una ventana abierta. */
+@media (max-width:640px){ body:has(#modal:not(.hidden)) .ag-fab{ display:none !important } }
+@media (max-width:640px){ #view{ padding-bottom:130px !important } }

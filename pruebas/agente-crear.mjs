@@ -7,6 +7,7 @@ import { createRequire } from 'module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { abrirEnRutinas } from './arnes/hoja.mjs';
 const require_ = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require_('playwright')); }
@@ -84,9 +85,9 @@ async function abrir(ancho, alto) {
 
 const a = await abrir(1600, 1000);
 const p = a.p;
-await p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
+await p.evaluate(() => navigate('entrenamiento'));
 await p.waitForTimeout(1000);
-await p.locator('[data-cliente-ent="c0"]').first().click();
+await abrirEnRutinas(p, 'c0');
 await p.waitForSelector('#rut-panel', { state: 'attached', timeout: 10000 });
 await p.waitForTimeout(600);
 const nombres = await p.evaluate(async () => { const t = await entDb.ejercicios(); const n = (x) => t.find(e => e.nombre === x || entNombres(e).grande === x); return t.filter(e => !e.archivado).slice(0, 40).map(e => e.nombre); });
@@ -148,7 +149,7 @@ r = await p.evaluate(() => RUT_HERRAMIENTAS.crear_ciclo({ nombre: 'Ana', nombre_
 ok('no deja crear dos ciclos con el mismo nombre', !!r.error && /ya tiene un ciclo/.test(r.error), JSON.stringify(r));
 // Cliente sin ciclos: el agente también está (ahí se le pide el primero).
 const sc = await abrir(1600, 1000);
-await sc.p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
+await sc.p.evaluate(() => navigate('entrenamiento'));
 await sc.p.waitForTimeout(1000);
 // Buscar por nombre en la lista (sin tildes ni mayúsculas).
 await sc.p.locator('[data-ent-buscar]').fill('camilo');
@@ -157,7 +158,7 @@ if (process.env.FOTO) await sc.p.screenshot({ path: process.env.FOTO.replace('.p
 await sc.p.locator('[data-ent-buscar]').fill('zzz');
 ok('…y si nadie coincide, lo dice', await sc.p.locator('[data-ent-sin-resultados]').isVisible());
 await sc.p.locator('[data-ent-buscar]').fill('');
-await sc.p.locator('[data-cliente-ent="c1"]').first().click();
+await abrirEnRutinas(sc.p, 'c1');
 await sc.p.waitForTimeout(1200);
 ok('cliente sin ciclos: sin barra del agente (se usa el agente general)', (await sc.p.locator('#rut-panel [data-rut-abrir]').count()) === 0
   && /no tiene ciclos todavía/.test(await sc.p.locator('#ent-body, body').first().innerText()),
@@ -190,9 +191,9 @@ await tr.p.evaluate(() => {
   cli('c4', 'Julio Dieguez'); fase('fd', 'c4', 'Ciclo 13'); rut('rd1', 'fd', 'c4', 'Lower Body + Core', ['J']); rut('rd2', 'fd', 'c4', 'Upper Body', ['M']); rut('rd3', 'fd', 'c4', 'Full Body', ['S']);
   if (typeof invalidarCache === 'function') invalidarCache();   // la lista de clientes ya estaba leída
 });
-await tr.p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
+await tr.p.evaluate(() => navigate('entrenamiento'));
 await tr.p.waitForTimeout(1000);
-await tr.p.locator('[data-cliente-ent="c1"]').first().click();
+await abrirEnRutinas(tr.p, 'c1');
 await tr.p.waitForTimeout(1200);
 await tr.p.locator('[data-traer-btn]').click();
 await tr.p.waitForSelector('[data-guia-cliente]', { timeout: 8000 }).catch(() => {});

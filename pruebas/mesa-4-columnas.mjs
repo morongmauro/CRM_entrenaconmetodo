@@ -8,6 +8,7 @@ import { createRequire } from 'module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { abrirEnRutinas } from './arnes/hoja.mjs';
 const require_ = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require_('playwright')); }
@@ -164,9 +165,9 @@ await a.ctx.close();
 // ── El agente en el plan del cliente: arriba, como un cuadro de escribir ──
 a = await abrir(1600, 1000);
 p = a.p;
-await p.locator('nav, aside, body').getByText('Entrenamiento', { exact: true }).first().click();
+await p.evaluate(() => navigate('entrenamiento'));
 await p.waitForTimeout(1000);
-await p.locator('[data-cliente-ent="c0"]').first().click();
+await abrirEnRutinas(p, 'c0');
 await p.waitForTimeout(1500);
 ok('plan del cliente: sin barra «Escríbele al agente» (se usa el agente general)', await p.locator('[data-rut-abrir]').count() === 0);
 await p.screenshot({ path: path.join(CAPTURAS, 'agente-arriba.png') });

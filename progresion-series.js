@@ -114,6 +114,7 @@
     return P;
   };
   const FL = { sube: '▲ ', baja: '▼ ', igual: '' }, topeTxt = (x, u) => (x.kg ? `${num(Number(x.l.peso))}${u ? ` ${uniDe(x.l)}` : ''} × ${x.reps}` : `${x.reps}${x.l.notas === 'segundos' ? ' s' : ' reps'}`);
+  window.prgTopeTxt = (v) => topeTxt(topeDe(v), true);   // su mejor serie de un día: «80 kg × 10»
   const dHTML = (d) => `<b class="prg-${d.t}">${FL[d.t]}${d.txt === 'igual' ? 'Igual' : d.txt}</b>`;
   // Toda su historia en una línea: un punto por cada vez, con el primero y el último escritos.
   function lineaHTML(P) {

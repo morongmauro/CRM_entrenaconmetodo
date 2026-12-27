@@ -10,6 +10,7 @@ import { createRequire } from 'module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { abrirEnRutinas, cerrarDetalle } from './arnes/hoja.mjs';
 const require_ = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require_('playwright')); }
@@ -107,12 +108,12 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   const p = a.p;
   await p.evaluate(() => { fmt.hoy = () => '2026-09-10'; try { sessionStorage.removeItem('crm:ent'); } catch (e) {} _ent.tab = 'clientes'; _ent.clienteId = null; return navigate('entrenamiento'); });
   await p.waitForSelector('[data-cliente-ent]', { timeout: 15000 });
-  const tabs = await p.$$eval('[data-ent-tab]', bs => bs.map(b => b.dataset.entTab + (b.classList.contains('active') ? '*' : '')));
+  const tabs = await p.$$eval('[data-ent-tab]', bs => bs.map(b => b.dataset.entTab + (b.getAttribute('aria-selected') === 'true' ? '*' : '')));
   ok(`${tag} · Clientes es la primera pestaña (y la que abre); luego ciclos, plantillas y galería`, JSON.stringify(tabs) === JSON.stringify(['clientes*', 'ciclos', 'rutinas', 'ejercicios']), JSON.stringify(tabs));
   ok(`${tag} · cada cliente dice cómo va su ciclo`, await p.locator('[data-cliente-ent] [data-ciclo-tono]').count() >= 1, await p.locator('[data-cliente-ent]').first().innerText());
 
   // Dentro del cliente: el aviso de su ciclo.
-  await p.locator('[data-cliente-ent]').first().click();
+  await abrirEnRutinas(p, await p.locator('[data-cliente-ent]').first().getAttribute('data-cliente-ent'));
   await p.waitForSelector('[data-traer-btn]', { timeout: 15000 });
   await p.evaluate((id) => entVerFase(id), c18.id);
   await p.waitForTimeout(700);
@@ -121,15 +122,18 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   // Editar una rutina desde el cliente: no se cambia de pestaña.
   await p.evaluate(() => entSubtab('rutinas'));
   await p.waitForTimeout(600);
+  // En el teléfono la rutina se abre encima de la lista al tocar su fila.
+  if (!(await p.locator('[data-ent-rut-det] button:has-text("Construir")').isVisible().catch(() => false))) await p.locator('[data-ent-rutina]').first().click();
   await p.locator('button:has-text("Construir")').first().click();
   await p.waitForSelector('#cons-rutina', { timeout: 15000 });
-  ok(`${tag} · construyendo su rutina, la pestaña marcada sigue siendo Clientes`, await p.locator('[data-ent-tab="clientes"].active').count() === 1 && /Volver al cliente/.test(await p.locator('[data-volver]').innerText()));
+  ok(`${tag} · construyendo su rutina, la pestaña marcada sigue siendo Clientes`, await p.locator('[data-ent-tab="clientes"][aria-selected="true"]').count() === 1 && /Volver al cliente/.test(await p.locator('[data-volver]').innerText()));
   ok(`${tag} · desde la galería del constructor se edita el ejercicio (✎) sin salir`, await p.locator('#cons-gal-lista [data-editar-ej]').count() > 0);
   await p.locator('[data-volver]').click();
   await p.waitForSelector('[data-traer-btn]', { timeout: 15000 });
   ok(`${tag} · «Volver al cliente» regresa a sus rutinas`, await p.evaluate(() => _ent.tab === 'clientes' && _ent.subtab === 'rutinas' && !_ent.rutinaId));
 
   // UNIR: Push + Pull → Upper Body.
+  await cerrarDetalle(p);
   await p.locator('[data-ir-mezcla]').click();
   await p.waitForSelector('[data-mezcla]', { timeout: 15000 });
   const ids = await p.evaluate((fid) => Object.fromEntries(TABLAS_FALSAS.rutinas.filter(r => r.fase_id === fid).map(r => [r.nombre, r.id])), c18.id);

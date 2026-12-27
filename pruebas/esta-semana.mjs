@@ -265,13 +265,13 @@ await p.locator('#seg-content #seg-semana').waitFor({ timeout: 15000 });
 ok('«Hacer seguimiento» lleva a Seguimiento con ese cliente', await p.evaluate(() => _currentView === 'seguimiento' && _selectedClienteId === 'c0' && !document.querySelector('[data-ficha]')));
 // Entrenamiento: para crear y ajustar; arriba solo la franja
 await p.locator('[data-seg-ir="entreno"]').click();
-await p.locator('[data-es-franja="entreno"] .es-franja-btn').waitFor({ timeout: 15000 });
+await p.locator('[data-es-franja="entreno"]').waitFor({ timeout: 15000 });
 const fe = await p.locator('[data-es-franja="entreno"]').innerText();
-ok('Entrenamiento: «Ajustar entreno» abre su calendario con la franja de su semana', /fuerza/.test(fe) && /Ir a Seguimiento/.test(fe) && await p.evaluate(() => _ent.clienteId === 'c0'), fe);
+ok('Entrenamiento: «Ajustar entreno» abre su calendario con la franja de su semana', /fuerza/.test(fe) && await p.locator('[data-ent-seg]').isVisible() && await p.evaluate(() => _ent.clienteId === 'c0'), fe);
 await p.screenshot({ path: path.join(CAPTURAS, 'entrenamiento-franja.png'), clip: { x: 0, y: 0, width: 1440, height: 760 } });
-await p.locator('[data-es-franja="entreno"] .es-franja-btn').click();
+await p.locator('[data-ent-seg]').click();
 await p.locator('#seg-content #seg-semana').waitFor({ timeout: 15000 });
-ok('«Ir a Seguimiento» vuelve con el mismo cliente', await p.evaluate(() => _currentView === 'seguimiento' && _selectedClienteId === 'c0'));
+ok('«Ver su seguimiento» vuelve con el mismo cliente', await p.evaluate(() => _currentView === 'seguimiento' && _selectedClienteId === 'c0'));
 // Diálogos también queda guardado
 await p.evaluate(() => abrirDialogos('c0'));
 await p.locator('[data-dlg-copiar]').first().waitFor({ timeout: 10000 });

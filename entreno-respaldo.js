@@ -54,31 +54,24 @@ const RP_NOMBRE_B = /plan\s*b\b|respaldo|back\s*-?up|en casa|hotel|viaje/i;
 function rpBotonLista(r) {
   if (!rpInstalado(r) || !r.fase_id) return '';
   const on = entEsRespaldo(r);
-  return `<button class="btn btn-sm ${on ? '' : 'btn-ghost'}" data-rp-toggle="${r.id}" onclick="rpToggle('${r.id}')"
-    style="${on ? 'background:#FFF4D6;color:#7A5A00;border:1px solid #F2C94C' : ''}"
-    title="${on ? 'Es de respaldo: el cliente la ve en «Otra rutina» y no va en ningún día. Toca para quitarle la marca.' : 'Marcarla de respaldo (Plan B): no va en ningún día; el cliente la hace cuando no puede la de siempre.'}">${on ? '✓ Plan B' : 'Plan B'}</button>`;
+  return `<button type="button" class="hj-b" data-rp-toggle="${r.id}" aria-pressed="${on}" onclick="rpToggle('${r.id}')"
+    title="${on ? 'Es de respaldo: el cliente la ve en «Otra rutina» y no va en ningún día. Toca para quitarle la marca.' : 'Marcarla de respaldo (Plan B): no va en ningún día; el cliente la hace cuando no puede la de siempre.'}">${on ? '✓ Plan B' : 'Pasar a Plan B'}</button>`;
 }
 function rpAvisoLista(r) {
   if (!rpInstalado(r) || entEsRespaldo(r) || !RP_NOMBRE_B.test(r.nombre || '')) return '';
-  return `<div class="text-xs mt-0.5" data-rp-aviso style="color:#8A4A1C">¿Es de respaldo? Toca <b>Plan B</b> para que tu cliente la vea en la app.</div>`;
+  return `<p class="hj-n" data-rp-aviso-det>¿Es de respaldo? Toca «Pasar a Plan B» para que tu cliente la vea en la app.</p>`;
 }
 // Sección «Plan B» debajo de las rutinas del ciclo: las de respaldo (puede
 // haber varias: en casa, de viaje, rodilla…) y el botón para crear una nueva.
 // Siempre se ve, para que nunca quede escondido dónde va el Plan B.
-function rpSeccionLista(fase, tarjetasHTML, unaRutina) {
+function rpSeccionLista(fase, filasHTML, unaRutina) {
   if (!fase) return '';
   const instalado = unaRutina ? rpInstalado(unaRutina) : true;
-  return `
-    <div class="mt-5 rounded-2xl p-4" data-planb-seccion style="background:#FFFBF0;border:1px solid #F2E2A8">
-      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
-        <div class="font-bold text-slate-900" style="font-size:15px">Plan B · rutinas de respaldo</div>
-        ${instalado ? `<button class="btn btn-sm" data-planb-nueva onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}', true)" style="background:#1F1F1F;color:#fff">+ Rutina Plan B</button>` : ''}
-      </div>
-      <div class="text-xs text-slate-600 mb-3">No van en ningún día. Tu cliente las ve en su app en «Añadir → Otra rutina» el día que no puede hacer la de siempre (en casa, de viaje, con molestia), y cuentan como su entreno de ese día. Puedes tener varias. Para convertir una rutina de arriba, toca su botón <b>Plan B</b>.</div>
+  return `<div data-planb-seccion><div class="hj-gr rh-pb">Plan B${instalado ? ` <button type="button" class="hj-b c" data-planb-nueva onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}', true)">+ Rutina Plan B</button>` : ''}</div>
       ${!instalado
-        ? `<div class="text-xs rounded-lg px-3 py-2" style="background:#fff;border:1px solid #F2C94C;color:#5A4500">Para usar Plan B falta pegar en Supabase el SQL <code>${RP_SQL}</code>.</div>`
-        : (tarjetasHTML || `<div class="text-sm text-slate-500" data-planb-vacio>Todavía no tiene rutinas Plan B en este ciclo.</div>`)}
-    </div>`;
+        ? `<p class="hj-nada">Para usar Plan B falta pegar en Supabase el SQL <code>${RP_SQL}</code>.</p>`
+        : (filasHTML || `<p class="hj-nada" data-planb-vacio>Todavía no tiene rutinas Plan B en este ciclo.</p>`)}
+      <details class="hj-ver"><summary>Qué es el Plan B</summary><p class="se-g">No van en ningún día. Tu cliente las ve en su app en «Añadir → Otra rutina» el día que no puede hacer la de siempre (en casa, de viaje, con molestia), y cuentan como su entreno de ese día. Puedes tener varias. Para convertir una rutina de arriba, toca «Pasar a Plan B».</p></details></div>`;
 }
 window.rpToggle = async (id) => {
   const r = (_ent.rutinasCache || []).find(x => x.id === id);

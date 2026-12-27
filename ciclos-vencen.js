@@ -237,10 +237,8 @@ function cicLinea(f, hoy) {
 //   · Ciclo igual al anterior: el que va (o el que sigue) tiene las mismas
 //     rutinas, con los mismos ejercicios, que el ciclo de antes.
 function cicResumen(filas, hoy) {
-  const ir = (f) => `<button type="button" class="text-left w-full rounded-lg px-2 py-1.5 hover:bg-slate-50 flex items-center justify-between gap-2"
-      onclick="_ent.tab='clientes'; entVerCliente('${f.cliente.id}'); routes.entrenamiento()">
-      <span class="font-semibold text-slate-800 text-sm truncate">${escapeHtml(f.cliente.nombre)}</span>
-      <span class="text-[11px] text-slate-500 whitespace-nowrap">${f._det}</span></button>`;
+  const ir = (f) => `<button type="button" class="hj-row cic-f" onclick="_ent.tab='clientes'; entVerCliente('${f.cliente.id}'); routes.entrenamiento()">
+      <span class="m"><b>${escapeHtml(f.cliente.nombre)}</b><small>${f._det}</small></span></button>`;
   const porVencer = filas.filter(f => f.actual && f.quedan <= CIC_AVISO_DIAS).sort((a, b) => a.quedan - b.quedan)
     .map(f => ({ ...f, _det: `${f.quedan === 0 ? 'hoy' : f.quedan === 1 ? 'mañana' : `en ${f.quedan} días`}${f.siguiente ? ' · ya tiene el que sigue' : ' · sin el que sigue'}` }));
   const vencidos = filas.filter(f => !f.actual && f.ultima).sort((a, b) => (b.hace || 0) - (a.hace || 0))
@@ -262,16 +260,9 @@ function cicResumen(filas, hoy) {
   const vacias = filas.filter(f => f.vacias > 0 || f.vaciasSig > 0 || sinRut(f) || sinRutSig(f))
     .map(f => ({ ...f, _det: [sinRut(f) ? 'el que va sin rutinas' : f.vacias ? `${nVac(f.vacias)} en el que va` : null,
       sinRutSig(f) ? 'el que sigue sin rutinas' : f.vaciasSig ? `${nVac(f.vaciasSig)} en el que sigue` : null].filter(Boolean).join(' · ') }));
-  const caja = (tono, titulo, nota, xs, attr) => `
-    <div class="card" style="padding:12px 14px" ${attr}>
-      <div class="flex items-center justify-between gap-2 mb-1">
-        <div class="font-bold text-sm" style="color:${CIC_TONO[tono].tinta}">${titulo}</div>
-        <span class="rounded-full px-2 py-0.5 text-[11px] font-bold" style="background:${CIC_TONO[tono].fondo};color:${CIC_TONO[tono].tinta}">${xs.length}</span>
-      </div>
-      <div class="text-[11px] text-slate-500 mb-1">${nota}</div>
-      ${xs.length ? xs.map(ir).join('') : '<div class="text-xs text-slate-400 py-1">Nadie.</div>'}
-    </div>`;
-  return `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2 mb-3" data-resumen-ciclos>
+  const caja = (tono, titulo, nota, xs, attr) => `<div ${attr}><h5>${titulo} <i style="color:${xs.length ? CIC_TONO[tono].tinta : '#6E6A63'}">${xs.length}</i></h5>
+      <small>${nota}</small>${xs.length ? xs.map(ir).join('') : '<p class="hj-nada">Nadie.</p>'}</div>`;
+  return `<div class="cic-4" data-resumen-ciclos>
     ${caja('ambar', 'Por vencer', `Su ciclo termina en ${CIC_AVISO_DIAS} días o menos.`, porVencer, 'data-por-vencer')}
     ${caja('rojo', 'Ya vencieron', 'Sin ciclo vigente: el último ya terminó.', vencidos, 'data-vencidos')}
     ${caja('ambar', 'Rutinas sin cambio', 'Rutinas del ciclo nuevo con los mismos ejercicios que en el ciclo de antes.', iguales, 'data-ciclo-igual')}
@@ -283,41 +274,27 @@ function cicResumen(filas, hoy) {
 window.cicVista = async () => {
   const body = $('#ent-body');
   if (!body) return;
-  body.innerHTML = '<div class="card text-sm text-slate-400">Leyendo los ciclos…</div>';
+  body.innerHTML = '<div class="hj"><div class="se"><p class="hj-nada">Leyendo los ciclos…</p></div></div>';
   const hoy = fmt.hoy();
   let filas;
   try { filas = await cicDatos(); } catch (e) { body.innerHTML = '<div class="card text-sm text-slate-500">No pude leer las fases.</div>'; return; }
   filas.sort((a, b) => a.orden - b.orden || (a.quedan ?? 999) - (b.quedan ?? 999) || String(a.cliente.nombre).localeCompare(String(b.cliente.nombre)));
   const cuenta = (t) => filas.filter(f => f.tono === t).length;
-  const chip = (t, n, txt) => `<span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold" style="background:${CIC_TONO[t].fondo};color:${CIC_TONO[t].tinta}">
-      <i style="width:8px;height:8px;border-radius:99px;background:${CIC_TONO[t].punto}"></i>${n} ${txt}</span>`;
+  if (typeof rhVencen === 'function') rhVencen(filas);
+  const r = cuenta('rojo'), am = cuenta('ambar'), ok = cuenta('ok');
+  const frase = r || am ? `${[r ? `<b>${r}</b> para actuar ya` : '', am ? `<b>${am}</b> para esta semana` : ''].filter(Boolean).join(' y ')}. ${ok} al día.` : 'Todos los ciclos están al día.';
 
-  body.innerHTML = `
-    <div class="card mb-3">
-      <div class="flex flex-wrap items-center gap-2 justify-between">
-        <div>
-          <div class="font-bold text-slate-900">Ciclos de tus clientes</div>
-          <div class="text-xs text-slate-500">Cuándo empieza y termina el de cada uno. Te aviso cuando le quedan ${CIC_AVISO_DIAS} días o menos y no hay uno nuevo, o cuando no está enviado.</div>
-        </div>
-        <div class="flex flex-wrap gap-1.5">
-          ${chip('rojo', cuenta('rojo'), 'actuar ya')}${chip('ambar', cuenta('ambar'), 'esta semana')}${chip('ok', cuenta('ok'), 'al día')}
-        </div>
-      </div>
-      <div class="flex items-center gap-4 text-[11px] text-slate-500 mt-3">
-        <span class="inline-flex items-center gap-1"><i style="width:18px;height:8px;border-radius:4px;background:#5F6670"></i>ciclo que va</span>
-        <span class="inline-flex items-center gap-1"><i style="width:18px;height:8px;border-radius:4px;background:#AEB3BA"></i>el que sigue</span>
-        <span class="inline-flex items-center gap-1"><i style="width:18px;height:8px;border-radius:4px;background:repeating-linear-gradient(135deg,#AEB3BA 0 5px,#AEB3BA88 5px 9px)"></i>sin enviar</span>
-        <span class="inline-flex items-center gap-1"><i style="width:2px;height:12px;background:#1D1D1F"></i>hoy</span>
-      </div>
-    </div>
-    ${cicResumen(filas, hoy)}
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-2" data-lista-ciclos>
+  body.innerHTML = `<div class="hj"><div class="se"><section class="se-s">
+    ${hjCab('Ciclos de tus clientes', `Te aviso cuando le quedan ${CIC_AVISO_DIAS} días o menos y no hay uno nuevo, o cuando no está enviado`, frase)}
+    ${cicResumen(filas, hoy)}</section><section class="se-s">
+    ${hjCab('Cuándo empieza y termina el de cada uno', `<span class="cic-ley"><span><i style="background:#5F6670"></i>el que va</span><span><i style="background:#AEB3BA"></i>el que sigue</span><span><i style="background:repeating-linear-gradient(135deg,#AEB3BA 0 5px,#fff 5px 9px)"></i>sin enviar</span><span><i style="width:2px;background:#1D1D1F"></i>hoy</span></span>`)}
+    <div class="cic-2" data-lista-ciclos>
       ${filas.map(f => {
         const t = CIC_TONO[f.tono];
         const a = f.actual;
         const pct = a ? Math.round(Math.min(100, Math.max(0, (cicDias(a.fecha_inicio, hoy) + 1) / ((Number(a.semanas) || 4) * 7) * 100))) : null;
         return `
-        <button type="button" class="card card-hover text-left w-full" style="padding:14px 16px" data-ciclo-cliente="${f.cliente.id}" data-tono="${f.tono}"
+        <button type="button" class="cic-c" data-ciclo-cliente="${f.cliente.id}" data-tono="${f.tono}"
                 onclick="_ent.tab='clientes'; entVerCliente('${f.cliente.id}'); routes.entrenamiento()">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -343,8 +320,8 @@ window.cicVista = async () => {
               : f.accion ? `<span class="text-[11px] font-bold text-slate-700 whitespace-nowrap">${f.accion} →</span>` : ''}
           </div>
         </button>`;
-      }).join('') || '<div class="card text-center text-slate-500 py-8">No hay clientes activos.</div>'}
-    </div>`;
+      }).join('') || '<p class="hj-nada">No hay clientes activos.</p>'}
+    </div></section></div></div>`;
 };
 
 // Si Inicio ya se pintó antes de que cargara este archivo (pasa al abrir el

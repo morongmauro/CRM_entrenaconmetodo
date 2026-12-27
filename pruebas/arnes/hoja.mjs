@@ -19,3 +19,8 @@ export const casoBdj = async (p, k) => {
   await d.waitFor({ timeout: 5000 });
   return d;
 };
+// Rutinas: la lista muestra el detalle al tocar la fila; de ahí se abren sus rutinas.
+export const abrirEnRutinas = async (p, c) => {
+  await p.locator(`[data-cliente-ent="${c}"]`).first().click();
+  await p.locator(`[data-ent-abrir="${c}"]`).click();
+};
