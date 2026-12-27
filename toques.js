@@ -155,7 +155,7 @@ async function tqCrudo(forzar = false) {
   const yaPedi = peds.filter(p => p.tipo !== 'video' && p.pedido_en && !(p.entregado_en && p.entregado_en === p.pedido_en));
   const cps = (typeof _capt !== 'undefined' && _capt.pedidos) || [];
   const vivo = (l) => (l ? l.filter(x => !x.retirado_en) : l);
-  _tq.crudo = { msj: vivo(msj), vids, notas, ses, resp: vivo(resp), com, toq, nhf, anot, eng, clientes, vEnt, yaPedi, cps, mk: mk || [] };
+  _tq.crudo = { msj: vivo(msj), vids, notas, ses, resp: vivo(resp), com, toq, nhf, anot: (anot || []).filter(x => !cmEs(x)), eng, clientes, vEnt, yaPedi, cps, mk: mk || [] };
   _tq.leido = Date.now();
   return _tq.crudo;
 }
@@ -595,6 +595,7 @@ routes.toques = async () => {
       <td data-tq="comida-corto">${tmBarra(f, 'comida', true)}</td>
       <td data-tq="aprende-corto">${tmBarra(f, 'aprende', true)}</td>
       <td data-tq="pendientes-corto">${tmBarra(f, 'pendientes', true)}</td>
+      <td data-tq="comentario">${cmCelda(f.c.id, 'toques')}</td>
     </tr>`;
   // Todo lo del cliente elegido, a la derecha.
   const detalle = (f) => {
@@ -676,7 +677,7 @@ routes.toques = async () => {
     ], 'data-tq-chips')}
     <div class="se"><section class="se-s">
       ${hjCab('A quién le toca', `<span data-tq-resumen>${conSeg} de ${activos.length} con seguimiento ${deSemana}${espera ? ` · ${espera} pedido${espera === 1 ? '' : 's'} sin llegar` : ''}${recordar ? `, ${recordar} por recordar` : ''}</span>`, frase())}
-      ${hjDos('toques', `<div data-tq-tabla><table class="hj-tab tq-t"><thead><tr><th>Cliente</th><th>Tus toques</th><th>Entreno</th><th>Comida</th><th>Aprende</th><th>Pendiente</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table>
+      ${hjDos('toques', `<div data-tq-tabla><table class="hj-tab tq-t"><thead><tr><th>Cliente</th><th>Tus toques</th><th>Entreno</th><th>Comida</th><th>Aprende</th><th>Pendiente</th><th>Comentario</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table>
         ${lista.length ? '' : '<p class="hj-nada">Nadie en este filtro.</p>'}<p class="hj-nada" data-tq-sin-coincidencia hidden>Nadie con ese nombre en este filtro.</p></div>`, _tq.sel ? _tq.pintarDet(_tq.sel) : '', 'tabla')}
     </section></div>
     <details class="hj-ver tq-que" data-tq-leyenda><summary>Qué cuenta en cada columna</summary>

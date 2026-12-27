@@ -118,6 +118,7 @@ routes.nutricion = async () => {
   const macro = (r, u, v, am) => (r ? tbCelda(`${r.pct} %`, sub(r, u), tbTonoPct(r.pct, v, am)) : tbCelda('—', 'sin datos'));
   _tb.cols.nut = [
     { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, f.sinApp ? 'Sin conexión con su app' : '') },
+    { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'comida') },
     { k: 'reg', t: 'Registró', sub: 'días del periodo', orden: f => f.regPct, ayuda: 'Días con algo registrado de los días del periodo', html: f => (f.sinApp ? tbCelda('—', '') : tbCelda(`${f.reg} de ${f.N}`, `${f.regPct} %`, f.regPct >= 80 ? 'verde' : f.regPct >= 50 ? 'amarillo' : 'rojo')) },
     { k: 'kcal', t: 'Calorías', sub: 'vs su meta', orden: f => f.kcal && f.kcal.pct, html: f => macro(f.kcal, '', [90, 110], [80, 120]) },
     { k: 'p', t: 'Proteína', sub: 'vs su meta', orden: f => f.p && f.p.pct, html: f => macro(f.p, ' g', [90, 130], [75, 145]) },
@@ -204,6 +205,7 @@ routes['tablero-entreno'] = async () => {
     html: f => { const v = f[q].rpe; return v == null ? tbCelda('—', 'sin dato') : tbCelda(tbNum(v, 1), v >= 9 ? 'muy alto' : v >= 6 ? 'bueno' : 'bajo', v >= 6 && v < 9 ? 'verde' : 'amarillo'); } });
   _tb.cols.ent = [
     { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, f.fueraHoy ? 'Fuera hoy (no cuenta)' : '') },
+    { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'entreno') },
     { k: 'cic', t: 'Ciclo', orden: f => (f.R ? f.semana : null), html: f => (f.R ? `<div class="tb-tx"><b>${tbEsc(f.R.fase.nombre || 'Ciclo')}</b><small>semana ${Math.min(f.semana, f.R.fase.semanas || f.semana)} de ${f.R.fase.semanas || '?'} · ${f.R.quedan > 0 ? `quedan ${f.R.quedan} días` : 'terminó'}</small></div>` : '<div class="tb-tx"><b>Sin ciclo</b><small>ármalo en Rutinas</small></div>') },
     { k: 'rut', t: 'Rutinas', sub: 'vs ciclo anterior', ayuda: 'Cuántas rutinas del ciclo actual tienen los mismos ejercicios que en el ciclo anterior', orden: f => (f.iguales == null ? -1 : f.rts.length ? f.iguales / f.rts.length : 0), html: f => tbRutHTML(f) },
     ...(dos ? [colEnt('per', 'S', 'esta semana', 'Entrenos hechos de los que le tocaban de lunes a hoy'), colEnt('perP', 'P', 'semana pasada', 'Entrenos hechos de los que le tocaban de lunes a domingo pasados')]
@@ -301,6 +303,7 @@ routes.composicion = async () => {
   const conCambio = (f, o, u, kind) => (o ? tbCelda(`${tbNum(o.v, 1)}${u}`, o.cambio == null ? 'una medición' : `${sg(o.cambio, u)} desde la primera`, tonoCambio(f, o.cambio, kind)) : tbCelda('—', 'sin dato'));
   _tb.cols.comp = [
     { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, tbEsc(f.objetivo.split(',')[0] || '')) },
+    { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'composicion') },
     { k: 'peso', t: 'Peso', sub: 'último', orden: f => f.peso, html: f => (f.peso == null ? tbCelda('—', 'sin peso') : tbCelda(`${tbNum(f.peso, 1)} kg`, f.cIni == null ? 'una medición' : `${sg(f.cIni, ' kg')} desde la primera`, tonoCambio(f, f.cIni, 'peso'))) },
     { k: 'c30', t: 'Cambio', sub: 'últimos 30 días', orden: f => f.c30, html: f => (f.c30 == null ? tbCelda('—', 'sin medición reciente') : tbCelda(sg(f.c30, ' kg') || '0 kg', '', tonoCambio(f, f.c30, 'peso'))) },
     { k: 'grasa', t: '% grasa', orden: f => f.grasa && f.grasa.v, html: f => conCambio(f, f.grasa, ' %', 'grasa') },
@@ -371,6 +374,7 @@ routes.composicion = async () => {
   .tb-t th.tb-ord{cursor:pointer}
   .tb-t th.tb-ord:hover,.tb-t th.on{color:#1F1F1F}
   .tb-t td{padding:6px 8px;border-bottom:1px solid #F1EEE8;vertical-align:middle}
+  .tb-tx{min-width:104px}
   .tb-t tbody tr{cursor:pointer}
   .tb-t tbody tr:hover td{background:#FBFAF7}
   .tb-c{border-radius:10px;padding:6px 9px;min-width:84px;display:flex;flex-direction:column;line-height:1.2}

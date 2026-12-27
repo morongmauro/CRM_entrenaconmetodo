@@ -332,13 +332,14 @@
   // ── 3. Novedades y conversaciones ───────────────────────────────────────
   async function leerNovedades(c) {
     const leer = async (q) => { try { const { data, error } = await q; return error ? [] : data || []; } catch (e) { return []; } };
-    const [notas, suyas, tuyas, tareas] = await Promise.all([
+    const [notas, suyas, tuyas, tareas, com] = await Promise.all([
       anLeer(c.id).catch(() => []),
       leer(sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').eq('cliente_id', c.id).order('created_at', { ascending: false }).limit(40)),
       leer(sb.from('comentarios_coach').select('*').eq('cliente_id', String(c.id)).order('creado_en', { ascending: false }).limit(40)),
       leer(sb.from('pendientes').select('id, descripcion, fecha_limite').eq('cliente_id', c.id).eq('para', 'coach').eq('estado', 'abierto')),
+      typeof cmLeer === 'function' ? cmLeer(c.id).catch(() => []) : [],
     ]);
-    return { notas: notas || [], suyas, tuyas, tareas };
+    return { notas: notas || [], suyas, tuyas, tareas, com };
   }
   const ZONA = [[/rodilla|cadera|tobillo|gl[uú]teo|isquio|cu[aá]driceps|pantorrilla|pierna/i, 'los ejercicios de pierna'], [/hombro|manguito|codo|mu[ñn]eca|pecho/i, 'empujes y jalones'], [/espalda|lumbar|columna|ci[aá]tic/i, 'peso muerto, remos y sentadilla'], [/cuello|cervical/i, 'los ejercicios por encima de la cabeza']];
   function presente(N) {
@@ -359,6 +360,7 @@
     const N = _t.nov, hoy = fmt.hoy(), n = esc(stNom(_t.c)), P = presente(N);
     const T = typeof AN_T !== 'undefined' ? AN_T : {};
     const H = [...N.notas.map(x => [x.created_at || x.fecha, 'Hablaron', x.texto, T[x.tipo] ? T[x.tipo][1] : '', dia10(x.fecha || x.created_at)]),
+      ...(N.com || []).map(x => [x.created_at || x.fecha, 'Comentaste', x.texto, `En ${x.seccion}`, dia10(x.fecha || x.created_at)]),
       ...N.suyas.map(x => [x.created_at, 'Te escribió', x.texto, x.ejercicios ? entNombres(x.ejercicios).grande : 'En su rutina', dia10(x.created_at)]),
       ...N.tuyas.map(x => [x.creado_en, 'Le dijiste', x.texto, x.leido_en ? 'Lo leyó' : 'En su rutina', dia10(x.creado_en)])]
       .filter(x => x[2]).sort((a, b) => String(b[0]).localeCompare(String(a[0])));
@@ -475,6 +477,9 @@
     const an = window.anPintarSeguimiento;
     window.anPintarSeguimiento = async function (c) { const r = await an.apply(this, arguments); if (c && _t.cid === c.id && document.querySelector('[data-se-3]') && _t.nov) { _t.nov.notas = (await anLeer(c.id)) || []; pintarNovedades(); } return r; };
   }
+
+  // Un comentario nuevo de las tablas, igual.
+  window.seComentarios = async (id) => { if (_t.cid === String(id) && _t.nov && document.querySelector('[data-se-3]')) { _t.nov.com = await cmLeer(id).catch(() => []); pintarNovedades(); } };
 
   // Los estilos .se-* están en hoja.css (los comparten todas las secciones).
   window._seT = _t;

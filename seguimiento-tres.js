@@ -70,13 +70,15 @@
     const hoy = fmt.hoy(), notas = ((await anLeer(c.id).catch(() => [])) || []);
     const tipos = typeof AN_T !== 'undefined' ? AN_T : {};
     const suyas = notas.filter(n => RE[k].test(n.texto || ''));
+    // Lo que comentaste en el tablero de esta sección.
+    const com = (typeof cmLeer === 'function' ? await cmLeer(c.id).catch(() => []) : []).filter(n => n.tipo === `c:${k}`).map(n => [n.created_at || n.fecha, 'Comentaste', n.texto, 'En su tablero', dia10(n.fecha || n.created_at)]);
     const caja = parte(k, 3); if (!caja || T[k].cid !== c.id) return;
     const P = [...presente];
     suyas.filter(n => n.tipo === 'salud' && n.estado === 'abierto').forEach(n => P.push(['Salud', n.texto, `Desde el ${corta(n.fecha || n.created_at)}.`, 'r', '']));
     suyas.filter(n => n.tipo === 'pendiente' && n.estado === 'abierto').forEach(n => P.push(['Quedaste en', n.texto, `Anotado el ${corta(n.fecha || n.created_at)}${n.revisar_en ? ` · revisar el ${corta(n.revisar_en)}` : ''}.`, 'n', `<button type="button" class="se-lk" onclick="anCerrar('${esc(n.id)}','${esc(c.id)}')">Ya lo hice</button>`]));
     if (k === 'comida') notas.filter(n => n.tipo === 'viaje' && n.hasta && dia10(n.hasta) >= hoy).forEach(n => P.push(['Viaje', n.texto, `${corta(n.desde)} al ${corta(n.hasta)}. Déjale cómo elegir en restaurante.`, 'a', '']));
     suyas.filter(n => n.tipo === 'fijo' && n.estado === 'abierto').forEach(n => P.push(['Siempre', n.texto, '', 'g', '']));
-    const H = [...suyas.map(n => [n.created_at || n.fecha, 'Hablaron', n.texto, tipos[n.tipo] ? tipos[n.tipo][1] : '', dia10(n.fecha || n.created_at)]), ...historia]
+    const H = [...suyas.map(n => [n.created_at || n.fecha, 'Hablaron', n.texto, tipos[n.tipo] ? tipos[n.tipo][1] : '', dia10(n.fecha || n.created_at)]), ...com, ...historia]
       .filter(x => x[2]).sort((a, b) => String(b[0]).localeCompare(String(a[0])));
     const ab = P.filter(x => x[0] !== 'Siempre').length, ult = suyas[0] && dia10(suyas[0].fecha || suyas[0].created_at), n = esc(stNom(c));
     const t = frase || `${ab ? `Tienes <b>${pl(ab, 'tema abierto', 'temas abiertos')}</b> con ${n}.` : `Nada pendiente con ${n}.`} ${ult ? `Lo último que anotaste ${NOM[k]} fue ${hace(ult)}.` : `Todavía no has anotado nada ${NOM[k]}.`}`;

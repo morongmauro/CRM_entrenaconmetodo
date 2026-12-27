@@ -304,10 +304,11 @@ function lisPintar() {
     <div class="card lis-tabla-caja" data-lis-tabla>
       ${filas.length ? `
       <table class="lis-tabla">
-        <thead><tr><th class="lis-nom">Cliente</th>${cols.map(id => `<th class="${id === k ? 'lis-foco' : ''}">${LIS_COL[id].t}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="lis-nom">Cliente</th><th>Comentario</th>${cols.map(id => `<th class="${id === k ? 'lis-foco' : ''}">${LIS_COL[id].t}</th>`).join('')}</tr></thead>
         <tbody>${filas.map(f => `
           <tr data-lis-fila="${f.c.id}" onclick="verCliente('${f.c.id}')">
             <td class="lis-nom">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></td>
+            <td>${cmCelda(f.c.id, 'equipo')}</td>
             ${cols.map(id => `<td class="${id === k ? 'lis-foco' : ''}" data-lis-col="${id}">${LIS_COL[id].h(f)}</td>`).join('')}
           </tr>`).join('')}</tbody>
       </table>` : '<p class="text-sm text-slate-500">No hay clientes activos.</p>'}

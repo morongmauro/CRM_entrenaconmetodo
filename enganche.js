@@ -274,10 +274,11 @@ function engLista() {
     <div class="card lis-tabla-caja" data-eng-tabla style="padding-top:14px">
       <div class="flex gap-1.5 flex-wrap" style="padding:0 16px 10px">${ENG_FILTROS.map(([id, t, fn]) => `<button type="button" class="chip ${_eng.filtro === id ? 'active' : ''}" data-eng-filtro="${id}" onclick="engFiltro('${id}')">${t} · ${D.filas.filter(fn).length}</button>`).join('')}</div>
       ${filas.length ? `<table class="lis-tabla">
-        <thead><tr><th class="lis-nom">Cliente</th><th>Enganche</th><th>Días en la app (28)</th><th>Qué usa (14 días)</th><th>Recetas</th><th>Fluidez</th><th>Siguiente paso</th></tr></thead>
+        <thead><tr><th class="lis-nom">Cliente</th><th>Comentario</th><th>Enganche</th><th>Días en la app (28)</th><th>Qué usa (14 días)</th><th>Recetas</th><th>Fluidez</th><th>Siguiente paso</th></tr></thead>
         <tbody>${filas.map(f => { const [col, niv] = engNivel(f.score); const t = f.tendencia; return `
           <tr data-eng-fila="${f.c.id}" onclick="engAbrir('${f.c.id}')" style="cursor:pointer">
             <td class="lis-nom">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<span><b>${escapeHtml(f.c.nombre)}</b>${f.mes ? `<span style="display:block;font-size:12.5px;color:#737373">Mes ${f.mes} en el programa</span>` : ''}</span></td>
+            <td>${cmCelda(f.c.id, 'equipo')}</td>
             <td data-eng-score><span style="display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:17px"><span style="width:10px;height:10px;border-radius:99px;background:${col}"></span>${f.score}</span><span style="display:block;font-size:12.5px;color:#737373">${niv}${t != null ? ` · <b style="color:${t > 0 ? '#2F7F45' : t < 0 ? '#B4541D' : '#6B6B6B'}">${t > 0 ? '+' : t < 0 ? '−' : '='}${t ? Math.abs(t) : ''}</b>` : ''}</span></td>
             <td>${engBarras(f)}<span style="display:block;font-size:12.5px;color:#737373">${f.activos28} de 28 días · última ${engHace(f.sinActividad)}</span></td>
             <td style="max-width:220px">${f.usa.length ? f.usa.map(engTag).join('') : '<span style="font-size:13px;color:#737373">nada</span>'}</td>
