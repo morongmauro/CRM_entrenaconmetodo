@@ -223,3 +223,5 @@ html body.estilo-p #view .hj .pay-table [data-pagos-fila="total"] td{font-weight
 @media (max-width:900px){ .pg-res{grid-template-columns:1fr} }
 .hj-t-h .hj-nom b{font-size:20px;font-weight:800;letter-spacing:-.01em}
 @media (max-width:640px){ #view .hj .hj-row .m small{white-space:normal} }
+/* Teléfono: el calendario usa todo el ancho de la hoja. */
+@media (max-width:640px){ .hj .ent-mes-scroll{margin-left:-15px;margin-right:-15px} }

@@ -156,8 +156,12 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
     && !(await chips(p, '2026-10-15')).some(t => /Caminata/.test(t)) && (await chips(p, '2026-10-16')).some(t => /Caminata/.test(t)), JSON.stringify(e.find(x => x.titulo === 'Caminata')));
 
   // 4. Arrastrar la caminata del viernes 16 al lunes 19 (que ya tiene la suya: quedan dos).
-  await p.locator('.ent-celda[data-fecha="2026-10-19"]').scrollIntoViewIfNeeded();
-  await p.locator('.ent-celda[data-fecha="2026-10-16"] .ent-chip-evento').first().dragTo(p.locator('.ent-celda[data-fecha="2026-10-19"]'));
+  // A mano con el ratón: en 390 px las dos casillas caben justas y un desplazamiento a mitad de camino soltaría el arrastre.
+  await p.locator('.ent-celda[data-fecha="2026-10-19"]').evaluate((el) => { el.scrollIntoView({ block: 'center' }); const c = el.closest('.ent-mes-scroll'); if (c.scrollWidth > c.clientWidth) c.scrollLeft = 30; });
+  await p.waitForTimeout(150);
+  const de = await p.locator('.ent-celda[data-fecha="2026-10-16"] .ent-chip-evento').first().boundingBox(), a19 = await p.locator('.ent-celda[data-fecha="2026-10-19"]').boundingBox();
+  await p.mouse.move(de.x + 14, de.y + de.height / 2); await p.mouse.down();
+  await p.mouse.move(a19.x + a19.width - 20, a19.y + 60, { steps: 8 }); await p.mouse.up();
   await p.waitForSelector('[data-fz-alcance]', { timeout: 5000 });
   await p.locator('[data-fz-solo]').click();
   await p.waitForTimeout(900);
