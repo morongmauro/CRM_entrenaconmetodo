@@ -158,7 +158,10 @@ async function esLeerYa(c, lunes, { plan = false } = {}) {
   const desde = evtSumarDias(lunes, -7), hasta = evtSumarDias(lunes, 6);
   const leer = async (q) => { try { const { data, error } = await q; return error ? null : (data || []); } catch (e) { return null; } };
   const sesDesde = evtSumarDias(lunes, -42);
-  const [fases, sesiones, eventos, registros, actividades, notas, meds, fotos, comida] = await Promise.all([
+  // Lo que comió viene de la app y es lo que más tarda: se pide ya, pero lo
+  // demás no lo espera.
+  const comidaP = esLeerComida(c).catch(() => null);
+  const [fases, sesiones, eventos, registros, actividades, notas, meds, fotos] = await Promise.all([
     leer(sb.from('fases').select('*').eq('cliente_id', c.id)),
     (async () => (await leer(sb.from('sesiones').select('id, fecha, estado, rpe, records, rutina_id, fase_id, rutinas(nombre)').eq('cliente_id', c.id).gte('fecha', sesDesde).lte('fecha', hasta)))
       || (await leer(sb.from('sesiones').select('id, fecha, estado, rpe, rutina_id, fase_id, rutinas(nombre)').eq('cliente_id', c.id).gte('fecha', sesDesde).lte('fecha', hasta)))
@@ -169,7 +172,6 @@ async function esLeerYa(c, lunes, { plan = false } = {}) {
     plan ? [] : leer(sb.from('notas_entreno').select('*, ejercicios(nombre, alias)').eq('cliente_id', c.id).is('leida_en', null).order('created_at', { ascending: false }).limit(20)),
     leer(sb.from('mediciones_corporales').select('id, fecha, peso').eq('cliente_id', c.id).gte('fecha', desde).lte('fecha', hasta)),
     leer(sb.from('fotos_progreso').select('id, fecha').eq('cliente_id', c.id).gte('fecha', desde).lte('fecha', hasta)),
-    esLeerComida(c),
   ]);
 
   // Los ciclos que tocan estas semanas y que el cliente ve (cinco atrás: la
@@ -218,6 +220,7 @@ async function esLeerYa(c, lunes, { plan = false } = {}) {
   const fotosEj = {};
   media.forEach(m => { const f = typeof entMiniatura === 'function' ? entMiniatura(m) : null; if (f) fotosEj[String(m.id)] = f; });
 
+  const comida = await comidaP;
   const fasesPorId = Object.fromEntries((fases || []).map(f => [f.id, f]));
   return {
     planes, sesiones: sesiones || [], series,

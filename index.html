@@ -49,7 +49,7 @@
   <!-- Estilo Portafolio: filtros y botones sobrios, línea de cifras, ventanas con vidrio y ancho completo (la letra, Figtree). EL ÚLTIMO. -->
   <link rel="stylesheet" href="/estilo-portafolio.css?v=20261228a" />
   <!-- La hoja: la estructura que comparten Seguimiento, Toques, Bandeja, Journey, Rutinas y Pagos -->
-  <link rel="stylesheet" href="/hoja.css?v=20261228e" />
+  <link rel="stylesheet" href="/hoja.css?v=20261228h" />
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen estilo-p">
 
@@ -141,7 +141,8 @@
   <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-lg z-50 text-sm"></div>
 
   <script src="/config.js?v=20261104"></script>
-  <script src="/app.js?v=20261228d"></script>
+  <script src="/memoria.js?v=20261228h"></script>
+  <script src="/app.js?v=20261228g"></script>
   <!-- Piezas de la hoja (lista y detalle, pestañas, frases); las usan las secciones de abajo -->
   <script src="/hoja.js?v=20261228d"></script>
   <script src="/meta-agente.js?v=20261203a"></script>
@@ -152,7 +153,7 @@
   <!-- Sección Entrenamiento. DESPUÉS de app.js: usa sus funciones y se
        registra sola en el router y en la barra de navegación. -->
   <script src="/entreno-secciones.js?v=20261228a"></script>
-  <script src="/entrenamiento.js?v=20261228d"></script>
+  <script src="/entrenamiento.js?v=20261228h"></script>
   <!-- Galería: nombres en inglés y repetidos (usa entrenamiento.js; el
        diccionario nombres-ingles.js se carga solo al abrir la galería). -->
   <script src="/galeria-revision.js?v=20261108"></script>
@@ -203,7 +204,7 @@
   <script src="/entreno-ciclos.js?v=20261110a"></script>
   <!-- La fuerza de UN solo día (mover, poner, quitar) y el lote de fuerza.
        DESPUÉS de entrenamiento.js y eventos.js. -->
-  <script src="/entreno-dias.js?v=20261216a"></script>
+  <script src="/entreno-dias.js?v=20261228h"></script>
   <script src="/entreno-bloques.js?v=20261110d"></script>
   <script src="/entreno-respaldo.js?v=20261228c"></script>
   <!-- Unir y separar rutinas (Push + Pull → Upper, Full Body → Upper / Lower…).
@@ -211,13 +212,13 @@
   <script src="/entreno-mezcla.js?v=20261228"></script>
   <!-- Videos de técnica: qué le pediste a cada cliente y cómo le fue.
        DESPUÉS de entrenamiento.js. Sale en Entrenamiento y en Seguimiento. -->
-  <script src="/videos-tecnica.js?v=20261108q"></script>
+  <script src="/videos-tecnica.js?v=20261228h"></script>
   <!-- Diálogos: mensajes listos para WhatsApp con el nombre del cliente -->
   <script src="/dialogos.js?v=20261106"></script>
   <!-- «Esta semana» arriba de la ficha del cliente: cumplimiento, resumen
        escrito y mensajes con sus números. DESPUÉS de entreno-dias.js,
        eventos.js y dialogos.js. -->
-  <script src="/seguimiento-semana.js?v=20261228c"></script>
+  <script src="/seguimiento-semana.js?v=20261228g"></script>
   <!-- Seguimiento: % de entrenamiento y de alimentación del mes, con el
        mensaje para el cliente. DESPUÉS de seguimiento-semana.js. -->
   <script src="/seguimiento-mes.js?v=20261227c"></script>
@@ -225,9 +226,9 @@
   <script src="/oportunidades.js?v=20261109b"></script>
   <!-- Ausencias (viaje, enfermedad…) y bienestar cada 15 días: en Seguimiento,
        la Bandeja y «Hoy». DESPUÉS de seguimiento-areas.js. -->
-  <script src="/ausencias-crm.js?v=20261228a"></script>
+  <script src="/ausencias-crm.js?v=20261228f"></script>
   <!-- Pagos: pausar (vacaciones con fechas / sin fecha) y reactivar desde la etiqueta de estado. DESPUÉS de app.js y ausencias-crm.js. -->
-  <script src="/pagos-pausa.js?v=20261228d"></script>
+  <script src="/pagos-pausa.js?v=20261228f"></script>
   <script src="/pagos-corte.js?v=20261223a"></script>
   <!-- Pagos: clientes que no generan pagos. DESPUÉS de app.js. -->
   <script src="/pagos-sin-cobro.js?v=20261228d"></script>
@@ -253,7 +254,7 @@
   <!-- Qué tocar y lo que le has dicho por tema (Seguimiento y Toques). DESPUÉS de seguimiento-semana.js, seguimiento-areas.js y toques.js -->
   <script src="/que-tocar.js?v=20261213a"></script>
   <!-- Toques: columnas Entrenamiento, Alimentación y Aprendizaje y su pestaña. DESPUÉS de toques.js, que-tocar.js, capsulas-toques.js, seguimiento-semana.js, seguimiento-areas.js y meta-agente.js. -->
-  <script src="/toques-panel.js?v=20261228a"></script>
+  <script src="/toques-panel.js?v=20261228h"></script>
   <!-- El toque marcado en cada celda de Toques. DESPUÉS de toques-panel.js -->
   <script src="/toques-marcas.js?v=20261228a"></script>
   <script src="/anotar.js?v=20261213a"></script>
@@ -273,7 +274,7 @@
   <!-- Serie por serie (Seguimiento y constructor). DESPUÉS de entreno-asistencia.js y seguimiento-semana.js -->
   <script src="/progresion-series.js?v=20261228c"></script>
   <!-- Seguimiento › Entrenamiento: el tablero (cómo viene, cómo progresa, novedades). DESPUÉS de seguimiento-tabs.js y progresion-series.js. -->
-  <script src="/seguimiento-entreno.js?v=20261228c"></script>
+  <script src="/seguimiento-entreno.js?v=20261228h"></script>
   <!-- Progreso de fuerza (sobrecarga por ejercicio y por patrón): en
        Seguimiento y en la ficha. DESPUÉS de entrenamiento.js. -->
   <script src="/progreso-fuerza.js?v=20261104"></script>
@@ -281,7 +282,7 @@
        vence. DESPUÉS de entrenamiento.js (pestaña «Ciclos» y aviso en Inicio). -->
   <script src="/ciclos-vencen.js?v=20261228c"></script>
   <!-- Rutinas con la hoja de Seguimiento: la lista, un cliente y sus rutinas. DESPUÉS de hoja.js, entrenamiento.js, entreno-respaldo.js y ciclos-vencen.js. -->
-  <script src="/rutinas-hoja.js?v=20261228c"></script>
+  <script src="/rutinas-hoja.js?v=20261228h"></script>
   <!-- Asistente: responde preguntas leyendo tus propios datos. Va al final
        porque usa la capa db de app.js y los lectores del Mealtracker y del
        Centro de Recursos. -->
@@ -311,6 +312,8 @@
   <!-- El mismo CRM en el teléfono: versión móvil o escritorio (al final). -->
   <script src="/movil.js?v=20261106b"></script>
   <!-- «‹ Atrás»: vuelve a donde estabas (sección y lo de adentro). Al FINAL: envuelve rerenderView. -->
+  <!-- Deja leído lo que probablemente vas a abrir (con memoria.js, sale al instante). -->
+  <script src="/calentar.js?v=20261228h"></script>
   <script src="/atras.js?v=20261116a"></script>
 </body>
 </html>

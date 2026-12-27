@@ -42,43 +42,10 @@ if (!window.supabase || typeof window.supabase.createClient !== 'function') {
 // no pasa" del teléfono. Aquí solo hay un coach en una pestaña, así que
 // serializar con una promesa en memoria es suficiente y no se puede colgar.
 let _authLock = Promise.resolve();
-// ── La misma consulta, una sola vez ─────────────────────────────────────
-// Al abrir un cliente en Seguimiento, sus tarjetas pedían 234 lecturas y más
-// de la mitad eran la misma (sus ciclos, 12 veces). Aquí, a nivel de red: dos
-// lecturas iguales al mismo tiempo comparten la respuesta, y lo leído hace
-// menos de 15 s no se vuelve a pedir. Cualquier escritura (aquí o por /api)
-// borra la memoria, así que después de guardar siempre se lee de nuevo.
-const LECTURA_VIGENTE_MS = 15000;
-const _lecturas = new Map();
-window.olvidarLecturas = () => _lecturas.clear();
-const _fetchBase = window.fetch.bind(window);
-const metodoDe = (u, o) => String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
-window.fetch = (u, o) => {
-  const m = metodoDe(u, o);
-  if (m === 'GET' || m === 'HEAD') return _fetchBase(u, o);
-  _lecturas.clear();
-  return _fetchBase(u, o).finally(() => _lecturas.clear());
-};
-async function fetchLecturas(u, o) {
-  const url = typeof u === 'string' ? u : (u && u.url) || String(u);
-  if (metodoDe(u, o) !== 'GET' || !url.includes('/rest/v1/') || url.includes('/rpc/')) return window.fetch(u, o);
-  const h = new Headers((o && o.headers) || (u && u.headers) || {});
-  const k = [url, h.get('range'), h.get('accept'), h.get('prefer'), h.get('authorization')].join('|');
-  let x = _lecturas.get(k);
-  if (!x || Date.now() - x.en > LECTURA_VIGENTE_MS) {
-    // Sin la señal de cancelar de quien pregunta primero: la respuesta es de todos.
-    const { signal, ...op } = o || {};
-    x = { en: Date.now(), p: _fetchBase(u, op).then(async r => ({ ok: r.ok, status: r.status, statusText: r.statusText, headers: [...r.headers.entries()], cuerpo: await r.text() })) };
-    _lecturas.set(k, x);
-    const quitar = () => { if (_lecturas.get(k) === x) _lecturas.delete(k); };
-    x.p.then(r => { if (!r.ok) quitar(); }, quitar);
-    if (_lecturas.size > 400) _lecturas.delete(_lecturas.keys().next().value);
-  }
-  const r = await x.p;
-  return new Response([204, 205, 304].includes(r.status) ? null : r.cuerpo, { status: r.status, statusText: r.statusText, headers: r.headers.filter(([n]) => !/^content-(encoding|length)$/i.test(n)) });
-}
+// Cada lectura pasa por la memoria (memoria.js): lo ya leído sale al instante
+// y se comprueba por detrás; lo que guardas se lee de nuevo.
 const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
-  global: { fetch: fetchLecturas },
+  global: { fetch: window.fetchLecturas },
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -143,26 +110,21 @@ async function mtApiToken(force = false) {
   } catch (e) { return null; }
 }
 
-// Las lecturas pesadas de la app (los datos de TODOS los clientes) se
-// comparten 3 minutos entre secciones: Hoy, Toques, Enganche, Seguimiento y
-// Bandeja pedían lo mismo cada una por su lado, y cada vez que entrabas.
-// Si dos piden a la vez, esperan la misma respuesta. Cualquier escritura a la
-// app (POST/PATCH) la deja vieja.
-const _mtCache = new Map();
-const MT_CACHE_MS = 180000;
-const MT_CACHEABLE = /[?&]action=(list|uso)(&|$)/;
-const mtCacheLimpiar = () => _mtCache.clear();
+// Lo que se lee de la app también pasa por la memoria (memoria.js): Hoy,
+// Toques, Enganche, Seguimiento y Bandeja comparten la misma respuesta, sale al
+// instante y se comprueba por detrás. Cualquier escritura a la app la olvida.
+const mtCacheLimpiar = () => window.memoriaOlvidarApp();
+// Lo de TODOS los clientes pesa: se convierte una sola vez por respuesta.
+const _mtLeido = new WeakMap();
 async function mtApiGet(path) {
-  if (MT_CACHEABLE.test(path)) {
-    const hit = _mtCache.get(path);
-    if (hit && (hit.pendiente || Date.now() - hit.t < MT_CACHE_MS)) return hit.p;
-    const e = { t: Date.now(), pendiente: true, p: null };
-    e.p = mtApiGetSin(path).then(d => { e.pendiente = false; e.t = Date.now(); if (d == null) _mtCache.delete(path); return d; },
-      err => { _mtCache.delete(path); throw err; });
-    _mtCache.set(path, e);
-    return e.p;
-  }
-  return mtApiGetSin(path);
+  if (!mtApiBase()) return null;
+  const r = await window.memoriaTexto(path, () => mtApiGetSin(path));
+  if (!r) return null;
+  const grande = /[?&]action=(list|uso)(&|$)/.test(path);
+  if (grande && _mtLeido.has(r)) return _mtLeido.get(r);
+  let d = null; try { d = JSON.parse(r.cuerpo); } catch (e) { return null; }
+  if (grande) _mtLeido.set(r, d);
+  return d;
 }
 async function mtApiGetSin(path) {
   const cfg = mtApiBase();
@@ -177,7 +139,7 @@ async function mtApiGetSin(path) {
     r = await call(token);
   }
   if (!r || !r.ok) return null;
-  return r.json().catch(() => null);
+  return r.text().catch(() => null);
 }
 
 async function mtApiPost(path, body) {
@@ -2961,6 +2923,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 $('#logout-btn').addEventListener('click', async () => {
   invalidarCache();
+  window.olvidarLecturas();
   try { await conTiempoLimite(sb.auth.signOut(), 6000, 'El cierre de sesión'); } catch (e) { /* igual se recarga */ }
   location.reload();
 });
@@ -2968,7 +2931,7 @@ $('#logout-btn').addEventListener('click', async () => {
 // Si el token caduca o la sesión se cierra en otra pestaña, se vuelve al
 // login en vez de dejar la pantalla con datos que ya no se pueden refrescar.
 sb.auth.onAuthStateChange((evento) => {
-  if (evento === 'SIGNED_OUT') { invalidarCache(); mostrarLogin(); }
+  if (evento === 'SIGNED_OUT') { invalidarCache(); window.olvidarLecturas(); mostrarLogin(); }
 });
 
 async function loadSettings() {
@@ -3030,6 +2993,23 @@ function invalidarCache(...prefijos) {
   }
 }
 window.invalidarCache = invalidarCache;
+
+// Llegaron datos distintos por detrás (memoria.js): lo que cada sección tenía
+// calculado deja de valer y la que está en pantalla se repinta donde está.
+window.seccionesAlDia = () => {
+  invalidarCache();
+  if (typeof _tq !== 'undefined') _tq.leido = 0;
+  if (typeof _bdj !== 'undefined') _bdj.cargadoEn = 0;
+  if (typeof _jn !== 'undefined') _jn.en = 0;
+  if (typeof _qt !== 'undefined') _qt.en = 0;
+  if (typeof _aus !== 'undefined') _aus.leido = 0;
+  if (typeof _seg !== 'undefined') _seg.ult = null;
+  if (typeof _sm !== 'undefined') _sm.cache = {};
+  _mtMergedCache.at = 0;
+  if (typeof _es !== 'undefined') _es.comidaEn = 0;
+  if (typeof _esCache !== 'undefined') Object.keys(_esCache).forEach(k => { delete _esCache[k]; });
+};
+window.repintarSeccion = () => { rerenderView().catch(() => {}); };
 
 // =====================================================
 // COLUMNAS QUE LA BASE TODAVÍA NO TIENE
@@ -6220,6 +6200,8 @@ window.generarMesActual = async (opc = {}) => {
   const mesActual = fmt.mesActual();
   if (!silencioso && !confirm(`¿Generar pagos pendientes para ${fmt.mesEsLargo(mesActual)}?\n\nSe creará un pago pendiente por cada cliente activo, usando el monto del último mes que pagó (o el monto de su ficha si no tiene historial).`)) return;
 
+  // Se va a escribir: clientes y pagos se leen de la base, no de la memoria.
+  window.lecturasFrescas('clientes', 'pagos'); invalidarCache('clientes', 'pagos');
   const clientes = await db.clientes.list();
   const activos = clientes.filter(c => c.estado === 'activo' && !c.sin_cobro);
 
@@ -6234,6 +6216,7 @@ window.generarMesActual = async (opc = {}) => {
   const yaTienen = new Set((existentes || []).map(p => p.cliente_id));
 
   let creados = 0, omitidos = 0;
+  const filas = [];
   for (const c of activos) {
     if (yaTienen.has(c.id)) { omitidos++; continue; }
     // Nunca un cobro de un mes anterior a que fuera cliente.
@@ -6243,9 +6226,14 @@ window.generarMesActual = async (opc = {}) => {
     const moneda = ult?.moneda || c.moneda || 'COP';
     if (monto <= 0) { omitidos++; continue; }
     // Solo CREA el que falta: nunca toca uno que ya existe (pagado o no).
-    const { error } = await sb.from('pagos').insert({ cliente_id: c.id, mes: mesActual, pagado: false, monto, moneda });
-    if (error) { omitidos++; continue; }
-    creados++;
+    filas.push({ cliente_id: c.id, mes: mesActual, pagado: false, monto, moneda });
+  }
+  // Todos en un envío (uno por uno eran 10 s con 40 clientes). Si la base
+  // rechaza el lote porque alguno ya existe, van de a uno y ese se salta.
+  if (filas.length) {
+    const { error } = await sb.from('pagos').insert(filas);
+    if (!error) creados = filas.length;
+    else for (const f of filas) { const { error: e1 } = await sb.from('pagos').insert(f); if (e1) omitidos++; else creados++; }
   }
   invalidarCache('pagos'); olvidarAvisosApp();
   if (silencioso) { if (creados) { toast(`Cobros de ${fmt.mesEsLargo(mesActual)} creados solos: ${creados}`, 3500); refrescarVista('pagos'); } return; }
@@ -9131,7 +9119,7 @@ routes.ajustes = async () => {
       <button class="btn btn-danger ml-auto" id="lo">Cerrar sesión</button>
     </div>
   `;
-  $('#lo').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+  $('#lo').addEventListener('click', async () => { window.olvidarLecturas(); await sb.auth.signOut(); location.reload(); });
 };
 
 window.guardarAjustes = async () => {

@@ -374,12 +374,14 @@
 
   // ── Armazón ─────────────────────────────────────────────────────────────
   function cab(t, frase, der = '') { return `<div class="se-cab"><h4>${t}</h4>${der ? `<div class="se-cab-d">${der}</div>` : ''}</div><p class="se-frase">${frase}</p>`; }
-  const MAS = { mover: ['Mover días del calendario', ['[data-st-entcal]']], pedidos: ['Videos y pedidos', ['#sa-pedi']], graficas: ['Gráficas de fuerza', ['[data-seg-progreso]', '#sa-fuerza']], semana: ['Semana en detalle', ['.sr-top', '[data-op-mejora]', '[data-seg-adherencia]']] };
+  const MAS = { mover: ['Mover días del calendario', ['[data-st-entcal]']], pedidos: ['Videos y pedidos', ['#sa-pedi']], graficas: ['Gráficas de fuerza', ['[data-seg-progreso]', '#sa-fuerza']], semana: ['Semana en detalle', ['.sr-top', '[data-op-mejora]', '[data-seg-adherencia]']],
+    sesiones: ['Entrenos uno por uno', ['[data-se-ses]']], lecturas: ['Tiempos y esfuerzo', ['[data-se-lec]']] };
   function armazon(sem, c) {
     const s = document.createElement('section');
     s.className = 'se'; s.dataset.se = String(c.id); s.dataset.stDe = 'entreno';
     s.innerHTML = `<div class="se-s" data-se-1>${cab('Cómo viene', 'Leyendo su ciclo…')}</div><div class="se-s" data-se-2>${cab('Cómo progresa', 'Leyendo sus series…')}</div><div class="se-s" data-se-3>${cab('Novedades y conversaciones', 'Leyendo sus notas…')}</div>
-      <div class="se-s se-ver"><button type="button" class="btn btn-primary btn-sm" data-se-rutinas onclick="verEntrenamientoCliente('${esc(c.id)}')">Ver / editar rutinas</button><span class="se-g">Ver también:</span>${Object.entries(MAS).map(([k, [t]]) => `<button type="button" class="btn btn-secondary btn-sm" data-se-mas="${k}" aria-expanded="false" onclick="seMas('${k}')">${t}</button>`).join('')}</div>`;
+      <div class="se-s se-ver"><button type="button" class="btn btn-primary btn-sm" data-se-rutinas onclick="_ent.subtab='rutinas';verEntrenamientoCliente('${esc(c.id)}')">Ver / editar rutinas</button><span class="se-g">Ver también:</span>${Object.entries(MAS).map(([k, [t]]) => `<button type="button" class="btn btn-secondary btn-sm" data-se-mas="${k}" aria-expanded="false" onclick="seMas('${k}')">${t}</button>`).join('')}</div>
+      <div class="se-s se-no" data-se-ses></div><div class="se-s se-no" data-se-lec></div>`;
     sem.prepend(s);
     return s;
   }
@@ -416,6 +418,28 @@
   window.seDia = (f) => { _t.dia = _t.dia === f ? null : f; pintarCiclo(); };
   window.seFiltro = (k) => { _t.filtro = k; pintarFuerza(); };
   window.seEj = (id) => { _t.id = String(id); pintarFuerza(); if (innerWidth < 900) document.querySelector('[data-se-ejd]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  // Venían de Rutinas: cada entreno con sus minutos, su RPE y «Mover» o
+  // «Quitar» si se equivocó al marcar; y cuánto tarda y descansa de verdad.
+  function llenar(k) {
+    const x = document.querySelector(k === 'sesiones' ? '[data-se-ses]' : '[data-se-lec]'); if (!x || !_t.c) return;
+    if (k === 'sesiones') { x.innerHTML = `${cab('Entrenos uno por uno', 'Lo que marcó en su app, del más nuevo al más viejo.')}<div id="ent-sesiones"><p class="se-g">Leyendo lo que registró…</p></div>`; entPintarSesiones(_t.c); }
+    else { x.innerHTML = `${cab('Tiempos y esfuerzo', 'Qué tan duro lo siente, cuánto dura su rutina y cuánto descansa de verdad.')}<div id="ent-lecturas" data-sin-tablas><p class="se-g">Calculando…</p></div>`; entPintarLecturas(_t.c); }
+  }
+  // Se movió o se quitó un entreno: la lista y el ciclo se ponen al día.
+  window.seSesionCambiada = () => { if (!_t.c || !document.querySelector('[data-se-1]')) return; if (_t.mas === 'sesiones') llenar('sesiones'); verCiclo(_t.ciclo).catch(() => {}); };
+  // Lo de arriba termina de llegar y empuja la página: se vuelve a bajar
+  // hasta la lista, salvo que ya te hayas movido.
+  function bajarA(q) {
+    let suelta = false; const soltar = () => { suelta = true; };
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(e => addEventListener(e, soltar, { once: true, passive: true }));
+    [300, 900, 1800, 3200, 4500].forEach(ms => setTimeout(() => { const x = document.querySelector(q); if (x && !suelta && !x.classList.contains('se-no')) x.scrollIntoView({ block: 'start' }); }, ms));
+  }
+  // Desde otra sección (Toques): abre Seguimiento › Entrenamiento con la lista.
+  window.seVerEntrenos = (id) => {
+    if (typeof _stTab !== 'undefined') _stTab = 'entreno';
+    try { localStorage.setItem('crm:segTab2', 'entreno'); } catch (e) { /* sin almacenamiento */ }
+    _t.pedir = String(id); segIr(id);
+  };
   window.seMas = (k) => {
     _t.mas = _t.mas === k ? null : k;
     const col = document.querySelector('[data-st-col]'); if (!col) return;
@@ -423,6 +447,7 @@
     if (_t.mas) {
       const el = MAS[k][1].map(q => col.querySelector(q)).find(e => e && !e.classList.contains('se-no'));
       MAS[k][1].forEach(q => { const d = col.querySelector(q); if (d && d.tagName === 'DETAILS') d.open = true; });
+      if (k === 'sesiones' || k === 'lecturas') llenar(k);
       if (k === 'mover' && typeof stPintarCalEntreno === 'function' && el && !el.dataset.stCliente) stPintarCalEntreno(_t.c);
       // Las tablas se pintaron escondidas: se abren mostrando la última vez.
       MAS[k][1].forEach(q => col.querySelectorAll(q + ' .prg-w,' + q + ' .prg-t').forEach(w => { w.scrollLeft = w.scrollWidth; }));
@@ -443,6 +468,7 @@
     if (s && s.dataset.se !== String(c.id)) { s.remove(); s = null; }
     if (_stTab === 'entreno' && !s) { armazon(sem, c); cargar(c); }
     acomodar(col);
+    if (_t.pedir === String(c.id) && _stTab === 'entreno') { _t.pedir = null; if (_t.mas !== 'sesiones') setTimeout(() => window.seMas('sesiones'), 0); bajarA('[data-se-ses]'); }
   };
   // Lo que anotas desde aquí aparece enseguida.
   if (typeof window.anPintarSeguimiento === 'function') {

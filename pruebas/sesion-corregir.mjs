@@ -1,6 +1,6 @@
 // Corregir lo que el cliente marcó: quitar un entreno marcado por error o
 // moverlo a otro día, desde el panel del día del calendario y desde la
-// pestaña «Lo que entrenó». Solo esa sesión; nada más se toca.
+// lista «Entrenos uno por uno» de Seguimiento. Solo esa sesión; nada más se toca.
 //
 //   NODE_PATH=/ruta/node_modules TAILWIND_CSS=/ruta/tailwind.css node pruebas/sesion-corregir.mjs
 import { createRequire } from 'module';
@@ -147,16 +147,16 @@ await p.waitForTimeout(500);
 ok('mover a un día que no ha llegado: avisa y no toca nada', (await sesiones()).find(s => s.id === s08.id).fecha === '2026-09-08');
 await p.evaluate(() => closeModal());
 
-// ── La pestaña «Lo que entrenó» también corrige ──
-await p.evaluate(() => entSubtab('sesiones'));
+// ── En Seguimiento, «Entrenos uno por uno» también corrige ──
+await p.evaluate(() => { const id = _ent.clienteId; navigate('seguimiento'); setTimeout(() => seVerEntrenos(id), 300); });
 await p.waitForSelector('[data-ses-corregir]', { timeout: 8000 });
 const s10 = antes.find(s => s.fecha === '2026-09-10');
-ok('«Lo que entrenó»: cada sesión trae Mover y Quitar', await p.locator('[data-ses-corregir]').count() >= 10
+ok('«Entrenos uno por uno»: cada sesión trae Mover y Quitar', await p.locator('[data-ses-corregir]').count() >= 10
   && await p.locator(`[data-ses-corregir="${s10.id}"] [data-ses-quitar]`).count() === 1);
 await p.locator(`[data-ses-corregir="${s10.id}"]`).screenshot({ path: path.join(CAPTURAS, 'sesion-corregir-lista.png') }).catch(() => {});
 await p.locator(`[data-ses-corregir="${s10.id}"] [data-ses-quitar]`).click();
-await p.waitForTimeout(900);
-ok('«Lo que entrenó»: quitar borra esa sesión y la lista se repinta sin ella', !(await sesiones()).some(s => s.id === s10.id) && await p.locator(`[data-ses-corregir="${s10.id}"]`).count() === 0);
+await p.waitForTimeout(1800);
+ok('«Entrenos uno por uno»: quitar borra esa sesión y la lista se repinta sin ella', !(await sesiones()).some(s => s.id === s10.id) && await p.locator(`[data-ses-corregir="${s10.id}"]`).count() === 0);
 
 ok('sin errores de JavaScript', errores.length === 0, errores.join(' | '));
 function document_oculto(clases) { return /hidden/.test(clases || ''); }

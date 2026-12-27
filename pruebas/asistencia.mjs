@@ -169,9 +169,9 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
     const hoy = fmt.hoy();
     TABLAS_FALSAS.sesiones.push({ id: 'rp1', cliente_id: 'c0', user_id: 'coach-1', fecha: hoy, estado: 'completada', rpe: 8, origen: 'cliente' },
       { id: 'rp2', cliente_id: 'c0', user_id: 'coach-1', fecha: hoy, estado: 'completada', rpe: 6, origen: 'cliente' });
-    _ent.tab = 'clientes'; _ent.clienteId = 'c0'; _ent.subtab = 'lecturas';
-    return navigate('entrenamiento');
+    navigate('seguimiento'); setTimeout(() => { stTab('entreno'); segIr('c0'); }, 300);
   });
+  await p.waitForSelector('[data-se="c0"] [data-se-mas="lecturas"]', { timeout: 10000 }); await p.waitForTimeout(500); await p.evaluate(() => seMas('lecturas'));
   await p.waitForSelector('[data-intensidad-crm]', { timeout: 10000 }).catch(() => {});
   const it = await p.locator('[data-intensidad-crm]').innerText().catch(() => '');
   ok(`${tag} · lecturas: la intensidad con promedio y acumulado (7 · acumulado 14)`, /Esta semana/.test(it) && /\b7\b/.test(it) && /Acumulado 14/.test(it), it.slice(0, 200));
