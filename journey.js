@@ -213,6 +213,7 @@ const JN_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const JN_X = [8, 24.8, 41.6, 58.4, 75.2, 92], JN_Y = [150, 100];
 const jnY = (i) => JN_Y[i % 2];
 const jnFecha = (f) => (typeof ausCorta === 'function' ? ausCorta(f) : f);
+const jnAv = (n) => (typeof entAvatar === 'function' ? entAvatar(n) : helpers.avatar(n, 8));   // el mismo color que en las demás secciones
 const jnAncho = () => window.innerWidth >= 900;
 
 function jnLinea(hasta) {
@@ -230,9 +231,9 @@ function jnVentanaHTML(E, i) {
     <p>${e.d}</p>
     ${e.pasos.map(jnPasoHTML).join('')}
     <div class="jn-pf">
-      ${llena ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-jn-toda onclick="jnTodaEtapa(${i})">Marcar toda la etapa</button>`}
-      ${i === E.va ? (i < JN_ULT ? `<button type="button" class="btn btn-primary btn-sm" data-jn-pasar onclick="jnMover(${i + 1})">Pasar a ${JN_ETAPAS[i + 1].n}</button>` : '')
-        : `<button type="button" class="btn btn-primary btn-sm" data-jn-mover onclick="jnMover(${i})">Poner en esta etapa</button>`}
+      ${llena ? '' : `<button type="button" class="hj-b c" data-jn-toda onclick="jnTodaEtapa(${i})">Marcar toda la etapa</button>`}
+      ${i === E.va ? (i < JN_ULT ? `<button type="button" class="hj-b c n" data-jn-pasar onclick="jnMover(${i + 1})">Pasar a ${JN_ETAPAS[i + 1].n}</button>` : '')
+        : `<button type="button" class="hj-b c n" data-jn-mover onclick="jnMover(${i})">Poner en esta etapa</button>`}
     </div>`;
 }
 function jnCaminoHTML(E) {
@@ -281,9 +282,18 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _jn.ver 
 let _jnAncho = jnAncho();
 window.addEventListener('resize', () => { if (_jnAncho === jnAncho()) return; _jnAncho = jnAncho(); if (_currentView === 'journey') jnPintar(); });
 
-const jnCabeza = () => `
-  <div class="jn-h"><h2>Journey</h2>
-    <div class="jn-tabs" role="tablist">${[['uno', 'Un cliente'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" role="tab" aria-selected="${_jn.tab === k}" class="${_jn.tab === k ? 'on' : ''}" data-jn-tab="${k}" onclick="jnTab('${k}')">${t}</button>`).join('')}</div></div>`;
+// Arriba: el título, el cliente (o nada, en «Todos») y las pestañas.
+const jnCabeza = (medio = '', n = null) => `<div class="hj-h"><h2>Journey</h2>${medio}</div>
+  ${hjTabs([['uno', 'Un cliente'], ['todos', 'Todos', n]].map(([k, t, c]) => ({ t, n: c, on: _jn.tab === k, fn: `jnTab('${k}')`, attrs: `data-jn-tab="${k}"` })))}`;
+const jnVista = (cab, cuerpo) => `<div class="hj jn" data-jn-vista>${cab}<div class="se">${cuerpo}</div></div>`;
+const jnJunta = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`);
+// La frase que orienta: en qué va y qué le falta para pasar.
+function jnFrase(c, E) {
+  const nom = escapeHtml(String(c.nombre).split(' ')[0]), e = E.etapas[E.va], f = E.sigue, sig = E.va < JN_ULT ? JN_ETAPAS[E.va + 1].n : null;
+  if (!f.length) return `${nom} va en <b>${e.n}</b> y tiene todo al día.`;
+  const cosas = f.slice(0, 3).map(p => `«${p.t}»`); if (f.length > 3) cosas.push(`${f.length - 3} más`);
+  return `${nom} va en <b>${e.n}</b>. ${f.length === 1 ? 'Le falta una cosa' : `Le faltan ${f.length} cosas`}${sig ? ` para pasar a ${sig}` : ''}: ${jnJunta(cosas)}.`;
+}
 window.jnTab = (k) => { _jn.tab = k; _jn.ver = null; _jn.fijo = false; jnPintar(); };
 window.jnElegir = (id) => {
   _jn.id = id; _jn.tab = 'uno'; _jn.ver = null; _jn.fijo = false;
@@ -297,46 +307,55 @@ async function jnPintar() {
   const autos = _jn.datos || {}, hoy = fmt.hoy();
   const lista = (await db.clientes.list()).filter(c => c.estado !== 'finalizado').map(c => ({ c, E: jnEstado(c, autos[c.id] || {}, hoy) }))
     .sort((a, b) => a.E.va - b.E.va || a.c.nombre.localeCompare(b.c.nombre));
-  if (!lista.length) { view.innerHTML = `${jnCabeza()}<div class="card text-sm text-slate-500">Todavía no tienes clientes.</div>`; return; }
+  if (!lista.length) { view.innerHTML = jnVista(jnCabeza(), '<section class="se-s"><p class="hj-nada">Todavía no tienes clientes.</p></section>'); return; }
   if (_jn.tab === 'todos') { jnPintarTodos(lista); return; }
   const x = lista.find(l => String(l.c.id) === String(_jn.id)) || lista[0];
   _jn.id = x.c.id;
   const { c, E } = x, nom = String(c.nombre).split(' ')[0];
   const ini = String(c.fecha_inicio || '').slice(0, 10), van = ini ? Math.round((Date.parse(hoy) - Date.parse(ini)) / 864e5) : null;
-  const cuando = !ini ? '' : van < 0 ? `Empieza el ${jnFecha(ini)} · ` : van < 60 ? `Empezó el ${jnFecha(ini)} · día ${van + 1} · ` : `Empezó en ${new Date(ini + 'T12:00:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })} · `;
-  view.innerHTML = `${jnCabeza()}
-    <div class="card jn-cli">
-      ${helpers.avatar(c.nombre, 10)}
-      <div><b>${escapeHtml(c.nombre)}</b><span>${cuando}va en <strong data-jn-va>${E.etapas[E.va].n}</strong></span></div>
-      <details class="jn-sel" data-jn-sel><summary class="btn btn-secondary btn-sm">Cambiar cliente</summary>
+  const cuando = !ini ? '' : van < 0 ? `Empieza el ${jnFecha(ini)}` : van < 60 ? `Empezó el ${jnFecha(ini)} · día ${van + 1}` : `Empezó en ${new Date(ini + 'T12:00:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}`;
+  const e = E.etapas[E.va];
+  // Lo último que logró en el camino, con su fecha.
+  const logros = E.etapas.flatMap(x => x.pasos).filter(p => p.ok && p.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3);
+  view.innerHTML = jnVista(jnCabeza(`<div class="jn-cli">
+      ${jnAv(c.nombre)}<b>${escapeHtml(c.nombre)}</b>${hjTag(`Etapa ${E.va + 1} de ${JN_ETAPAS.length}`, 'n')}
+      <details class="jn-sel" data-jn-sel><summary class="hj-b c">Cambiar cliente</summary>
         <div class="jn-pan"><input type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" oninput="jnBuscar(this.value)">
           <div>${lista.map(l => `<button type="button" data-jn-op="${escapeHtml(l.c.nombre)}" onclick="jnElegir('${l.c.id}')"><b>${escapeHtml(l.c.nombre)}</b><small>${l.E.etapas[l.E.va].n}</small></button>`).join('')}</div></div></details>
-    </div>
-    <div class="card jn-cam">${jnAncho() ? jnCaminoHTML(E) : jnListaHTML(E)}</div>
-    <div class="card jn-sig" data-jn-sigue>
-      <h3>Lo que sigue con ${escapeHtml(nom)}</h3>
-      ${E.sigue.length ? E.sigue.slice(0, 4).map(jnPasoHTML).join('') : '<p>Todo al día en su etapa.</p>'}
-    </div>`;
+      ${cuando ? `<span class="se-g">${cuando}</span>` : ''}
+    </div>${typeof segIr === 'function' ? `<button type="button" class="hj-b" data-jn-ver-seg onclick="segIr('${c.id}')">Ver su seguimiento</button>` : ''}`, lista.length), `
+    <section class="se-s jn-cam">${hjCab('Dónde va', `<span data-jn-va>${e.n}</span>`, jnFrase(c, E))}${jnAncho() ? jnCaminoHTML(E) : jnListaHTML(E)}</section>
+    <section class="se-s" data-jn-sigue>${hjCab(e.n, e.d)}
+      <div class="jn-dos"><div>${e.pasos.map(jnPasoHTML).join('')}
+        <div class="hj-ac">${e.hechos === e.pasos.length ? '' : `<button type="button" class="hj-b" onclick="jnTodaEtapa(${E.va})">Marcar toda la etapa</button>`}
+          ${E.va < JN_ULT ? `<button type="button" class="hj-b n" onclick="jnMover(${E.va + 1})">Pasar a ${JN_ETAPAS[E.va + 1].n}</button>` : ''}</div></div>
+      <div>${hjDato('<span class="hj-n">Sigue</span>', E.sigue.length ? `${E.sigue[0].t}. ${E.sigue[0].auto ? 'Se marca solo cuando pase en su app o en el CRM.' : 'Lo marcas tú.'}` : 'Todo al día en su etapa.')}
+        ${hjDato('Lleva', van == null || van < 0 ? '' : `${van + 1} día${van === 0 ? '' : 's'} en el programa`)}
+        ${hjDato('Ya logró', logros.map(p => `${p.t} <small>${jnFecha(p.fecha)}</small>`).join('<br>'))}</div></div>
+    </section>`);
   if (jnAncho()) jnVentana(E);
   jnEscuchar(E);
 }
 function jnPintarTodos(lista) {
   const en = (i) => lista.filter(l => l.E.va === i);
-  view.innerHTML = `${jnCabeza()}
-    ${jnAncho() ? `<div class="card jn-cam"><div class="jn-camino todos">${jnLinea(JN_ULT)}${JN_ETAPAS.map((e, i) => { const g = en(i); return `
+  const primeros = lista.filter(l => l.E.va < JN_ULT);
+  const frase = primeros.length ? `${primeros.length === 1 ? `<b>${escapeHtml(primeros[0].c.nombre.split(' ')[0])}</b> todavía va` : `<b>${primeros.length} clientes</b> todavía van`} en las primeras etapas. ${primeros.length > 1 ? `Quien más atrás va es <b>${escapeHtml(primeros[0].c.nombre.split(' ')[0])}</b>, en ${JN_ETAPAS[primeros[0].E.va].n}.` : `Va en ${JN_ETAPAS[primeros[0].E.va].n}.`}` : 'Todos llegaron a Sostenibilidad. Lo que toca es la revisión de cada mes.';
+  view.innerHTML = jnVista(jnCabeza('', lista.length), `
+    <section class="se-s jn-cam">${hjCab('Dónde va cada uno', '', frase)}
+    ${jnAncho() ? `<div class="jn-camino todos">${jnLinea(JN_ULT)}${JN_ETAPAS.map((e, i) => { const g = en(i); return `
       <div class="jn-n ${g.length ? 'ac' : 'pe'}" style="left:${JN_X[i]}%;--y:${jnY(i)}px" data-jn-grupo="${i}">
-        <span class="jn-r">${g.length ? `<span class="jn-av">${g.slice(0, 4).map(l => helpers.avatar(l.c.nombre, 8)).join('')}${g.length > 4 ? `<i>+${g.length - 4}</i>` : ''}</span>` : ''}<b>${e.n}</b><em>${g.length ? `${g.length} cliente${g.length === 1 ? '' : 's'}` : 'nadie'}</em></span><span class="jn-c">${i + 1}</span></div>`; }).join('')}</div></div>` : ''}
-    <div class="card jn-tb" data-jn-todos>
+        <span class="jn-r">${g.length ? `<span class="jn-av">${g.slice(0, 4).map(l => jnAv(l.c.nombre)).join('')}${g.length > 4 ? `<i>+${g.length - 4}</i>` : ''}</span>` : ''}<b>${e.n}</b><em>${g.length ? `${g.length} cliente${g.length === 1 ? '' : 's'}` : 'nadie'}</em></span><span class="jn-c">${i + 1}</span></div>`; }).join('')}</div>` : ''}</section>
+    <section class="se-s jn-tb" data-jn-todos>
       <div class="jn-f h"><span>Cliente</span><span>Camino</span><span>Etapa</span><span>Hecho</span><span>Lo que sigue</span></div>
       ${lista.map(({ c, E }) => `<button type="button" class="jn-f" data-jn-fila="${c.id}" onclick="jnElegir('${c.id}')">
-        <span class="jn-q">${helpers.avatar(c.nombre, 8)}<b>${escapeHtml(c.nombre)}</b></span>
+        <span class="jn-q">${jnAv(c.nombre)}<b>${escapeHtml(c.nombre)}</b></span>
         <span class="jn-m" aria-hidden="true">${JN_ETAPAS.map((_, i) => `<i class="${i < E.va ? 'he' : i === E.va ? 'ac' : ''}"></i>`).join('')}</span>
         <span>${E.etapas[E.va].n}</span><span class="g">${E.etapas[E.va].hechos} de ${E.etapas[E.va].pasos.length}</span><span class="g">${E.sigue.length ? E.sigue[0].t : 'Todo al día'}</span></button>`).join('')}
-    </div>`;
+    </section>`);
 }
 
 routes.journey = async () => {
-  if (!_jn.datos) view.innerHTML = `${jnCabeza()}<div class="card text-sm text-slate-500">Leyendo el camino de tus clientes…</div>`;
+  if (!_jn.datos) view.innerHTML = jnVista(jnCabeza(), '<section class="se-s"><p class="hj-nada">Leyendo el camino de tus clientes…</p></section>');
   await jnCargar();
   // El que avanzó solo queda guardado en su etapa nueva.
   const hoy = fmt.hoy();
@@ -360,35 +379,33 @@ routes.journey = async () => {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  .jn-h{display:flex;align-items:center;gap:26px;margin-bottom:16px;flex-wrap:wrap}.jn-h h2{font-size:28px;font-weight:800;letter-spacing:-.025em;color:#1F1F1F;margin:0}
-  .jn-tabs{display:flex;gap:20px}.jn-tabs button{border:0;background:none;padding:8px 0;font:inherit;font-size:15px;font-weight:600;color:#6E6A63;border-bottom:3px solid transparent !important;border-radius:0 !important;cursor:pointer}.jn-tabs button:hover{color:#1F1F1F}.jn-tabs button.on{color:#1F1F1F;font-weight:800;border-bottom-color:#F2C94C !important}
-  .jn-cli{display:flex;align-items:center;gap:14px;margin-bottom:14px;padding:14px 18px !important;position:relative;z-index:6;overflow:visible !important}.jn-cli>div>b{display:block;font-size:19px;font-weight:800;letter-spacing:-.02em;color:#1F1F1F}.jn-cli>div>span{color:#6E6A63;font-size:14px}.jn-cli strong{color:#1F1F1F}
-  .jn-sel{position:relative;margin-left:16px}.jn-sel summary{list-style:none;cursor:pointer}.jn-sel summary::-webkit-details-marker{display:none}
+  .jn-cli{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;position:relative;z-index:6}.jn-cli>b{font-size:18px;font-weight:800;letter-spacing:-.01em}.jn-cli>.se-g{margin-left:6px}
+  .jn-dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 48px;align-items:start;margin-top:10px}.jn-dos .jn-it span{font-size:15.5px}.jn-dos small{font-size:14.5px}
+  .jn-sel{position:relative;}.jn-sel summary{list-style:none;cursor:pointer}.jn-sel summary::-webkit-details-marker{display:none}
   .jn-pan{position:absolute;top:calc(100% + 8px);left:0;width:310px;background:rgba(255,255,255,.92);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.8);border-radius:16px;padding:10px;box-shadow:0 2px 6px rgba(31,31,31,.08),0 24px 60px rgba(31,31,31,.24)}
   .jn-pan input{width:100%;height:40px;border:1px solid #D9D6CE;border-radius:10px;padding:0 12px !important;font-size:14.5px;background:#fff}.jn-pan>div{max-height:320px;overflow:auto;margin-top:6px}
-  .jn-pan button{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit}.jn-pan button[hidden]{display:none}.jn-pan button:hover{background:#F0EEE8}.jn-pan b{font-size:14.5px;color:#1F1F1F;font-weight:600}.jn-pan small{font-size:13.5px;color:#6E6A63}
-  .jn-cam{margin-bottom:14px;padding:18px 24px !important;position:relative;z-index:5;overflow:visible !important}.jn-camino{position:relative;height:210px;max-width:1280px}
+  .jn-pan button{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit}.jn-pan button[hidden]{display:none}.jn-pan button:hover{background:#F0EEE8}.jn-pan b{font-size:14.5px;color:#1F1F1F;font-weight:600}.jn-pan small{font-size:14px;color:#6E6A63}
+  .jn-cam{position:relative;z-index:5}.jn-camino{position:relative;height:210px;max-width:1280px;margin:0 auto}
   .jn-linea{position:absolute;inset:0;width:100%;height:210px}.jn-linea path{fill:none;stroke-width:8;stroke-linecap:round}.jn-linea .he{stroke:#F2C94C}.jn-linea .pe{stroke:#DEDAD0;stroke-dasharray:.5 16}
   .jn-n{position:absolute;top:0;height:210px;width:150px;transform:translateX(-50%);border:0;background:none;padding:0;font:inherit;cursor:pointer}.todos .jn-n{cursor:default}
   .jn-c{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:19px;background:#fff;border:3px solid #DAD6CC;color:#6E6A63;transition:transform .16s,box-shadow .16s;flex:none}.jn-c svg{width:25px;height:25px}
   .jn-n .jn-c{position:absolute;left:50%;top:var(--y);transform:translate(-50%,-50%)}.jn-n:not(div):hover .jn-c,.jn-n[aria-expanded=true] .jn-c{transform:translate(-50%,-50%) scale(1.08)}
   .he .jn-c{background:#F2C94C;border-color:#F2C94C;color:#1F1F1F}.ac .jn-c{background:#1F1F1F;border-color:#1F1F1F;color:#fff;box-shadow:0 0 0 7px rgba(242,201,76,.45)}
   .jn-n:focus-visible{outline:none}.jn-n:focus-visible .jn-c{outline:3px solid #3C7BD6;outline-offset:3px}
-  .jn-n .jn-r{position:absolute;left:0;right:0;bottom:calc(210px - var(--y) + 38px);text-align:center}.jn-r b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em;color:#1F1F1F;line-height:1.25}.pe .jn-r b{color:#6E6A63;font-weight:700}.jn-r em{display:block;font-style:normal;font-size:13.5px;font-weight:600;color:#6E6A63}
-  .jn-av{display:flex;justify-content:center;margin-bottom:4px}.jn-av>*{margin-left:-6px;border:2px solid #fff}.jn-av i{width:32px;height:32px;border-radius:50%;background:#1F1F1F;color:#fff;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
+  .jn-n .jn-r{position:absolute;left:0;right:0;bottom:calc(210px - var(--y) + 38px);text-align:center}.jn-r b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em;color:#1F1F1F;line-height:1.25}.pe .jn-r b{color:#6E6A63;font-weight:700}.jn-r em{display:block;font-style:normal;font-size:14px;font-weight:600;color:#6E6A63}
+  .jn-av{display:flex;justify-content:center;margin-bottom:4px}.jn-av>*{margin-left:-6px;border:2px solid #fff}.jn-av i{flex:none;width:40px;height:40px;box-sizing:border-box;border-radius:50%;background:#1F1F1F;color:#fff;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
   .jn-camino.todos,.todos .jn-linea,.todos .jn-n{height:210px}.todos{margin-top:18px}
   .jn-pop{position:absolute;top:196px;width:440px;max-width:100%;z-index:20;background:rgba(255,255,255,.82);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.85);border-radius:20px;padding:18px;box-shadow:0 2px 6px rgba(31,31,31,.08),0 24px 60px rgba(31,31,31,.24),inset 0 1px 0 #fff}
-  .jn-pop[hidden]{display:none}.jn-ph{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.jn-ph h3{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:0;color:#1F1F1F}.jn-ph b{font-size:14px;color:#6E6A63}.jn-pop p,.jn-sig p{color:#55534E;font-size:14px;margin:2px 0 6px}
+  .jn-pop[hidden]{display:none}.jn-ph{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.jn-ph h3{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:0;color:#1F1F1F}.jn-ph b{font-size:14px;color:#6E6A63}.jn-pop p{color:#55534E;font-size:14px;margin:2px 0 6px}
   .jn-it{display:flex;align-items:center;gap:11px;width:calc(100% + 16px);margin:0 -8px;padding:8px;border:0;border-radius:10px;background:none;font:inherit;text-align:left;cursor:pointer}.jn-it:hover{background:rgba(31,31,31,.05)}.jn-it:focus-visible{outline:2px solid #3C7BD6}
-  .jn-it i{width:22px;height:22px;border-radius:7px;border:2px solid #BDB8AC;background:#fff;flex:none;display:grid;place-items:center;color:#fff}.jn-it i svg{width:15px;height:15px}.jn-it.ok i{background:#46965A;border-color:#46965A}
-  .jn-it span{font-size:14.5px;font-weight:600;color:#1F1F1F;line-height:1.3}.jn-it.ok span{color:#6E6A63;font-weight:500}.jn-it small{margin-left:auto;padding-left:10px;font-size:13.5px;font-weight:600;color:#2F6CC4;white-space:nowrap}.jn-it small.tu{color:#A8480F}
+  .jn-it i{width:22px;height:22px;border-radius:7px;border:2px solid #A9A59B;background:#fff;flex:none;display:grid;place-items:center;color:#fff}.jn-it i svg{width:15px;height:15px}.jn-it.ok i{background:#2F7A45;border-color:#2F7A45}
+  .jn-it span{font-size:14.5px;font-weight:600;color:#1F1F1F;line-height:1.3}.jn-it.ok span{color:#6E6A63;font-weight:500}.jn-it small{margin-left:auto;padding-left:10px;font-size:14px;font-weight:600;color:#6E6A63;white-space:nowrap}.jn-it small.tu{color:#1F1F1F}
   .jn-pf{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .jn-sig{margin-bottom:90px}.jn-sig h3{font-size:16px;font-weight:800;margin:0 0 4px;color:#1F1F1F}.jn-sig .jn-it{width:auto;max-width:100%}.jn-sig .jn-it small{margin-left:10px}
-  .jn-tb{padding:6px 20px 12px !important;margin-bottom:90px}.jn-f{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(130px,1fr) 130px 80px minmax(180px,1.4fr);gap:18px;align-items:center;width:100%;border:0;border-top:1px solid #E9E5DC !important;border-radius:0 !important;background:none;padding:11px 0;font:inherit;font-size:14.5px;text-align:left;color:#1F1F1F;cursor:pointer}.jn-f:hover{background:#FAF9F6}.jn-f.h{border:0 !important;font-weight:700;font-size:13.5px;color:#6E6A63;cursor:default;background:none}.jn-f .g{color:#6E6A63}
+  .jn-f{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(130px,1fr) 130px 80px minmax(180px,1.4fr);gap:18px;align-items:center;width:100%;border:0;border-top:1px solid #E9E5DC !important;border-radius:0 !important;background:none;padding:11px 8px;font:inherit;font-size:15px;text-align:left;color:#1F1F1F;cursor:pointer}.jn-f:hover{background:rgba(31,31,31,.04)}.jn-f.h{border:0 !important;font-weight:700;font-size:14.5px;color:#6E6A63;cursor:default;background:none}.jn-f .g{color:#6E6A63}
   .jn-q{display:flex;align-items:center;gap:10px}.jn-m{display:flex;gap:4px}.jn-m i{height:8px;flex:1;border-radius:8px;background:#E6E3DA}.jn-m i.he{background:#F2C94C}.jn-m i.ac{background:#1F1F1F}
   .jn-lista{display:flex;flex-direction:column}.jn-l{position:relative;padding-bottom:18px}.jn-l:last-child{padding-bottom:0}.jn-l:not(:last-child)::before{content:'';position:absolute;left:21px;top:44px;bottom:0;width:4px;border-radius:4px;background:#E4E1D9}.jn-l.he::before{background:#F2C94C}
   .jn-lb{display:flex;align-items:center;gap:14px;width:100%;border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer}.jn-l .jn-c{width:46px;height:46px;font-size:17px}.jn-pop.en{position:relative;top:0;width:auto;margin:12px 0 0 0;z-index:2;background:#fff;border-color:#EFECE5}
-  @media (max-width:899px){.jn-cli{flex-wrap:wrap}.jn-sel{margin-left:0;width:100%}.jn-pan{width:min(310px,calc(100vw - 60px))}.jn-cam{padding:18px !important}.jn-f{grid-template-columns:1fr auto;gap:6px 12px}.jn-f.h,.jn-f .jn-m{display:none}.jn-f span:last-child{grid-column:1/-1}.jn-it{align-items:flex-start}.jn-it small{white-space:normal;text-align:right}}
+  @media (max-width:899px){.jn-dos{grid-template-columns:minmax(0,1fr)}.jn-pan{width:min(310px,calc(100vw - 60px))}.jn-f{grid-template-columns:1fr auto;gap:6px 12px}.jn-f.h,.jn-f .jn-m{display:none}.jn-f span:last-child{grid-column:1/-1}.jn-it{align-items:flex-start}.jn-it small{white-space:normal;text-align:right}}
   @media (prefers-reduced-motion:reduce){.jn-c{transition:none}}
   `;
   document.head.appendChild(s);

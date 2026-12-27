@@ -94,7 +94,7 @@ await p.locator('[data-jn-etapa="1"]').click(); await p.waitForTimeout(200);
 await p.mouse.move(700, 20); await p.waitForTimeout(500);
 ok('con clic se queda abierta', await pop.isVisible() && (await paso('meta').getAttribute('aria-checked')) === 'true');
 await foto('journey-uno.png');
-await p.locator('.jn-h h2').click(); await p.waitForTimeout(150);
+await p.locator('.hj-h h2').click(); await p.waitForTimeout(150);
 ok('clic afuera la cierra', await pop.isHidden());
 await foto('journey-uno-cerrado.png');
 await p.locator('[data-jn-sigue] [data-jn-paso="explicado"]').click(); await p.waitForTimeout(400);
@@ -117,7 +117,7 @@ await p.locator('[data-jn-etapa="5"]').click(); await p.waitForTimeout(150);
 ok('3 ciclos y 3 meses constante se llenan solos; la revisión del mes, no', (await paso('ciclos3').getAttribute('aria-checked')) === 'true' && (await paso('constante').getAttribute('aria-checked')) === 'true' && (await paso('revision_mes').getAttribute('aria-checked')) === 'false', await pop.innerText());
 await paso('revision_mes').click(); await p.waitForTimeout(400);
 ok('revisión del mes: vale este mes y en enero vuelve a faltar', await p.evaluate(() => { const c = _clientesCache.find(x => x.id === 'v'); const r = (h) => jnEstado(c, {}, h).etapas[5].pasos.find(x => x.id === 'revision_mes').ok; return r('2026-12-30') && !r('2027-01-02'); }));
-await p.locator('.jn-h h2').click();
+await p.locator('.hj-h h2').click();
 await p.locator('[data-jn-etapa="3"]').click(); await p.waitForTimeout(150);
 ok('Ejecución: semanas, récord y ciclo terminado salen de sus datos', (await Promise.all(['dos_semanas', 'subio', 'ciclo_fin'].map(i => paso(i).getAttribute('aria-checked')))).every(x => x === 'true'), await pop.innerText());
 
