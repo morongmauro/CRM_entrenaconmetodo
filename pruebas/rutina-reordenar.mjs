@@ -19,6 +19,9 @@ const ctx = vm.createContext({
   toast: () => {},
   console,
 });
+// Las tres partes de la rutina: al mover, el ejercicio queda en la de su destino.
+ctx.window = ctx; ctx.sb = { from: () => ({ select: () => ({ limit: async () => ({ data: null, error: { message: 'sin la columna' } }) }) }) }; ctx.document = { addEventListener() {}, head: { appendChild() {} }, createElement: () => ({}) };
+vm.runInContext((await import('node:fs')).readFileSync(new URL('../entreno-secciones.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(cuerpo + '\nglobalThis.entReordenarRE = entReordenarRE;', ctx);
 
 const hacer = (letras) => letras.split('').map((l, i) => ({ id: l, orden: i + 1, bloque_id: null }));
