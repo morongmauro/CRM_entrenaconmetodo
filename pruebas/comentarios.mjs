@@ -111,7 +111,7 @@ const CAPT = process.env.OUT, w = (ms) => p.waitForTimeout(ms), foto = (n) => (C
 await w(2000);
 await p.evaluate(() => { TABLAS_FALSAS.notas_cliente.push(
   { id: 'cm1', user_id: 'coach-1', cliente_id: 'c0', fecha: '2026-11-08', created_at: '2026-11-08T15:00:00Z', tipo: 'c:pagos', estado: 'cerrado', texto: 'Paga por transferencia, casi siempre dos días después.' },
-  { id: 'cm2', user_id: 'coach-1', cliente_id: 'c0', fecha: '2026-12-10', created_at: '2026-12-10T15:00:00Z', tipo: 'c:toques', estado: 'cerrado', texto: 'Prefiere audios cortos.' }); });
+  { id: 'cm2', user_id: 'coach-1', cliente_id: 'c0', fecha: '2026-12-10', created_at: '2026-12-10T15:00:00Z', tipo: 'c:toques', estado: 'cerrado', texto: 'Prefiere audios cortos.' }); olvidarLecturas(); _cm.en = 0; });
 const ir = async (v) => { await p.evaluate((v) => navigate(v), v); await p.locator('[data-cm="c0"]').first().waitFor({ timeout: 15000 }).catch(() => {}); await w(900); };
 const cel = (sec) => p.locator(`[data-cm="c0"][data-cm-sec="${sec}"]`).first();
 for (const [v, sec, nom] of [['toques', 'toques', 'Toques'], ['pagos', 'pagos', 'Pagos'], ['nutricion', 'comida', 'Alimentación'], ['tablero-entreno', 'entreno', 'Entrenamiento'], ['composicion', 'composicion', 'Composición'], ['equipo', 'equipo', 'Equipo']]) {

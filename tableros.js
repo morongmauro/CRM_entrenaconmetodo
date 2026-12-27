@@ -380,7 +380,7 @@ routes.composicion = async () => {
   .tb-c{border-radius:10px;padding:6px 9px;min-width:84px;display:flex;flex-direction:column;line-height:1.2}
   .tb-c b{font-size:14.5px}
   .tb-c small{font-size:11px;opacity:.85;white-space:nowrap}
-  [data-tb-tabla="ent"] td:nth-child(3) .tb-c small{white-space:normal}
+  [data-tb-tabla="ent"] td:nth-child(4) .tb-c small{white-space:normal}
   .tb-cli{display:flex;align-items:center;gap:10px;min-width:170px}
   .tb-cli b{display:block;font-size:14px;color:#1F1F1F}
   .tb-cli small{display:block;font-size:11.5px;color:#8A8F98;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

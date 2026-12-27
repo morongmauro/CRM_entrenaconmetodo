@@ -217,13 +217,13 @@ ok('entrenamiento: esta semana y la pasada, lado a lado, en entrenos y esfuerzo'
 // «Hoy» es sábado. Ana: esta semana L y V de L X V S (2 de 4); la pasada, igual.
 const celdas = async (n) => (await p.locator('[data-tb-tabla="ent"] tbody tr', { hasText: n }).first().locator('td').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
 { const c = await celdas('Ana Pérez');
-  ok('entrenamiento: Ana 2 de 4 esta semana y 2 de 4 la pasada, esfuerzo 7 en las dos', /^2 de 4 50 %/.test(c[3]) && /^2 de 4 50 %/.test(c[4]) && /^7 /.test(c[5]) && /^7 /.test(c[6]), JSON.stringify(c)); }
+  ok('entrenamiento: Ana 2 de 4 esta semana y 2 de 4 la pasada, esfuerzo 7 en las dos', /^2 de 4 50 %/.test(c[4]) && /^2 de 4 50 %/.test(c[5]) && /^7 /.test(c[6]) && /^7 /.test(c[7]), JSON.stringify(c)); }
 // Un ciclo que empezó este lunes: la semana pasada se mide con el ciclo anterior.
 { const ant = await p.evaluate(({ lun }) => { const f = TABLAS_FALSAS.fases.find(x => x.id === 'f1'); const v = [f.fecha_inicio, f.semanas];
     f.fecha_inicio = lun; TABLAS_FALSAS.fases.find(x => x.id === 'f0').semanas = 7; if (window.olvidarLecturas) olvidarLecturas(); rerenderView(); return v; }, { lun: LUNES });
   await p.waitForTimeout(1500);
   const c = await celdas('Ana Pérez');
-  ok('entrenamiento: con ciclo nuevo desde el lunes, la semana pasada usa el plan del anterior (1 día)', /^2 de 4/.test(c[3]) && /^2 de 1/.test(c[4]), JSON.stringify(c));
+  ok('entrenamiento: con ciclo nuevo desde el lunes, la semana pasada usa el plan del anterior (1 día)', /^2 de 4/.test(c[4]) && /^2 de 1/.test(c[5]), JSON.stringify(c));
   await p.evaluate((v) => { const f = TABLAS_FALSAS.fases.find(x => x.id === 'f1'); [f.fecha_inicio, f.semanas] = v; TABLAS_FALSAS.fases.find(x => x.id === 'f0').semanas = 4; if (window.olvidarLecturas) olvidarLecturas(); rerenderView(); }, ant);
   await p.waitForTimeout(1500); }
 await p.locator('[data-tb-per="30"]').click(); await p.waitForTimeout(1500);
