@@ -124,7 +124,7 @@ async function tqCrudo(forzar = false) {
     leer(sb.from('videos_tecnica').select('cliente_id, ejercicio_id, ejercicio_nombre, pedido_en, estado, revisado_en, created_at').gte('pedido_en', evtSumarDias(hoy, -160))),
     leer(sb.from('notas_entreno').select('id, cliente_id, fecha, created_at, leida_en').gte('fecha', desde)),
     leer(sb.from('sesiones').select('id, cliente_id, fecha, estado, notas_cliente').gte('fecha', desde)),
-    (async () => (await leer(sb.from('respuestas_coach').select('cliente_id, created_at, retirado_en').gte('created_at', desde))) || leer(sb.from('respuestas_coach').select('cliente_id, created_at').gte('created_at', desde)))(),
+    (async () => (await leer(sb.from('respuestas_coach').select('cliente_id, created_at, retirado_en, contexto').gte('created_at', desde))) || leer(sb.from('respuestas_coach').select('cliente_id, created_at').gte('created_at', desde)))(),
     leer(sb.from('comentarios_coach').select('cliente_id, creado_en').gte('creado_en', desde)),
     leer(sb.from('toques_cliente').select('cliente_id, fecha, tipo, created_at').gte('fecha', desde)),
     leer(sb.from('toques_semana').select('cliente_id, lunes, motivo').gte('lunes', desde)),
@@ -454,7 +454,7 @@ window.tqHistorial = async (id) => {
   const EST = { bien: 'bien', mejorar: 'a mejorar', mal: 'nada bien' };
   vs.filter(x => x.revisado_en && EST[x.estado]).forEach(x => ev.push([tqDia(x.revisado_en), `Revisaste su video de ${x.ejercicio_nombre || 'ejercicio'} y le diste retro: ${EST[x.estado]}`, true]));
   de(R.vEnt).forEach(x => { const k = String(x.detalle || '').replace(/^ej:/, ''); const n = (vs.find(v => (v.ejercicio_id && String(v.ejercicio_id) === k) || String(v.ejercicio_nombre || '').toLowerCase() === k.replace(/^n:/, '')) || {}).ejercicio_nombre; ev.push([tqDia(x.entregado_en), `Entregó video${n ? ` de ${escapeHtml(n)}` : ''} y le diste retro`, true]); });
-  de(R.resp).forEach(x => ev.push([tqDia(x.created_at), 'Le respondiste en la app', true]));
+  de(R.resp).forEach(x => ev.push([tqDia(x.created_at), x.contexto === 'Mensaje' ? 'Le escribiste en la app' : x.contexto === 'Nota de la semana' ? 'Le dejaste su nota de la semana' : 'Le respondiste en la app', true]));
   de(R.com).forEach(x => ev.push([tqDia(x.creado_en), 'Le comentaste en la app', true]));
   de(R.toq).forEach(x => ev.push([x.fecha, x.tipo === 'me_escribio' ? 'Te escribió por WhatsApp' : 'Abriste su WhatsApp', x.tipo !== 'me_escribio']));
   de(R.notas).forEach(x => ev.push([x.fecha || tqDia(x.created_at), 'Te escribió en la app', false]));
