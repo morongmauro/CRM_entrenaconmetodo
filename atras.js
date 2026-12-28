@@ -81,8 +81,27 @@
   window.crmAtras = volver;
   window.addEventListener('popstate', () => { if (pila.length) volver(); });
 
+  // Deslizar de lado con dos dedos (o empujar una tabla más allá de su borde)
+  // disparaba el «atrás» del navegador y cambiaba de página sin querer. Solo se
+  // vuelve con el botón o con el «atrás» de verdad.
+  if (/^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent)) {
+    // Safari no siempre respeta overscroll-behavior: se frena el gesto, salvo
+    // que haya algo que de verdad se pueda mover de lado.
+    const seMueve = (el, dx) => {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        if (el.scrollWidth <= el.clientWidth + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowX)) continue;
+        if (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1) return true;
+      }
+      return false;
+    };
+    document.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && e.cancelable && !seMueve(e.target, e.deltaX)) e.preventDefault();
+    }, { passive: false });
+  }
+
   const css = document.createElement('style');
   css.textContent = `
+  html,body{overscroll-behavior-x:none}
   .crm-atras{position:fixed;right:140px;bottom:22px;z-index:35;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;background:#1F1F1F;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
   .crm-atras[hidden]{display:none}
   .crm-atras span{font-size:20px;line-height:1;margin-top:-2px}
