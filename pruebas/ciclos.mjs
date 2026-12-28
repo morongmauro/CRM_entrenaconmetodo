@@ -98,6 +98,8 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   ok(`${tag} · Entrenamiento: el aviso también sale arriba`, (await p.locator('#cic-aviso [data-aviso-ciclos]').count()) === 1);
   await p.locator('#cic-aviso [data-aviso-ciclos]').click();
   await p.waitForSelector('[data-lista-ciclos] [data-ciclo-cliente]', { timeout: 8000 }).catch(() => {});
+  await p.screenshot({ path: path.join(CAPTURAS, `ciclos-dias-${tag}.png`), fullPage: true });
+  await p.locator('[data-ciclos-detalle] > summary').click();
   const filas = await p.evaluate(() => [...document.querySelectorAll('[data-ciclo-cliente]')].map(b => [b.dataset.cicloCliente, b.dataset.tono, b.innerText.replace(/\s+/g, ' ')]));
   const tono = Object.fromEntries(filas.map(f => [f[0], f[1]]));
   const txt = Object.fromEntries(filas.map(f => [f[0], f[2]]));
@@ -110,12 +112,23 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   ok(`${tag} · sin ciclos → gris`, tono.c5 === 'gris', txt.c5);
   ok(`${tag} · el siguiente arranca pronto sin enviar → esta semana`, tono.c6 === 'ambar' && /no está enviado/.test(txt.c6), txt.c6);
   ok(`${tag} · «Cycle» se lee «Ciclo» y salen las fechas y la semana`, /Ciclo 3 · .* → .* · semana 4 de 4/.test(txt.c0), txt.c0);
-  ok(`${tag} · los urgentes van primero`, filas.slice(0, 3).every(f => f[1] === 'rojo'), JSON.stringify(filas.map(f => f[1])));
+  // La lista de días: uno debajo del otro, del más cerca a vencer al que más le falta.
+  const dias = await p.evaluate(() => [...document.querySelectorAll('[data-dias-cliente]')].map(x => [x.dataset.diasCliente, x.innerText.replace(/\s+/g, ' '), x.getBoundingClientRect().top]));
+  ok(`${tag} · días: vencido, 2, 4, 5, 20, 20 y sin ciclo, en ese orden`, dias.map(x => x[0]).join() === 'c4,c0,c6,c1,c2,c3,c5' && dias.every((x, i) => !i || x[2] > dias[i - 1][2]), JSON.stringify(dias));
+  const dia = Object.fromEntries(dias.map(x => [x[0], x[1]]));
+  ok(`${tag} · días: se lee sin duda`, /^3 días vencido Eva Ríos/.test(dia.c4) && /^2 días le quedan Ana Pérez/.test(dia.c0) && /Termina el \d+ \w+/.test(dia.c0) && /Sin el siguiente/.test(dia.c0) && /Armar el siguiente/.test(dia.c0), JSON.stringify(dia));
+  // Ordenar por cualquier título y ver solo un grupo.
+  const quienes = () => p.evaluate(() => [...document.querySelectorAll('[data-dias-cliente]')].map(x => x.dataset.diasCliente).join());
+  const toca = async (s) => { await p.locator(s).click(); return quienes(); };
+  const alReves = await toca('[data-cic-orden="dias"]'), porNombre = await toca('[data-cic-orden="nombre"]'), porSigue = await toca('[data-cic-orden="sigue"]');
+  ok(`${tag} · días: se ordena al revés (sin ciclo sigue al final), por nombre y por el que sigue`, /^c[23],c[23],c1,c6,c0,c4,c5$/.test(alReves) && porNombre === 'c0,c1,c2,c3,c4,c5,c6' && porSigue.startsWith('c2') && porSigue.endsWith('c6,c3'), JSON.stringify([alReves, porNombre, porSigue]));
+  await toca('[data-cic-orden="dias"]');
+  const pronto = await toca('[data-cic-ver="pronto"]'), venc = await toca('[data-cic-ver="vencido"]'), tiempo = await toca('[data-cic-ver="tiempo"]'), todos = await toca('[data-cic-ver="todos"]');
+  ok(`${tag} · días: se ven solo los que vencen, los vencidos o los que tienen tiempo`, pronto === 'c0,c6,c1' && venc === 'c4' && tiempo === 'c2,c3' && todos.split(',').length === 7, JSON.stringify([pronto, venc, tiempo, todos]));
+  ok(`${tag} · días: lo que sigue de cada uno`, /Ciclo 5 sin enviar/.test(dia.c6) && /Ciclo 9 listo/.test(dia.c3) && /no está enviado/.test(dia.c2) && /sin ciclo/.test(dia.c5), JSON.stringify(dia));
   ok(`${tag} · cada uno con su línea de tiempo`, (await p.locator('[data-linea-ciclo]').count()) === 7);
   const caja = async (sel) => (await p.locator(`[data-resumen-ciclos] ${sel}`).innerText().catch(() => '')).replace(/\s+/g, ' ');
-  const pv = await caja('[data-por-vencer]'), ve = await caja('[data-vencidos]'), ig = await caja('[data-ciclo-igual]'), va = await caja('[data-rutinas-vacias]');
-  ok(`${tag} · Por vencer: Ana (2 días) y Beto (5 días), y Carla/Fede si terminan en 7 o menos`, /Ana Pérez/.test(pv) && /Beto Ruiz/.test(pv) && /en 2 días · sin el que sigue/.test(pv), pv);
-  ok(`${tag} · Ya vencieron: Eva, hace 3 días`, /Eva Ríos/.test(ve) && /hace 3 días/.test(ve) && !/Ana Pérez/.test(ve), ve);
+  const ig = await caja('[data-ciclo-igual]'), va = await caja('[data-rutinas-vacias]');
   ok(`${tag} · Rutinas sin cambio: Beto, 1 de 2 en Ciclo 5; no Dani`, /Beto Ruiz/.test(ig) && /1 de 2 en Ciclo 5/.test(ig) && !/Dani/.test(ig), ig);
   ok(`${tag} · Rutinas vacías: Dani, 1 vacía en el que sigue (Beto no)`, /Dani Mejía/.test(va) && /1 vacía en el que sigue/.test(va) && !/Beto/.test(va), va);
   const chipsBeto = await p.locator('[data-ciclo-cliente="c1"] [data-rutinas-ciclo]').first().innerText().catch(() => '');
