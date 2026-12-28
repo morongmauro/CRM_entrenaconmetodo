@@ -179,6 +179,7 @@ html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31
 .cic-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 34px;margin-top:4px}.cic-4 h5 i{font-style:normal;margin-left:4px}.cic-4 .hj-row.cic-f{padding:7px 8px;margin-left:-8px;width:calc(100% + 8px)}.cic-4 .cic-f small{white-space:normal}
 /* Cuántos días le faltan a cada uno: el número manda, una fila por cliente. */
 .cic-l{margin-top:0}
+.hj-b[data-ent-tab=ciclos] i{font-style:normal;font-weight:700;color:#8A5A00;margin-left:3px}
 .cic-f0{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(31,31,31,.06);border-radius:12px;padding:3px;margin:12px 0 10px}
 .cic-f0 button{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#5A5A5F;padding:7px 13px;border-radius:9px;cursor:pointer}.cic-f0 button i{font-style:normal;color:#8A8780;margin-left:3px}.cic-f0 button[aria-pressed=true]{background:#fff;color:#1F1F1F;font-weight:700;box-shadow:0 1px 3px rgba(31,31,31,.14)}
 .cic-h{display:grid;grid-template-columns:112px minmax(150px,1.1fr) minmax(150px,1fr) 208px;gap:18px;padding-right:188px;border-bottom:1px solid rgba(31,31,31,.16)}

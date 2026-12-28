@@ -82,7 +82,7 @@ ok('la pantalla de «Cargando» se quita', !(await p.locator('#boot-screen').isV
 const est = () => p.evaluate(() => ({ cli: _ent.clienteId, tabs: [...document.querySelectorAll('#ent-cabeza [data-ent-tab]')].filter(x => x.offsetParent).map(x => x.textContent.trim()) }));
 const menu = async () => { await p.locator('.nav-item[data-view="entrenamiento"]').click(); await p.waitForTimeout(900); };
 await p.evaluate(() => verEntrenamientoCliente('c0')); await p.waitForTimeout(1200);
-let e = await est(); ok('con un cliente abierto también están las pestañas', e.cli === 'c0' && e.tabs.length === 4 && /Ciclos por vencer 5/.test(e.tabs[1]), JSON.stringify(e));
+let e = await est(); ok('con un cliente abierto queda el botón «Ciclos por vencer»', e.cli === 'c0' && e.tabs.length === 1 && /Ciclos por vencer 5/.test(e.tabs[0]), JSON.stringify(e));
 if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO });
 await p.reload(); await lista(); e = await est(); ok('al refrescar se queda en el cliente en el que estabas', e.cli === 'c0', JSON.stringify(e));
 await p.evaluate(() => navigate('toques')); await p.waitForTimeout(500); await menu(); e = await est();
