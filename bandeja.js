@@ -643,6 +643,12 @@ function bdjHilo(a) {
 }
 const bdjBurbujas = (a) => bdjHilo(a).map(m => `<div class="bdj-m ${m.de}"><small>${m.de === 'coach' ? 'Tú' : bdjPrimer(a.cliente)}, ${m.cuando}</small><p>${escapeHtml(m.texto || '')}</p></div>`).join('');
 
+// Una nota sobre un ejercicio se puede responder ahí mismo o en su inicio.
+const BDJ_DONDE = { ejercicio: ['En ese ejercicio', 'La ve al abrir el ejercicio, en la conversación de siempre.'], inicio: ['En su inicio', 'Le sale arriba en el Dash, con su nota y tu respuesta, hasta que toque «Entendido».'] };
+const bdjDondeDe = (id) => (_bdj.donde || {})[id] || 'ejercicio';
+const bdjDondeHTML = (id) => `<div data-bdj-donde style="margin-top:10px"><div role="radiogroup" aria-label="Dónde le sale" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:15px;color:#55565B">Le sale</span>${Object.entries(BDJ_DONDE).map(([k, t]) => `<button type="button" role="radio" class="hj-b c${bdjDondeDe(id) === k ? ' n' : ''}" aria-checked="${bdjDondeDe(id) === k}" data-bdj-donde-op="${k}" onclick="bdjDonde('${id}','${k}')">${t[0]}</button>`).join('')}</div><p data-bdj-donde-ayuda style="font-size:14px;color:#6B6862;margin-top:6px">${BDJ_DONDE[bdjDondeDe(id)][1]}</p></div>`;
+window.bdjDonde = (id, k) => { (_bdj.donde ||= {})[id] = k; const c = document.querySelector('[data-bdj-donde]'); if (c) c.outerHTML = bdjDondeHTML(id); };
+
 function bdjDetalle(x) {
   if (!x) return '<p class="hj-nada">Nada por atender aquí.</p>';
   const a = x.a, id = x.cliente_id;
@@ -672,7 +678,7 @@ function bdjDetalle(x) {
       ${a.video ? `<div class="bdj-vid">${bdjVideoHTML(a)}<div><b>${escapeHtml(a.ejercicio || '')}</b><small>El ejercicio sobre el que te escribió. Tócalo para ver el video.</small></div></div>` : ''}
       <p class="bdj-p"><small>${escapeHtml(a.titulo)}${a.ejercicio && !a.video ? ` · ${escapeHtml(a.ejercicio)}` : ''}${esLista && a.listo_en ? ` · listo el ${fmt.fechaCorta(String(a.listo_en).slice(0, 10))}` : ''}</small></p>
       ${x.clase === 'aviso' ? `<p class="bdj-p">${escapeHtml(a.detalle || '')}</p>` : `<div class="bdj-hilo" data-bdj-hilo>${bdjBurbujas(a)}</div>`}
-      ${responde ? `<textarea id="${a.responder ? 'bdj-resp-ej' : 'bdj-resp'}" class="bdj-caja" rows="3" maxlength="${a.responder ? 600 : 1000}" data-bdj-caja placeholder="Escribe tu respuesta. Le llega a su app." oninput="_bdj.borrador['${a.id}']=this.value">${escapeHtml(_bdj.borrador[a.id] || '')}</textarea>` : ''}
+      ${responde ? `<textarea id="${a.responder ? 'bdj-resp-ej' : 'bdj-resp'}" class="bdj-caja" rows="3" maxlength="${a.responder ? 600 : 1000}" data-bdj-caja placeholder="Escribe tu respuesta. Le llega a su app." oninput="_bdj.borrador['${a.id}']=this.value">${escapeHtml(_bdj.borrador[a.id] || '')}</textarea>${a.responder ? bdjDondeHTML(a.id) : ''}` : ''}
       <div class="hj-ac">
         ${responde ? (a.responder
           ? `<button type="button" class="hj-b n" data-nota-responder onclick="bdjResponderEj('${a.id}')">Responder</button>`
@@ -733,6 +739,7 @@ function bdjHicieronHTML(d, pasa) {
 routes.bandeja = async () => {
   const tabs = (n = {}) => hjTabs(BDJ_FILTROS.map(([id, t]) => ({ t, n: n[id] || null, on: _bdj.filtro === id, fn: `bdjFiltro('${id}')`, attrs: `data-bdj-filtro="${id}"` })), 'data-bdj-filtros');
   const cab = `<div class="hj-h"><h2>Bandeja</h2>
+      <button type="button" class="hj-b n" data-bdj-nuevo onclick="msjAbrir()">Escribir mensaje</button>
       <button type="button" class="hj-b" data-bdj-historial onclick="navigate('mensajes')">Historial de mensajes enviados</button>
       <button type="button" class="hj-b" data-bdj-actualizar onclick="bdjRecargar()">Actualizar</button></div>`;
   // «Historial»: todo lo que te escribieron y lo que respondiste (bandeja-historial.js).
@@ -885,6 +892,7 @@ window.bdjResponderEj = async (clave) => {
   const texto = String((t && t.value) || '').trim();
   if (!a || !a.responder) return toast('No encuentro esa nota');
   if (!texto) return toast('Escribe la respuesta');
+  if (bdjDondeDe(clave) === 'inicio') return bdjEnviarRespuesta(clave, false);
   const b = document.querySelector('[data-nota-responder]'); if (b) b.disabled = true;
   const { data } = await sb.from('ejercicios').select('*').eq('id', a.responder.ejercicio_id).maybeSingle().then(r => r, () => ({ data: null }));
   const bien = await ccEnviarA({ ...a.responder, ejercicio_id: String(a.responder.ejercicio_id), e: data || { id: a.responder.ejercicio_id } }, texto, 'puntual');
@@ -914,12 +922,12 @@ window.bdjResponder = (clave, alTerminar = null) => {
 window.bdjEnviarRespuesta = async (clave, wa) => {
   const a = bdjNotaDe(clave);
   const c = a && (_bdj.clientes || []).find(x => x.id === a.cliente_id);
-  const txt = (document.getElementById('bdj-resp')?.value || '').trim();
+  const txt = ((document.getElementById('bdj-resp') || document.getElementById('bdj-resp-ej'))?.value || '').trim();
   if (!a || !c) return toast('No encuentro esa nota');
   if (!txt) return toast('Escribe la respuesta');
-  const contexto = bdjContexto(a);
+  const contexto = a.ejercicio ? `Sobre ${a.ejercicio}` : bdjContexto(a);
   const rutina = /^Al terminar\s+/.test(contexto || '') ? contexto.replace(/^Al terminar\s+/, '') : null;
-  const conTema = rutina ? `Sobre tu ${rutina}: ${txt}` : txt;
+  const conTema = rutina ? `Sobre tu ${rutina}: ${txt}` : a.ejercicio ? `${contexto}: ${txt}` : txt;
   let aviso = '';
   if (wa) {
     const tel = String(c.telefono || '').replace(/[^\d]/g, '');

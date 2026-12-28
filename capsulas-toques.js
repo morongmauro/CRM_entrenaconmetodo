@@ -302,7 +302,8 @@ window.capEnviar = async (id) => {
     <div class="cp-lista" id="cp-lista">${capOpcionesHTML(id, ini)}</div>
     ${pend ? `<p class="text-sm text-slate-600 mt-3" data-cp-pend style="background:#F3F1EB;border-radius:10px;padding:8px 10px"><b>Tiene ${pend} sin leer.</b> No te bloquea: la nueva se suma en su app y la otra sigue ahí.</p>` : ''}
     <label class="block text-sm font-semibold text-slate-700 mt-4 mb-1">Mensaje que verá con la lectura (opcional)</label>
-    <textarea id="cp-msj" class="input w-full" rows="3">${escapeHtml(capMensajeCorto(x.porque))}</textarea>
+    <textarea id="cp-msj" class="input w-full" rows="3" placeholder="Escríbelo tú, o déjalo vacío: le llega solo la lectura."></textarea>
+    <button type="button" id="cp-idea" data-cp-idea onclick="capUsarIdea()" style="display:block;margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:14px;color:#2F6CC4;text-align:left;cursor:pointer">Usar esta idea: <span>${escapeHtml(capMensajeCorto(x.porque))}</span></button>
     <p class="text-xs text-slate-500 mt-3">«Dejar en su app»: le aparece en Hoy y le llega el aviso. «Copiar mensaje»: también queda en su app, sin el aviso, y te copia el texto para que se lo escribas tú.</p>
   </div>`, `<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-secondary" data-cp-copiar onclick="capConfirmar('${id}','copiar')">Copiar mensaje</button><button class="btn btn-primary" data-cp-confirmar onclick="capConfirmar('${id}','app')">Dejar en su app</button>`));
 };
@@ -310,8 +311,10 @@ window.capElegir = (id, cap) => {
   _capm.cap = cap;
   document.querySelectorAll('#cp-lista [data-cp-op]').forEach(el => el.classList.toggle('on', el.dataset.cpOp === cap));
   const sug = (capDe(id).sugs || []).find(s => s.cap.id === cap);
-  const t = document.getElementById('cp-msj'); if (t) t.value = capMensajeCorto(sug && sug.porque);
+  const t = document.querySelector('#cp-idea span'); if (t) t.textContent = capMensajeCorto(sug && sug.porque);
 };
+// Lo que sale en tu nombre lo escribes tú: la idea solo entra si la tocas.
+window.capUsarIdea = () => { const i = document.querySelector('#cp-idea span'), t = document.getElementById('cp-msj'); if (i && t) { t.value = i.textContent; t.focus(); } };
 window.capCambiar = (id) => capElegir(id, (document.getElementById('cp-cap') || {}).value || _capm.cap);
 window.capArmar = (id) => {
   const caja = document.getElementById('cp-preg-caja'); if (caja) caja.hidden = !capConPregunta();
