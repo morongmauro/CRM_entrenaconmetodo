@@ -30,6 +30,10 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
   };
   const mapa = {}, delCoach = {}, quitoCliente = {};
   const ver = (f) => (f in mapa ? mapa[f] : base(f));
+  // De qué día del plan viene la rutina de cada fecha, y qué cambio la tocó
+  // por última vez: lo usa el cardio atado a ella (fn.sigue).
+  const viene = {}, toco = {}, fuera = {};
+  const planDe = (f) => (f in viene ? viene[f] : (base(f) ? f : null));
   [
     ...(movimientos || []).map(mv => ({ t: String(mv.created_at || ''), mv })),
     ...(quitados || []).map(q => ({ t: String(q.created_at || ''), q })),
@@ -39,13 +43,21 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
         const f = String(q.fecha || '').slice(0, 10);
         // Quitada por el coach (su plan) o por el cliente desde la app («esta
         // semana no la hago», o la trajo a otro día). Sin `origen`, del coach.
-        if (f) { mapa[f] = null; delCoach[f] = q.origen !== 'cliente'; quitoCliente[f] = q.origen === 'cliente' ? (q.rutina_id || true) : null; }
+        if (f) {
+          const d = planDe(f), r = ver(f);
+          if (d && r) { fuera[d] = { f, rutina: r.id }; toco[d] = { t: q.created_at, coach: q.origen !== 'cliente' }; }
+          viene[f] = null;
+          mapa[f] = null; delCoach[f] = q.origen !== 'cliente'; quitoCliente[f] = q.origen === 'cliente' ? (q.rutina_id || true) : null;
+        }
         return;
       }
       const desde = String(mv.desde).slice(0, 10), hasta = String(mv.hasta).slice(0, 10);
       const r = ver(desde);
       if (!r || r.id !== mv.rutina_id || desde === hasta) return;
       const otra = ver(hasta);
+      const dr = planDe(desde), dotra = planDe(hasta);
+      viene[hasta] = dr; viene[desde] = dotra;
+      [dr, dotra].forEach(d => { if (d) toco[d] = { t: mv.created_at, coach: mv.origen === 'coach' }; });
       mapa[hasta] = r;
       mapa[desde] = otra;
       delCoach[hasta] = delCoach[desde] = mv.origen === 'coach';
@@ -59,6 +71,24 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
   fn.quitadaPorCliente = (fecha) => (fecha in mapa && mapa[fecha] === null && quitoCliente[fecha]) || null;
   fn.extra = (fecha) => !ver(fecha) && !!extra[fecha];
   fn.extraDelCliente = (fecha) => fn.extra(fecha) && !extraCoach[fecha];
+  // ¿A dónde se fue la rutina que el plan pone en `fecha`? null = sigue ahí.
+  // Si no: { fecha: su día nuevo, o null si no se hace, t, coach }.
+  const esta = {};
+  Object.entries(viene).forEach(([f, d]) => { if (d) esta[d] = f; });
+  const usadas = new Set(), sinDia = {};
+  Object.keys(fuera).sort().forEach(d => {
+    const x = fuera[d];
+    if (toco[d].coach) { sinDia[d] = x.f; return; }   // la quitaste tú: el cardio lo decides aparte
+    const lejos = (f) => Math.abs(Date.parse(f) - Date.parse(x.f));
+    const a = Object.keys(extra).filter(f => f !== x.f && !usadas.has(f) && !extraCoach[f] && extra[f].id === x.rutina).sort((p, q) => lejos(p) - lejos(q))[0];
+    if (a) { usadas.add(a); sinDia[d] = a; return; }
+    sinDia[d] = fn(x.f) ? x.f : null;
+  });
+  fn.sigue = (fecha) => {
+    if (!base(fecha)) return null;
+    const a = fecha in sinDia ? sinDia[fecha] : (esta[fecha] || fecha);
+    return a === fecha ? null : { fecha: a, ...(toco[fecha] || {}) };
+  };
   // Solo para el CRM: ¿ese día es distinto del plan semanal, y por quién?
   fn.base = base;
   fn.cambio = (fecha) => (fn(fecha)?.id || null) !== (base(fecha)?.id || null);
@@ -70,6 +100,50 @@ function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quita
   fn.quitado = (fecha) => fecha in mapa && mapa[fecha] === null && !!delCoach[fecha] && !extra[fecha];
   return fn;
 }
+
+// ── El cardio de DESPUÉS DE ENTRENAR va con su rutina ────────────────────
+// ESPEJO de cardioConRutina y esDespuesDeEntrenar (mealtracker/api): si la
+// rutina cambia de día, su cardio también; si no la va a hacer, no se le
+// pide. Lo que ya marcó se queda, y lo que pusiste en UNA fecha después del
+// cambio, también.
+//   sigueDe(ev, fecha) → lo de fn.sigue del ciclo de ese evento
+const EVT_DESPUES = /despues de (entrenar|la rutina|la fuerza|las pesas)|al terminar|post ?entreno/;
+const evtDespuesDeEntrenar = (ev) => {
+  if (!ev || ev.tipo !== 'actividad') return false;
+  if (EVT_DESPUES.test(`${ev.titulo || ''} ${ev.detalle || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return true;
+  const cat = (typeof _evtCatalogo !== 'undefined' && _evtCatalogo) || (typeof EVT_CATALOGO_MINIMO !== 'undefined' ? EVT_CATALOGO_MINIMO : []);
+  const slug = typeof evtSlugDe === 'function' ? evtSlugDe(ev.titulo, cat) : null, a = cat.find(x => x.slug === slug);
+  // Sin el catálogo de la base, los aparatos que van al final.
+  return !!a && (a.remate ?? ['cinta', 'eliptica', 'escaladora', 'bici_estatica', 'remo_maquina'].includes(a.slug));
+};
+function evtCardioConRutina(porFecha, sigueDe, { despues = evtDespuesDeEntrenar, hecho = () => false, movidos = null } = {}) {
+  const out = {}, van = [];
+  Object.keys(porFecha).forEach(f => {
+    const queda = porFecha[f].filter(ev => {
+      const s = sigueDe(ev, f);
+      if (!s || !despues(ev) || hecho(ev, f)) return true;
+      if (ev.fecha && (s.coach || (Date.parse(ev.created_at || '') || 0) > (Date.parse(s.t || '') || 0))) return true;
+      if (s.fecha) van.push({ f: s.fecha, de: f, ev });
+      return false;
+    });
+    if (queda.length) out[f] = queda;
+  });
+  van.forEach(({ f, de, ev }) => {
+    if ((out[f] || []).some(x => x.id === ev.id)) return;
+    (out[f] ||= []).push(ev);
+    if (movidos) movidos[`${ev.id}:${f}`] = de;
+  });
+  return out;
+}
+// De una lista de { fase, rutinaDe }: el del ciclo del evento, o el que cubra la fecha.
+const evtSigueEn = (planes) => (ev, f) => {
+  for (const p of planes || []) {
+    if (!p || !p.rutinaDe || !p.rutinaDe.sigue || (ev.fase_id && p.fase && p.fase.id !== ev.fase_id)) continue;
+    const s = p.rutinaDe.sigue(f);
+    if (s) return s;
+  }
+  return null;
+};
 
 // El plan semanal como { L: rutina|null }, a partir del reparto del CRM.
 const fzPorDia = (fase, rutinas) => {
@@ -543,7 +617,7 @@ window.fzSoltarEvento = (ev, desde, hasta) => {
     fzRepintar();
   };
   const de = evtCodigoDe(desde), a = evtCodigoDe(hasta);
-  if (!evtRepite(ev) || !(ev.dias_semana || []).includes(de) || de === a) return solo();
+  if (evtDiaDelPlan(ev, desde) !== desde || !evtRepite(ev) || !(ev.dias_semana || []).includes(de) || de === a) return solo();
   fzAlcance({
     titulo: `Mover ${escapeHtml(ev.titulo)}`,
     solo: { txt: `${fzCorta(desde)} → ${fzCorta(hasta)}. Los otros ${fzPlural(de)} siguen igual.`, hacer: solo },
@@ -569,8 +643,9 @@ window.fzQuitarEvento = (ev, fecha) => {
     _ent.eventosCache = null;
     fzRepintar();
   };
+  // Si se corrió con su rutina, no se pregunta por «todos los …»: no es su día.
   const codigo = evtCodigoDe(fecha);
-  if (!evtRepite(ev) || !(ev.dias_semana || []).includes(codigo)) return solo();
+  if (evtDiaDelPlan(ev, fecha) !== fecha || !evtRepite(ev) || !(ev.dias_semana || []).includes(codigo)) return solo();
   fzAlcance({
     titulo: `Quitar ${escapeHtml(ev.titulo)}`,
     solo: { txt: `Solo el ${fzCorta(fecha)}.`, hacer: solo },

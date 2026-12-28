@@ -189,10 +189,15 @@ const evtMarcados = (ev) => (typeof _ent !== 'undefined' && _ent.eventosHechos)
   ? [..._ent.eventosHechos].filter(k => k.startsWith(ev.id + ':')).map(k => k.slice(ev.id.length + 1)) : [];
 const evtRepite = (ev) => !ev.fecha && (ev.dias_semana || []).length > 0;
 
+// El cardio que se corrió con su rutina se ve en otro día: al quitarlo o
+// moverlo, lo que se toca es su día del plan.
+const evtDiaDelPlan = (ev, fecha) => (typeof _ent !== 'undefined' && _ent.cardioMovido && _ent.cardioMovido[`${ev.id}:${fecha}`]) || fecha;
+
 // Quitar UN día de un evento: si es de un solo día se borra la fila; si se
 // repite, ese día deja de caer. Devuelve 'ok' | 'hecho' | 'error'.
 async function evtQuitarUnDia(ev, fecha) {
   if (evtHecho(ev, fecha)) return 'hecho';
+  fecha = evtDiaDelPlan(ev, fecha);
   if (!evtRepite(ev)) return (await evtDb.borrar(ev.id)) ? 'ok' : 'error';
   return (await evtDb.quitarDias(ev, [fecha])) ? 'ok' : 'error';
 }
@@ -210,7 +215,10 @@ const evtCopiaDia = (ev, fecha, fase) => ({
 async function evtMoverUnDia(ev, desde, hasta, fase) {
   if (desde === hasta) return 'igual';
   if (evtHecho(ev, desde)) return 'hecho';
-  if (!evtRepite(ev)) return (await evtDb.actualizar(ev.id, { fecha: hasta })) ? 'ok' : 'error';
+  desde = evtDiaDelPlan(ev, desde);
+  // created_at al día: lo eliges tú ahora, así que ya no sigue un cambio de
+  // rutina anterior (evtCardioConRutina).
+  if (!evtRepite(ev)) return (await evtDb.actualizar(ev.id, { fecha: hasta, created_at: new Date().toISOString() })) ? 'ok' : 'error';
   if (!(await evtDb.quitarDias(ev, [desde]))) return 'error';
   return (await evtDb.crear(evtCopiaDia(ev, hasta, fase))) ? 'ok' : 'error';
 }

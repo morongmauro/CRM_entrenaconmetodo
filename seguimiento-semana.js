@@ -108,6 +108,14 @@ function esPlanes(vigentes, rutinas, cambiosDe) {
   }
   return planes.sort((a, b) => b.fase.fecha_inicio.localeCompare(a.fase.fecha_inicio));
 }
+// Lo que le pusiste en cada fecha, con el cardio de después de entrenar en el
+// día donde quedó su rutina (entreno-dias.js).
+function esEventos(evs, fasesPorId, planes, actividades) {
+  const porFecha = evtPorFecha(evs.filter(e => e.visible_cliente !== false), fasesPorId);
+  if (typeof evtCardioConRutina !== 'function') return porFecha;
+  const hechas = new Set((actividades || []).filter(a => a.evento_id).map(a => `${a.evento_id}:${String(a.fecha).slice(0, 10)}`));
+  return evtCardioConRutina(porFecha, evtSigueEn(planes), { hecho: (ev, f) => hechas.has(`${ev.id}:${f}`) });
+}
 const esVigentes = (fases, lunes) => {
   const fin = (f) => (f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null), hasta = evtSumarDias(lunes, 6), desde = evtSumarDias(lunes, -35);
   return (fases || []).filter(f => f.estado !== 'archivada' && f.visible_cliente !== false && f.fecha_inicio && f.fecha_inicio <= hasta && (!fin(f) || fin(f) >= desde));
@@ -140,14 +148,16 @@ async function esLeerLote(clientes, lunes) {
     op(todo('eventos', '*', 'cliente_id', ids)), op(todo('evento_registros', '*', 'cliente_id', ids, q => q.gte('fecha', desde))), op(todo('actividades', '*', 'cliente_id', ids, sem)),
     clientes.length ? esLeerComida(clientes[0]).then(() => Promise.all(clientes.map(c => esLeerComida(c)))) : [],
   ]);
+  if (typeof evtCatalogo === 'function') await evtCatalogo();
   const vig = new Map(clientes.map(c => [c.id, esVigentes(fases.filter(f => f.cliente_id === c.id), lunes)])), fids = [...vig.values()].flat().map(f => f.id);
   const [rutinas, movs, extras, quit] = await Promise.all([todo('rutinas', '*', 'fase_id', fids), op(todo('rutina_movimientos', '*', 'fase_id', fids)), op(todo('rutina_extras', '*', 'fase_id', fids)), op(todo('rutina_dias_quitados', '*', 'fase_id', fids))]);
   const de = (l, k, v) => l.filter(x => x[k] === v), out = new Map();
   clientes.forEach((c, i) => {
     const fs = de(fases, 'cliente_id', c.id), ev = de(eventos, 'cliente_id', c.id);
+    const planes = esPlanes(vig.get(c.id), rutinas, new Map(vig.get(c.id).map(f => [f.id, { movimientos: de(movs, 'fase_id', f.id), extras: de(extras, 'fase_id', f.id), quitados: de(quit, 'fase_id', f.id) }])));
     out.set(c.id, {
-      planes: esPlanes(vig.get(c.id), rutinas, new Map(vig.get(c.id).map(f => [f.id, { movimientos: de(movs, 'fase_id', f.id), extras: de(extras, 'fase_id', f.id), quitados: de(quit, 'fase_id', f.id) }]))),
-      sesiones: de(sesiones, 'cliente_id', c.id), series: [], eventos: ev, eventosPorFecha: evtPorFecha(ev.filter(e => e.visible_cliente !== false), Object.fromEntries(fs.map(f => [f.id, f]))),
+      planes,
+      sesiones: de(sesiones, 'cliente_id', c.id), series: [], eventos: ev, eventosPorFecha: esEventos(ev, Object.fromEntries(fs.map(f => [f.id, f])), planes, de(actividades, 'cliente_id', c.id)),
       registros: de(registros, 'cliente_id', c.id), actividades: de(actividades, 'cliente_id', c.id), notas: [], meds: [], fotos: [], comida: comidas[i] || null, ligera: true,
     });
   });
@@ -221,10 +231,11 @@ async function esLeerYa(c, lunes, { plan = false } = {}) {
   media.forEach(m => { const f = typeof entMiniatura === 'function' ? entMiniatura(m) : null; if (f) fotosEj[String(m.id)] = f; });
 
   const comida = await comidaP;
+  if (typeof evtCatalogo === 'function') await evtCatalogo();
   const fasesPorId = Object.fromEntries((fases || []).map(f => [f.id, f]));
   return {
     planes, sesiones: sesiones || [], series,
-    eventos: eventos || [], eventosPorFecha: eventos ? evtPorFecha(eventos.filter(e => e.visible_cliente !== false), fasesPorId) : {},
+    eventos: eventos || [], eventosPorFecha: eventos ? esEventos(eventos, fasesPorId, planes, actividades || []) : {},
     registros: registros || [], actividades: actividades || [], notas: notas || [], meds: meds || [], fotos: fotos || [],
     comida,
     notasSem: notasSem || [], coachSem: (coachSem || []).map(x => ({ ...x, ejercicios: ejPorId[String(x.ejercicio_id)] || null })),

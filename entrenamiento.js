@@ -4830,12 +4830,19 @@ async function entPintarCalendario(cliente, fase, rutinas, ejerciciosPorRutina) 
   // indexan TODAS las fases del cliente, no solo la abierta: un evento de
   // otra fase que cae en este mes tiene que verse igual.
   const fasesPorId = Object.fromEntries((_ent.fases || [fase]).map(f => [f.id, f]));
-  const eventosPorFecha = evtPorFecha(_ent.eventosCache, fasesPorId);
-  _ent.eventosPorFecha = eventosPorFecha;
+  let eventosPorFecha = evtPorFecha(_ent.eventosCache, fasesPorId);
   _ent.sesionesPorFecha = sesionesPorFecha;
   // Lo que cambió UN día (el coach o el cliente): mover, poner, quitar.
   // Es lo mismo que ve la app (entreno-dias.js).
   const rutinaDe = typeof fzPreparar === 'function' ? await fzPreparar(fase, rutinas) : null;
+  // El cardio de después de entrenar sale en el día donde quedó su rutina.
+  _ent.cardioMovido = {};
+  if (typeof evtCatalogo === 'function') await evtCatalogo();
+  if (typeof evtCardioConRutina === 'function') {
+    eventosPorFecha = evtCardioConRutina(eventosPorFecha, evtSigueEn([{ fase, rutinaDe }, ...(otras || [])]),
+      { hecho: (ev, f) => _ent.eventosHechos.has(`${ev.id}:${f}`), movidos: _ent.cardioMovido });
+  }
+  _ent.eventosPorFecha = eventosPorFecha;
 
   // Si `entVistaClientes` se repintó mientras esperábamos (otro cliente, otra
   // fase), esto ya no es la pantalla vigente y escribir aquí la pisaría.

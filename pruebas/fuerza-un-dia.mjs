@@ -19,8 +19,8 @@ const ctx = vm.createContext({ console });
 vm.runInContext(
   trozo(`${raiz}/entrenamiento.js`, '// ---------- Fechas, en local ----------', '// En qué semana de la fase estamos hoy')
   + trozo(`${raiz}/entreno-dias.js`, '// ── La regla: qué rutina cae cada fecha', '// El plan semanal como')
-  + '\nglobalThis.crm = entRutinaPorFechaDia;', ctx);
-const { rutinaPorFecha } = await import(`${raiz}/../mealtracker/api/_entreno.js`);
+  + '\nglobalThis.crm = entRutinaPorFechaDia; globalThis.cardioCrm = evtCardioConRutina; globalThis.sigueEn = evtSigueEn;', ctx);
+const { rutinaPorFecha, cardioConRutina } = await import(`${raiz}/../mealtracker/api/_entreno.js`);
 
 let mal = 0, n = 0;
 const ok = (nombre, c, extra = '') => { n++; if (!c) mal++; console.log(`  ${c ? 'ok ' : 'MAL'}  ${nombre}${c ? '' : '  ' + extra}`); };
@@ -59,7 +59,8 @@ const todas = Array.from({ length: 40 }, (_, i) => sumar('2026-09-05', i));
 // Al azar: muchos cambios, las dos tienen que coincidir en cada fecha.
 let semilla = 7;
 const azar = (k) => { semilla = (semilla * 16807) % 2147483647; return semilla % k; };
-let iguales = true, detalle = '';
+let iguales = true, detalle = '', cardioIgual = true, detalle2 = '';
+const azarFijo = (f) => Number(f.slice(-2)) % 3 === 0;
 for (let caso = 0; caso < 400 && iguales; caso++) {
   const movs = [], quit = [], ext = [];
   const m = azar(8);
@@ -67,10 +68,16 @@ for (let caso = 0; caso < 400 && iguales; caso++) {
     const t = `2026-09-01T${String(10 + azar(40)).padStart(2, '0')}`;
     const tipo = azar(3);
     if (tipo === 0) movs.push({ rutina_id: 'r' + azar(4), desde: todas[azar(40)], hasta: todas[azar(40)], origen: azar(2) ? 'coach' : 'cliente', created_at: t });
-    else if (tipo === 1) quit.push({ fecha: todas[azar(40)], created_at: t });
+    else if (tipo === 1) quit.push({ fecha: todas[azar(40)], created_at: t, ...(azar(2) ? { origen: 'cliente' } : {}) });
     else ext.push({ fecha: todas[azar(40)], rutina: R[azar(4)], origen: azar(2) ? 'coach' : 'cliente' });
   }
   const a = rutinaPorFecha(fase, porDia, movs, ext, quit), c = ctx.crm(fase, porDia, movs, ext, quit);
+  // El cardio de después de entrenar cae el mismo día en los dos.
+  const uno = { id: 'e1', tipo: 'actividad', titulo: 'Cardio después de entrenar' }, dos = { id: 'e2', tipo: 'actividad', titulo: 'Cardio después de entrenar' };
+  const plan = () => Object.fromEntries(todas.map(f => [f, [...(new Date(f + 'T00:00:00Z').getUTCDay() === 1 ? [uno] : []), ...(azarFijo(f) ? [dos] : [])]]));
+  const lista = (m) => Object.keys(m).sort().filter(f => m[f].length).map(f => f + ':' + m[f].map(e => e.id).sort().join('+')).join(' ');
+  const ca = lista(cardioConRutina(plan(), a, () => true)), cc = lista(ctx.cardioCrm(plan(), ctx.sigueEn([{ rutinaDe: c }])));
+  if (ca !== cc) { cardioIgual = false; detalle2 = detalle2 || `app ${ca} · crm ${cc}`; }
   for (const f of todas) {
     const x = [a(f)?.id || null, a.movida(f), a.extra(f), a.extraDelCliente(f)];
     const y = [c(f)?.id || null, c.movida(f), c.extra(f), c.extraDelCliente(f)];
@@ -78,6 +85,7 @@ for (let caso = 0; caso < 400 && iguales; caso++) {
   }
 }
 ok('400 casos al azar: el CRM y la app dicen la misma rutina cada día', iguales, detalle);
+ok('…y el cardio de después de entrenar en el mismo día', cardioIgual, detalle2);
 
 console.log(mal ? `\n${mal} fallo(s)` : `\n${n}/${n} bien`);
 process.exit(mal ? 1 : 0);
