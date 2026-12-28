@@ -29,8 +29,8 @@
 // =====================================================
 
 const _eng = { filtro: 'todos', datos: null, abierto: null };
-const ENG_SECC = [['entreno', 'Entreno'], ['comida', 'Comida'], ['recetas', 'Recetas'], ['aprende', 'Aprende'], ['comunidad', 'Comunidad'], ['chat', 'Chat'], ['fichas', 'Ficha']];
-const ENG_TONO = { entreno: ['#E8EEF8', '#2F6CC4'], comida: ['#E4F1E7', '#2F7F45'], recetas: ['#FDEFD9', '#B4541D'], aprende: ['#FCE9DB', '#C95F17'], comunidad: ['#EDE7F8', '#6A4FB0'], chat: ['#EFEFF1', '#3A3A3C'], fichas: ['#EEF0F2', '#454B54'] };
+const ENG_SECC = [['entreno', 'Entreno'], ['comida', 'Comida'], ['recetas', 'Recetas'], ['aprende', 'Aprende'], ['comunidad', 'Comunidad'], ['chat', 'Chat'], ['fichas', 'Ficha'], ['graficas', 'Gráficas']];
+const ENG_TONO = { entreno: ['#E8EEF8', '#2F6CC4'], comida: ['#E4F1E7', '#2F7F45'], recetas: ['#FDEFD9', '#B4541D'], aprende: ['#FCE9DB', '#C95F17'], comunidad: ['#EDE7F8', '#6A4FB0'], chat: ['#EFEFF1', '#3A3A3C'], fichas: ['#EEF0F2', '#454B54'], graficas: ['#E8EEF8', '#2F6CC4'] };
 const ENG_LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 const engSumar = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); const x = new Date(y, m - 1, d + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -64,6 +64,8 @@ function engCliente({ c, hoy, uso = [], mt = null, sesiones = [], fases = [], fu
     if (!u || !u.fecha) return;
     app.add(u.fecha);
     Object.keys(u.secciones || {}).forEach(k => { if (dias[k]) dias[k].add(u.fecha); });
+    // Sus gráficas de entreno, comida o cuerpo: cuenta una sola cosa.
+    if (Object.keys(u.secciones || {}).some(k => k.startsWith('graficas_'))) dias.graficas.add(u.fecha);
     (u.recetas || []).forEach(r => { if (u.fecha >= d28) abiertas[r] = (abiertas[r] || 0) + 1; if (dias.recetas) dias.recetas.add(u.fecha); });
   });
   // Respira: cada vez que la terminó (fecha, hora, segundos, desde dónde).

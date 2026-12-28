@@ -40,7 +40,7 @@ async function meCargar() {
   const porId = new Map((clientes || []).map(c => [String(c.id), c]));
   const items = [];
   // Su app (Bandeja → «A su app»).
-  (rc || []).forEach(r => items.push({ fuente: 'rc', id: r.id, cliente: porId.get(String(r.cliente_id)), cliente_id: r.cliente_id, t: r.created_at, canal: 'app', tipo: r.contexto ? `Respuesta · ${r.contexto}` : 'Respuesta a su nota', texto: r.texto, visto: r.visto_en, retirado: r.retirado_en }));
+  (rc || []).forEach(r => items.push({ fuente: 'rc', id: r.id, cliente: porId.get(String(r.cliente_id)), cliente_id: r.cliente_id, t: r.created_at, canal: 'app', tipo: r.contexto === 'Nota de la semana' ? r.contexto : r.contexto === 'Mensaje' ? 'Mensaje en su inicio' : r.contexto ? `Respuesta · ${r.contexto}` : 'Respuesta a su nota', texto: r.texto, visto: r.visto_en, retirado: r.retirado_en }));
   // Lo registrado. La respuesta a su app de la Bandeja ya está arriba (no se repite).
   // Se emparejan por cliente y momento (se registran en el mismo segundo), no por texto: así sigue igual aunque la edites.
   const cerca = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) < 180000;
