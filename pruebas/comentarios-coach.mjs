@@ -131,6 +131,17 @@ ok('quitar no borra: le pone la fecha y sale de la conversación', await p.evalu
   && await p.locator(`[data-cc-comentario="${idP}"]`).count() === 0);
 ok('nada se borró de ninguna tabla', await p.evaluate(() => TABLAS_FALSAS.comentarios_coach.length === 3 && TABLAS_FALSAS.notas_entreno.length === 1));
 ok('el otro ejercicio no tiene nada', !(await p.locator(`[data-cc-siempre="${re2.id}"]`).innerText()).trim());
+// Elegir dónde le sale: también desde Seguimiento («Responder» abre esta ventana)
+await p.evaluate(({ re1 }) => { closeModal(); return ccAbrirDesdeNota({ cliente_id: re1.cliente, ejercicio_id: re1.ej }); }, { re1 }); await p.waitForTimeout(300);
+ok('al responder deja elegir: en el ejercicio, siempre presente o en su inicio', (await p.locator('[data-cc-elegir]').allInnerTexts()).join('|') === 'En el ejercicio|Siempre presente|En su inicio');
+await p.click('[data-cc-elegir="inicio"]');
+ok('«En su inicio» dice que sale en el Dash', /Dash/.test(await p.locator('[data-cc-ayuda]').innerText()));
+await p.fill('#cc-texto', 'Vamos a bajar la carga esta semana.'); await p.screenshot({ path: path.join(CAPTURAS, 'responder-donde.png') });
+const antesCC = await p.evaluate(() => TABLAS_FALSAS.comentarios_coach.length);
+await p.click('[data-cc-enviar]'); await p.waitForTimeout(400);
+const rc = await p.evaluate(() => TABLAS_FALSAS.respuestas_coach || []);
+ok('se guarda para su inicio, con su nota, y no en el ejercicio', rc.length === 1 && rc[0].nota_clave === 'nota:n1' && /hombro/.test(rc[0].nota) && rc[0].texto === 'Vamos a bajar la carga esta semana.' && await p.evaluate(() => TABLAS_FALSAS.comentarios_coach.length) === antesCC, JSON.stringify(rc));
+ok('y queda en la conversación', /Vamos a bajar la carga/.test(await p.locator('[data-cc-tipo="inicio"]').innerText()));
 ok('sin errores', errores.length === 0, errores.join(' | '));
 await ctx.close();
 await b.close(); servidor.close();

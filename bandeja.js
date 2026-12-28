@@ -678,7 +678,7 @@ function bdjDetalle(x) {
       ${a.video ? `<div class="bdj-vid">${bdjVideoHTML(a)}<div><b>${escapeHtml(a.ejercicio || '')}</b><small>El ejercicio sobre el que te escribió. Tócalo para ver el video.</small></div></div>` : ''}
       <p class="bdj-p"><small>${escapeHtml(a.titulo)}${a.ejercicio && !a.video ? ` · ${escapeHtml(a.ejercicio)}` : ''}${esLista && a.listo_en ? ` · listo el ${fmt.fechaCorta(String(a.listo_en).slice(0, 10))}` : ''}</small></p>
       ${x.clase === 'aviso' ? `<p class="bdj-p">${escapeHtml(a.detalle || '')}</p>` : `<div class="bdj-hilo" data-bdj-hilo>${bdjBurbujas(a)}</div>`}
-      ${responde ? `<textarea id="${a.responder ? 'bdj-resp-ej' : 'bdj-resp'}" class="bdj-caja" rows="3" maxlength="${a.responder ? 600 : 1000}" data-bdj-caja placeholder="Escribe tu respuesta. Le llega a su app." oninput="_bdj.borrador['${a.id}']=this.value">${escapeHtml(_bdj.borrador[a.id] || '')}</textarea>${a.responder ? bdjDondeHTML(a.id) : ''}` : ''}
+      ${responde ? `<textarea id="${a.responder ? 'bdj-resp-ej' : 'bdj-resp'}" class="bdj-caja" rows="3" maxlength="${a.responder ? 600 : 1000}" data-bdj-caja placeholder="Escribe tu respuesta. Le llega a su app." oninput="_bdj.borrador['${a.id}']=this.value">${escapeHtml(_bdj.borrador[a.id] || '')}</textarea>${a.responder ? bdjDondeHTML(a.id) : '<p data-bdj-donde-fijo style="font-size:14px;color:#6B6862;margin-top:6px">Le sale en su inicio, arriba en el Dash, con su nota y tu respuesta. Su mensaje no es de un ejercicio.</p>'}` : ''}
       <div class="hj-ac">
         ${responde ? (a.responder
           ? `<button type="button" class="hj-b n" data-nota-responder onclick="bdjResponderEj('${a.id}')">Responder</button>`

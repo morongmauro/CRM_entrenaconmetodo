@@ -31,25 +31,35 @@ const _cc = {
 const ccClave = (c, e) => `${c}|${e}`;
 
 const CC_TIPOS = {
-  puntual: { corto: 'Próxima vez', largo: 'Para la próxima vez', ayuda: 'Lo ve con un circulito azul en el ejercicio. Se apaga cuando lo lee.' },
+  puntual: { corto: 'Próxima vez', largo: 'En el ejercicio', ayuda: 'Lo ve al abrir este ejercicio, con un circulito azul. Se apaga cuando lo lee.' },
   siempre: { corto: 'Siempre', largo: 'Siempre presente', ayuda: 'Queda fijo en la tarjeta del ejercicio, sin avisos, en todos los ciclos hasta que lo quites. Reemplaza al anterior.' },
+  // Un mensaje general: el mismo de la Bandeja («En su inicio»).
+  inicio: { corto: 'En su inicio', largo: 'En su inicio', ayuda: 'Le sale arriba en el Dash, con su nota y tu respuesta, hasta que toque «Entendido».' },
 };
 
 // Lo de varios ejercicios de un cliente, en dos consultas.
 async function ccCargar(clienteId, ejercicioIds) {
   const ids = [...new Set(ejercicioIds.filter(Boolean).map(String))];
   if (!clienteId || !ids.length) return;
-  const [cs, ns] = await Promise.all([
+  const [cs, ns, rs] = await Promise.all([
     sb.from('comentarios_coach').select('*').eq('cliente_id', String(clienteId)).in('ejercicio_id', ids).is('quitado_en', null).order('creado_en'),
     sb.from('notas_entreno').select('id, ejercicio_id, texto, created_at, leida_en').eq('cliente_id', clienteId).in('ejercicio_id', ids).order('created_at'),
+    // Lo que le mandaste a su inicio (se reparte abajo por ejercicio).
+    sb.from('respuestas_coach').select('*').eq('cliente_id', clienteId).order('created_at', { ascending: false }).limit(200).then(r => r, () => ({ data: [] })),
   ]);
   _cc.sinTabla = !!cs.error;
-  ids.forEach(id => { _cc.cache[ccClave(clienteId, id)] = { coach: [], cliente: [] }; });
+  ids.forEach(id => { _cc.cache[ccClave(clienteId, id)] = { coach: [], cliente: [], inicio: [] }; });
   (cs.data || []).forEach(c => { const x = _cc.cache[ccClave(clienteId, c.ejercicio_id)]; if (x) x.coach.push(c); });
   (ns.data || []).forEach(n => { const x = _cc.cache[ccClave(clienteId, n.ejercicio_id)]; if (x) x.cliente.push(n); });
+  const ejDeNota = Object.fromEntries((ns.data || []).map(n => [`nota:${n.id}`, String(n.ejercicio_id)]));
+  (rs.data || []).forEach(r => {
+    const k = String(r.nota_clave || ''), ej = ejDeNota[k] || (/^ej:([^:]+):/.exec(k) || [])[1];
+    const x = ej && _cc.cache[ccClave(clienteId, ej)];
+    if (x && !r.retirado_en) x.inicio.push(r);
+  });
 }
 
-const ccDe = (clienteId, ejercicioId) => _cc.cache[ccClave(clienteId, ejercicioId)] || { coach: [], cliente: [] };
+const ccDe = (clienteId, ejercicioId) => _cc.cache[ccClave(clienteId, ejercicioId)] || { coach: [], cliente: [], inicio: [] };
 const ccSiempre = (d) => d.coach.filter(c => c.tipo === 'siempre').slice(-1)[0] || null;
 const ccSinLeerCliente = (d) => d.cliente.filter(n => !n.leida_en).length;
 
@@ -157,9 +167,14 @@ async function ccPintarVentana() {
   const foto = typeof entMiniatura === 'function' ? entMiniatura(a.e) : '';
   const hilo = [
     ...d.coach.map(c => ({ de: 'coach', t: c.creado_en, c })),
+    ...(d.inicio || []).map(r => ({ de: 'inicio', t: r.created_at, r })),
     ...d.cliente.map(x => ({ de: 'cliente', t: x.created_at, x })),
   ].sort((p, q) => String(p.t).localeCompare(String(q.t)));
-  const burbuja = (it) => it.de === 'coach' ? `
+  const burbuja = (it) => it.de === 'inicio' ? `
+      <div class="cc-msg cc-msg-coach" data-cc-tipo="inicio">
+        <div><span class="cc-tag cc-tag-puntual">${CC_TIPOS.inicio.corto}</span> ${escapeHtml(it.r.texto)}</div>
+        <div class="cc-meta">${ccFecha(it.r.created_at)} · ${it.r.visto_en ? `<span class="cc-leido">Leído ${ccFecha(it.r.visto_en)}</span>` : 'Sin leer'}</div>
+      </div>` : it.de === 'coach' ? `
       <div class="cc-msg cc-msg-coach" data-cc-comentario="${escapeHtml(it.c.id)}" data-cc-tipo="${it.c.tipo}">
         <div><span class="cc-tag cc-tag-${it.c.tipo}">${CC_TIPOS[it.c.tipo].corto}</span> ${escapeHtml(it.c.texto)}</div>
         <div class="cc-meta">${[ccFecha(it.c.creado_en),
@@ -180,7 +195,7 @@ async function ccPintarVentana() {
         </div>
       </div>
       ${_cc.sinTabla ? `<div class="text-xs text-slate-500 bg-slate-50 rounded-lg p-2 mb-3">Para poder enviarlos corre <code>migraciones/comentarios-coach.sql</code> en Supabase (solo crea una tabla nueva).</div>` : ''}
-      <div class="cc-seg" role="radiogroup" aria-label="Tipo de comentario">
+      <div class="cc-seg" role="radiogroup" aria-label="Dónde le sale">
         ${Object.entries(CC_TIPOS).map(([k, t]) => `<button type="button" role="radio" aria-checked="${_cc.tipo === k}" data-cc-elegir="${k}" class="${_cc.tipo === k ? 'on' : ''}" onclick="ccElegir('${k}')">${t.largo}</button>`).join('')}
       </div>
       <div class="text-xs text-slate-500 mt-2 mb-2" data-cc-ayuda>${CC_TIPOS[_cc.tipo].ayuda}</div>
@@ -201,8 +216,23 @@ window.ccElegir = (k) => {
   document.querySelectorAll('[data-cc-elegir]').forEach(b => { const on = b.dataset.ccElegir === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   const ay = document.querySelector('[data-cc-ayuda]'); if (ay) ay.textContent = CC_TIPOS[k].ayuda;
   const t = document.getElementById('cc-texto');
-  if (t) t.placeholder = k === 'puntual' ? 'Ej.: Hoy baja a 55 kg y acorta un poco el recorrido.' : 'Ej.: Baja la barra controlada (2 s) y codos a 45°.';
+  if (t) t.placeholder = k === 'inicio' ? 'Escribe tu respuesta. Le llega a su app.' : k === 'puntual' ? 'Ej.: Hoy baja a 55 kg y acorta un poco el recorrido.' : 'Ej.: Baja la barra controlada (2 s) y codos a 45°.';
 };
+
+// A su inicio: la misma tarjeta «Te respondió» que manda la Bandeja, con la
+// última nota que te dejó en ese ejercicio (si hay).
+async function ccEnviarInicio(a, texto) {
+  const nota = ccDe(a.cliente_id, a.ejercicio_id).cliente.slice(-1)[0] || null;
+  const ej = a.e && (a.e.nombre || a.e.alias) || '', contexto = ej ? `Sobre ${ej}` : null;
+  const { error } = await sb.from('respuestas_coach').insert({ cliente_id: a.cliente_id, nota_clave: nota ? `nota:${nota.id}` : `ej:${a.ejercicio_id}:${Date.now()}`,
+    contexto, nota: nota ? String(nota.texto || '').slice(0, 1000) : null, texto });
+  if (error) { toast(/respuestas_coach|relation|schema cache/i.test(error.message || '') ? 'Falta correr migraciones/respuestas-notas.sql en Supabase' : error.message); return false; }
+  const aviso = await ccAvisarTelefono(a, texto, '/?ir=dash');
+  if (typeof segRegistrar === 'function') await segRegistrar(a.cliente_id, { origen: 'nota', titulo: 'Respuesta en su app', texto: contexto ? `${contexto}: ${texto}` : texto }).catch(() => {});
+  toast(`Enviado: le sale en su inicio${aviso === true ? ' · aviso al teléfono enviado' : aviso === 'apagado' ? ' · tiene los avisos del coach apagados' : ''}`);
+  await ccCargar(a.cliente_id, [a.ejercicio_id]).catch(() => {});
+  return true;
+}
 
 // Guarda y envía un comentario a un ejercicio. La usan la ventana y la Bandeja.
 async function ccEnviarA(a, texto, tipo) {
@@ -228,7 +258,7 @@ window.ccEnviar = async () => {
   const t = document.getElementById('cc-texto');
   const texto = String(t && t.value || '').trim().slice(0, 600);
   if (!a || !texto) return toast('Escribe el comentario');
-  if (!await ccEnviarA(a, texto, _cc.tipo)) return;
+  if (!await (_cc.tipo === 'inicio' ? ccEnviarInicio(a, texto) : ccEnviarA(a, texto, _cc.tipo))) return;
   ccPintarVentana(); ccPintarFilas(); ccBandejaAlDia();
 };
 
@@ -247,7 +277,7 @@ window.ccQuitar = async (id) => {
 // aviso dice «te respondió»; si no, lleva el nombre del ejercicio.
 // true: enviado · false: sin push · 'apagado': lo apagó en su app · null: no
 // se pudo intentar (sin modo seguro configurado).
-async function ccAvisarTelefono(a, texto) {
+async function ccAvisarTelefono(a, texto, url = '/?ir=entreno') {
   try {
     if (typeof mtApiPost !== 'function' || typeof mtApiBase !== 'function' || !mtApiBase()) return null;
     const nombre = await ccNombreCliente(a.cliente_id);
@@ -258,7 +288,7 @@ async function ccAvisarTelefono(a, texto) {
     const coach = (typeof _settings !== 'undefined' && _settings && _settings.nombre_coach && _settings.nombre_coach !== 'Coach') ? _settings.nombre_coach : 'Tu coach';
     const ej = a.e && (a.e.nombre || a.e.alias) ? (a.e.nombre || a.e.alias) : '';
     const title = ultNota && ultNota > ultCoach ? `${coach} te respondió` : `${coach}${ej ? ` · ${ej}` : ''}`;
-    const r = await mtApiPost('/api/push-send', { name: nombre, tipo: 'coach', title, body: texto.slice(0, 400), url: '/?ir=entreno' });
+    const r = await mtApiPost('/api/push-send', { name: nombre, tipo: 'coach', title, body: texto.slice(0, 400), url });
     if (!r) return null;
     if (r.ok) return true;
     return r.apagado ? 'apagado' : false;
