@@ -31,7 +31,8 @@ function rhCabecera(cliente = null) {
       <span class="rh-chip">${entAvatar(cliente.nombre)}<b>${escapeHtml(cliente.nombre || 'Cliente')}</b><button type="button" class="hj-b c" data-ent-todos onclick="entVerCliente(null)" title="Volver a la lista de todos los clientes">Cambiar cliente</button></span>
       <span class="se-g">${cliente.objetivo ? `${escapeHtml(String(cliente.objetivo).replace(/\.\s*$/, ''))}. ` : ''}${dias}.</span>
       <button type="button" class="hj-b" data-ent-seg onclick="segIr('${cliente.id}')">Ver su seguimiento</button>
-      <button type="button" class="hj-b n" data-ent-siguiente onclick="rhSiguiente()">Siguiente cliente</button></div>${rhTabsHTML('clientes')}`;
+      <button type="button" class="hj-b n" data-ent-siguiente onclick="rhSiguiente()">Siguiente cliente</button>
+      <button type="button" class="hj-b" data-ent-tab="ciclos" onclick="entTab('ciclos')" title="Cuántos días le faltan a cada cliente">Ciclos por vencer${_rh.vencen ? ` <i>${_rh.vencen}</i>` : ''}</button></div>`;
     rhContarVencen();
     return;
   }
@@ -41,8 +42,8 @@ function rhCabecera(cliente = null) {
   caja.innerHTML = `<div class="hj-h"><h2>Rutinas</h2>${enLista ? `<span class="hj-in"><input type="search" data-ent-buscar placeholder="Buscar cliente" aria-label="Buscar cliente" autocomplete="off" value="${escapeHtml(_ent.buscar || '')}" oninput="entFiltrarClientes(this.value)"></span>` : ''}</div>
     ${rhTabsHTML(tab)}`;
 }
-// Las pestañas salen siempre, también con un cliente abierto: así «Ciclos por
-// vencer» está a un toque.
+// Con un cliente abierto no salen (ya están las suyas): ahí queda solo el botón
+// «Ciclos por vencer», a un toque.
 const rhTabsHTML = (tab) => hjTabs([['clientes', 'Clientes'], ['ciclos', 'Ciclos por vencer', _rh.vencen || null], ['rutinas', 'Plantillas de rutinas'], ['ejercicios', 'Galería de ejercicios']]
   .map(([k, t, n]) => ({ t, n, on: tab === k, fn: `entTab('${k}')`, attrs: `data-ent-tab="${k}"` })));
 async function rhContarVencen() { if (_rh.vencen != null) return; try { rhVencen(await cicDatos()); } catch (e) { /* sin el número */ } }
