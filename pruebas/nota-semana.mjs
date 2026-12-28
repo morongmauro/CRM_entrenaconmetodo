@@ -9,6 +9,7 @@ const tmp = path.join(import.meta.dirname, '_nota-semana-tmp.mjs');
 fs.writeFileSync(tmp, `const APP = [{ name: 'Ana Pérez', avisos_apagados: ['coach', 'descanso'], push_enabled_at: '2026-01-02' }, { name: 'Beto Ruiz', avisos_apagados: [], push_enabled_at: null }, { name: 'Carla Gómez', avisos_apagados: ['descanso'], push_enabled_at: '2026-01-02' }];
 const conAvisos = (x) => ({ ...x, clients: APP.map(a => ({ ...((x.clients || []).find(c => c.name === a.name) || {}), ...a })) });
 ${base}
+fs.rmSync(import.meta.filename, { force: true });   // no deja nada en la carpeta
 const { ctx, p, errores = [] } = await abrir(1440, 900);
 await p.evaluate(() => { window.PUSH = []; window.mtApiPost = mtApiPost = async (u, b) => { window.PUSH.push([u, b]); return { ok: true }; }; });
 await p.evaluate(() => segIr('c0')); await p.locator('[data-ns-btn]').waitFor({ timeout: 20000 }); await p.locator('[data-av-cliente]').waitFor({ timeout: 8000 }).catch(() => {});
