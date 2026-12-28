@@ -695,6 +695,8 @@ window.entTab = (t) => {
   // Salir de una rutina abierta al cambiar de pestaña (si no, «Clientes»
   // volvería a abrir el constructor).
   if (_ent.rutinaId) { _ent.rutinaId = null; _ent.rutina = null; _ent.volver = null; }
+  // Con un cliente abierto, «Clientes» vuelve a la lista de todos.
+  if (t === 'clientes') _ent.clienteId = null;
   _ent.tab = t;
   routes.entrenamiento();
 };
@@ -5574,7 +5576,9 @@ async function entImportarRutina(faseOrigen) {
     const nutricion = document.querySelector('.nav-item[data-view="nutricion"]');
     const negocio = document.querySelector('.nav-item[data-view="negocio"]');
     anchor.parentNode.insertBefore(btn, (nutricion && nutricion.nextSibling) || negocio || null);
-    btn.addEventListener('click', () => navigate('entrenamiento'));
+    // Desde el menú se entra a la lista con sus pestañas, no al último cliente
+    // que miraste. (Al refrescar sí se queda en el que estabas.)
+    btn.addEventListener('click', () => { if (!_ent.rutinaId) { _ent.clienteId = null; if (_ent.tab !== 'ciclos') _ent.tab = 'clientes'; } navigate('entrenamiento'); });
   } catch (e) { /* si el shell cambia, no rompe nada */ }
 })();
 
