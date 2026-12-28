@@ -40,13 +40,20 @@ async function bdhCargar(forzar = false) {
     leer(sb.from('comentarios_coach').select('*').gte('creado_en', desdeTs).limit(3000)),
     leer(sb.from('seguimiento_mensajes').select('*').eq('origen', 'nota').gte('fecha', desde).limit(3000)),
   ]);
-  _bdh.datos = bdhArmar({ clientes: clientes || [], notas: notas || [], sesiones: sesiones || [], ausencias: ausencias || [], resp: resp || [], coms: coms || [], segs: segs || [] });
+  _bdh.datos = bdhArmar({ clientes: clientes || [], notas: notas || [], sesiones: sesiones || [], ausencias: ausencias || [], resp: resp || [], coms: coms || [], segs: segs || [], ejs: await bdhNombres(coms || []) });
   _bdh.leidoDias = _bdh.dias; _bdh.cargadoEn = Date.now();
   return _bdh.datos;
 }
 
+// El nombre de los ejercicios sobre los que escribiste.
+async function bdhNombres(coms) {
+  if (!coms.length || typeof entDb === 'undefined' || !entDb.ejercicios) return {};
+  const l = await entDb.ejercicios().catch(() => []);
+  return Object.fromEntries((l || []).map(e => [e.id, typeof entNombres === 'function' ? entNombres(e).grande : e.nombre]));
+}
+
 // Puro: arma la lista (lo que llegó, cada uno con sus respuestas).
-function bdhArmar({ clientes, notas, sesiones, ausencias, resp, coms, segs }) {
+function bdhArmar({ clientes, notas, sesiones, ausencias, resp, coms, segs, ejs = {} }) {
   const nombre = Object.fromEntries(clientes.map(c => [String(c.id), c.nombre]));
   const ts = (x) => Date.parse(x) || 0;
   const items = [];
@@ -82,6 +89,8 @@ function bdhArmar({ clientes, notas, sesiones, ausencias, resp, coms, segs }) {
     const base = String(r.nota_clave || '').split(':').slice(0, 2).join(':');
     const it = porClave[r.nota_clave] || porClave[base];
     if (it) it.respuestas.push({ cuando: r.created_at, texto: r.texto, canal: 'A su app' });
+    // Lo que le escribiste sin que te hubiera escrito (mensaje o nota de la semana).
+    else if (!r.nota && !r.retirado_en) items.push({ clave: `mio:${r.id}`, cliente_id: String(r.cliente_id), cuando: r.created_at, tipo: 'mio', mio: true, titulo: /^Nota de la semana/.test(r.contexto || '') ? 'Su nota de la semana' : 'Le escribiste', texto: '', respuestas: [{ cuando: r.created_at, texto: r.texto, canal: r.visto_en ? 'En su inicio, leído' : 'En su inicio, sin leer' }] });
   });
   const usados = new Set();
   items.filter(it => it.ejercicio_id).sort((a, b) => ts(a.cuando) - ts(b.cuando)).forEach(it => {
@@ -89,8 +98,9 @@ function bdhArmar({ clientes, notas, sesiones, ausencias, resp, coms, segs }) {
       .sort((a, b) => ts(a.creado_en) - ts(b.creado_en))[0];
     if (c) { usados.add(c.id); it.respuestas.push({ cuando: c.creado_en, texto: c.texto, canal: c.tipo === 'siempre' ? 'Fijo en su ejercicio' : 'En su ejercicio' }); }
   });
+  coms.filter(c => !usados.has(c.id) && !c.quitado_en).forEach(c => items.push({ clave: `mio-ej:${c.id}`, cliente_id: String(c.cliente_id), cuando: c.creado_en, tipo: 'mio', mio: true, titulo: ejs[c.ejercicio_id] ? `Le escribiste sobre ${ejs[c.ejercicio_id]}` : 'Le escribiste sobre un ejercicio', texto: '', respuestas: [{ cuando: c.creado_en, texto: c.texto, canal: c.tipo === 'siempre' ? 'Fijo en su ejercicio' : 'En su ejercicio' }] }));
   const usadosW = new Set();
-  items.slice().sort((a, b) => ts(a.cuando) - ts(b.cuando)).forEach(it => {
+  items.filter(it => !it.mio).sort((a, b) => ts(a.cuando) - ts(b.cuando)).forEach(it => {
     const w = segs.filter(s => String(s.cliente_id) === it.cliente_id && /WhatsApp/i.test(s.titulo || '') && !usadosW.has(s.id)
       && ts(s.created_at || s.fecha) >= ts(it.cuando) - 6e4 && ts(s.created_at || s.fecha) - ts(it.cuando) < 14 * 864e5)
       .sort((a, b) => ts(a.created_at || a.fecha) - ts(b.created_at || b.fecha))[0];
@@ -121,12 +131,12 @@ function bdhPausaHTML(a) {
 function bdhHTML(items) {
   const q = _bdh.buscar.trim().toLowerCase();
   const lista = q ? items.filter(it => it.cliente.toLowerCase().includes(q)) : items;
-  const nResp = lista.filter(it => it.respuestas.length).length;
+  const suyos = lista.filter(it => !it.mio), nResp = suyos.filter(it => it.respuestas.length).length, mios = lista.length - suyos.length;
   return `
     <div class="bdh-barra">
       <span class="hj-in"><input type="search" placeholder="Buscar cliente" value="${escapeHtml(_bdh.buscar)}" oninput="bdhBuscar(this.value)" data-bdh-buscar></span>
       <div class="bdh-rangos">${BDH_RANGOS.map(([d, t]) => `<button type="button" class="hj-b c ${_bdh.dias === d ? 'n' : ''}" aria-pressed="${_bdh.dias === d}" onclick="bdhDias(${d})">${t}</button>`).join('')}</div>
-      <span class="bdh-cuenta">${lista.length} mensaje${lista.length === 1 ? '' : 's'} · ${nResp} con respuesta</span>
+      <span class="bdh-cuenta">${suyos.length} mensaje${suyos.length === 1 ? '' : 's'} · ${nResp} con respuesta${mios ? ` · ${mios} que tú escribiste` : ''}</span>
     </div>
     <div data-bdh-lista>
       ${lista.length ? lista.map(it => `

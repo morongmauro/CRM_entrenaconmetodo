@@ -330,6 +330,9 @@ function rutTarjeta(t) {
 const rutTarjetaPorId = (id) => (_rut.chat?.visible || []).flatMap(m => m.tarjetas || []).find(t => t.id === id) || null;
 const rutPrescripcion = (x) => [x.series != null && x.reps != null ? `${x.series}×${x.reps}` : (x.series != null ? `${x.series} series` : (x.reps ? `${x.reps} reps` : '')),
   x.descanso_seg != null ? `${x.descanso_seg}s` : '', x.rir != null ? `RIR ${x.rir}` : ''].filter(Boolean).join(' · ');
+// La nota de un ejercicio le sale al cliente como «Tu coach: …»: siempre se
+// enseña entera ANTES de aplicar, para que nada salga sin que la leas.
+const rutNotaVe = (n) => (n && String(n).trim() ? ` · sale a tu nombre: «${String(n).trim()}»` : '');
 const RUT_CAMPOS_RE = ['series', 'reps', 'peso_objetivo', 'descanso_seg', 'rir', 'notas'];
 function rutFilaDe(x) {
   const row = {};
@@ -835,7 +838,7 @@ const RUT_HERRAMIENTAS = {
       return { error: `${e.nombre} ya está en "${r.nombre}". Si quieres cambiarle series o reps, usa editar_ejercicio_de_rutina.` };
     }
     const orden = ejs.length + 1;
-    const detalle = `${series}×${reps}${peso_objetivo ? ` · ${peso_objetivo}` : ''} · ${descanso_seg}s de descanso`;
+    const detalle = `${series}×${reps}${peso_objetivo ? ` · ${peso_objetivo}` : ''} · ${descanso_seg}s de descanso${rutNotaVe(notas)}`;
     return rutProponer(
       `Añadir ${e.nombre} a "${r.nombre}" de ${c.nombre}`,
       detalle,
@@ -869,7 +872,7 @@ const RUT_HERRAMIENTAS = {
     if (peso_objetivo != null) { row.peso_objetivo = String(peso_objetivo); cambios.push(`peso ${re.peso_objetivo || '—'} → ${row.peso_objetivo}`); }
     if (descanso_seg != null)  { row.descanso_seg = Number(descanso_seg); cambios.push(`descanso ${re.descanso_seg}s → ${row.descanso_seg}s`); }
     if (rir != null)           { row.rir = Number(rir); cambios.push(`RIR ${re.rir ?? '—'} → ${row.rir}`); }
-    if (notas != null)         { row.notas = String(notas); cambios.push('nota nueva'); }
+    if (notas != null)         { row.notas = String(notas); cambios.push(`sale a tu nombre: «${row.notas.trim()}»`); }
     if (!cambios.length) return { error: 'No me dijiste qué cambiar.' };
 
     return rutProponer(
@@ -1114,7 +1117,7 @@ const RUT_HERRAMIENTAS = {
     const diasTxt = dias.length ? dias.map(d => entLabel(ENT_DIAS, d)).join(', ') : 'sin día fijo';
     const lineas = partes.map((parte, i) => {
       const bl = parte.bloque && ['superserie', 'circuito'].includes(parte.bloque.tipo) ? ` (${parte.bloque.tipo}${parte.bloque.vueltas ? `, ${parte.bloque.vueltas} vueltas` : ''})` : '';
-      const ejs = filas.filter(f => f.parte === i).map(f => `${entNombres(f.e).grande} ${f.series}×${f.reps}${f.peso_objetivo ? ` · ${f.peso_objetivo}` : ''}`).join(' · ');
+      const ejs = filas.filter(f => f.parte === i).map(f => `${entNombres(f.e).grande} ${f.series}×${f.reps}${f.peso_objetivo ? ` · ${f.peso_objetivo}` : ''}${rutNotaVe(f.notas)}`).join(' · ');
       return `${parte.titulo || `Parte ${i + 1}`}${bl}: ${ejs}`;
     });
     const destino = pendiente ? `${pendiente.nombre} (ciclo nuevo)` : faseReal.nombre;

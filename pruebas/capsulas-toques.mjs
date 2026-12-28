@@ -149,7 +149,9 @@ const est = async (p, id) => (await cel(p, id)).locator('[data-cp-estado]').getA
   await (await cel(p, 'c0')).locator('[data-cp-enviar]').click();
   await p.locator('[data-cp-modal]').waitFor();
   const msj0 = await p.locator('#cp-msj').inputValue();
-  ok('el mensaje por defecto es corto y sin enlace', /cortita y te va a servir/.test(msj0) && !/https?:/.test(msj0), msj0);
+  ok('el mensaje arranca vacío: nada sale en tu nombre sin que lo escribas', msj0 === '', msj0);
+  await p.locator('[data-cp-idea]').click(); const msj1 = await p.locator('#cp-msj').inputValue();
+  ok('…y la idea, si la tocas, es corta y sin enlace', /cortita y te va a servir/.test(msj1) && !/https?:/.test(msj1), msj1);
   ok('la sugerida va arriba en la lista', /Cuánto de cada macro/.test(await p.locator('#cp-lista [data-cp-op].on').innerText()));
   ok('no le pide al cliente responder nada por escrito', await p.locator('[data-cp-con-preg], #cp-preg').count() === 0);
   if (process.env.FOTO) await p.locator('#modal-box, [id*=modal] > div').first().screenshot({ path: path.join(CAPTURAS, 'toques-capsulas-enviar.png') }).catch(() => {});
