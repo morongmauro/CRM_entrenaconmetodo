@@ -195,7 +195,7 @@ async function ccPintarVentana() {
         </div>
       </div>
       ${_cc.sinTabla ? `<div class="text-xs text-slate-500 bg-slate-50 rounded-lg p-2 mb-3">Para poder enviarlos corre <code>migraciones/comentarios-coach.sql</code> en Supabase (solo crea una tabla nueva).</div>` : ''}
-      <div class="cc-seg" role="radiogroup" aria-label="Dónde le sale">
+      <div class="cc-seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="radiogroup" aria-label="Dónde le sale">
         ${Object.entries(CC_TIPOS).map(([k, t]) => `<button type="button" role="radio" aria-checked="${_cc.tipo === k}" data-cc-elegir="${k}" class="${_cc.tipo === k ? 'on' : ''}" onclick="ccElegir('${k}')">${t.largo}</button>`).join('')}
       </div>
       <div class="text-xs text-slate-500 mt-2 mb-2" data-cc-ayuda>${CC_TIPOS[_cc.tipo].ayuda}</div>
