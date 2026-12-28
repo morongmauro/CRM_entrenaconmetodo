@@ -51,7 +51,7 @@
   <!-- La hoja: la estructura que comparten Seguimiento, Toques, Bandeja, Journey, Rutinas y Pagos -->
   <link rel="stylesheet" href="/hoja.css?v=20261228n" />
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen estilo-p">
+<body class="bg-slate-100 text-slate-800 min-h-screen estilo-p crm-prueba crm-orden">
 
   <!-- Login -->
   <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4">
@@ -127,7 +127,7 @@
   </div>
 
   <!-- Loader inicial -->
-  <div id="boot-screen" class="min-h-screen flex flex-col items-center justify-center gap-3">
+  <div id="boot-screen" style="background:#f6f6f4" class="min-h-screen flex flex-col items-center justify-center gap-3">
     <img src="/icons/app.svg?v=4" alt="" class="em-logo em-logo-lg" width="56" height="56">
     <div class="text-slate-400 text-sm">Cargando…</div>
   </div>
@@ -144,7 +144,7 @@
   <script src="/memoria.js?v=20261228h"></script>
   <!-- Comentarios: la columna de cada tabla, con su fecha y su historial. Sus funciones se usan al pintar. -->
   <script src="/comentarios.js?v=20261228b"></script>
-  <script src="/app.js?v=20261228j"></script>
+  <script src="/app.js?v=20261228k"></script>
   <!-- Piezas de la hoja (lista y detalle, pestañas, frases); las usan las secciones de abajo -->
   <script src="/hoja.js?v=20261228d"></script>
   <script src="/meta-agente.js?v=20261203a"></script>
@@ -154,7 +154,7 @@
   <script src="/musculos-figura.js?v=20261104"></script>
   <!-- Sección Entrenamiento. DESPUÉS de app.js: usa sus funciones y se
        registra sola en el router y en la barra de navegación. -->
-  <script src="/entrenamiento.js?v=20261228m"></script>
+  <script src="/entrenamiento.js?v=20261228n"></script>
   <!-- Galería: nombres en inglés y repetidos (usa entrenamiento.js; el
        diccionario nombres-ingles.js se carga solo al abrir la galería). -->
   <script src="/galeria-revision.js?v=20261108"></script>
@@ -281,9 +281,9 @@
   <script src="/progreso-fuerza.js?v=20261104"></script>
   <!-- Ciclos: cuándo empieza y termina el de cada cliente, y aviso cuando
        vence. DESPUÉS de entrenamiento.js (pestaña «Ciclos» y aviso en Inicio). -->
-  <script src="/ciclos-vencen.js?v=20261228d"></script>
+  <script src="/ciclos-vencen.js?v=20261228e"></script>
   <!-- Rutinas con la hoja de Seguimiento: la lista, un cliente y sus rutinas. DESPUÉS de hoja.js, entrenamiento.js, entreno-respaldo.js y ciclos-vencen.js. -->
-  <script src="/rutinas-hoja.js?v=20261228h"></script>
+  <script src="/rutinas-hoja.js?v=20261228i"></script>
   <!-- Asistente: responde preguntas leyendo tus propios datos. Va al final
        porque usa la capa db de app.js y los lectores del Mealtracker y del
        Centro de Recursos. -->

@@ -21,7 +21,7 @@ function pantallaArranqueRota(titulo, detalle) {
 }
 window.addEventListener('error', (e) => {
   const boot = document.getElementById('boot-screen');
-  if (boot && !boot.classList.contains('hidden') && boot.textContent.includes('Cargando')) {
+  if (boot && !boot.dataset.dentro && !boot.classList.contains('hidden') && boot.textContent.includes('Cargando')) {
     pantallaArranqueRota('No pude arrancar el CRM',
       'Error: ' + ((e.error && e.error.message) || e.message || 'desconocido'));
   }
@@ -2829,8 +2829,8 @@ async function checkSession() {
     mostrarLogin(e.message || 'No pude verificar la sesión. Entra otra vez.');
     return;
   }
-  bootScreen.classList.add('hidden');
   if (!session) { mostrarLogin(); return; }
+  bootScreen.dataset.dentro = '1';
 
   // Los ajustes son opcionales para poder entrar: si esa consulta falla o
   // tarda, se entra igual con los valores por defecto y se avisa por toast.
@@ -2838,10 +2838,17 @@ async function checkSession() {
   try { await conTiempoLimite(loadSettings(), 8000, 'Tus ajustes'); }
   catch (e) { toast('Entraste, pero no pude leer tus ajustes: ' + e.message, 4000); }
 
+  // El CRM se muestra cuando ya está armado: los demás archivos cargan después
+  // de este y son los que ponen el menú y el estilo de hoy. Mostrarlo antes
+  // dejaba ver por un momento el menú viejo en cada recarga.
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  await new Promise(r => setTimeout(r, 0));
   errorLogin('');
+  const pintada = volverDondeEstaba();
   loginScreen.classList.add('hidden');
+  bootScreen.classList.add('hidden');
   appScreen.classList.remove('hidden');
-  await volverDondeEstaba();
+  await pintada;
 }
 
 // ---------- Al refrescar, quedarse donde estabas ----------
