@@ -13,11 +13,12 @@ const pinta = (eq) => p.evaluate((eq) => {
   const cl = Object.keys(eq).map((nombre, i) => ({ id: 'c' + i, nombre })), m = new Map(cl.map(c => [normalizeName(c.nombre), { equipo: eq[c.nombre] }]));
   document.querySelector('#x').innerHTML = telefonosHTML(cl, m); return document.querySelector('#x').innerText;
 }, eq);
-let t = await pinta({ 'Cliente A': { marca: 'iPhone', navegador: 'Safari' }, 'Cliente B': { marca: 'Samsung', navegador: 'Chrome' }, 'Cliente C': { marca: 'Samsung', navegador: 'Samsung', oscuro: true }, 'Cliente D': { marca: 'Samsung', navegador: 'Samsung' }, 'Cliente E': null, 'Cliente F': { marca: 'Android', navegador: 'Chrome' } });
-ok('cuenta los Samsung por navegador', t.includes('3 con Samsung: 2 en el navegador de Samsung y 1 en otro.'), t);
-ok('Samsung primero, su navegador arriba', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('[data-telefono]')].map(x => x.dataset.telefono))) === '["Samsung-Samsung","Samsung-Samsung","Samsung-Chrome","iPhone-Safari","Android-Chrome"]');
-ok('dice quién está en modo oscuro y quién falta', t.includes('Teléfono en modo oscuro') && t.includes('Le puede salir oscura') && t.includes('Faltan 1, salen cuando vuelvan a abrir su app: Cliente E.'), t);
+const V = Date.UTC(2026, 11, 28, 15);
+let t = await pinta({ 'Cliente A': { marca: 'iPhone', navegador: 'Safari', oscuro: true, version: V }, 'Cliente B': { marca: 'Samsung', navegador: 'Chrome', version: V }, 'Cliente C': { marca: 'Samsung', navegador: 'Samsung', oscuro: true, version: V }, 'Cliente D': { marca: 'Samsung', navegador: 'Samsung', version: V }, 'Cliente E': null, 'Cliente F': { marca: 'Xiaomi', navegador: 'Chrome', repinta: true, version: V } });
+ok('cuenta Android y Samsung por navegador', t.includes('4 con Android, 3 con Samsung (2 en el navegador de Samsung y 1 en otro). En iPhone la app siempre sale clara.'), t);
+ok('primero a quien le puede salir oscura; iPhone aparte', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('[data-telefono]')].map(x => x.dataset.telefono))) === '["Samsung-Samsung","Xiaomi-Chrome","Samsung-Samsung","Samsung-Chrome","iPhone-Safari"]');
+ok('avisa, dice la versión y quién falta', (t.match(/Teléfono en modo oscuro/g) || []).length === 2 && t.includes('Le puede salir oscura') && t.includes('App del 28 dic') && t.includes('Falta 1, sale cuando vuelva a abrir su app: Cliente E.'), t);
 if (process.env.FOTO) await p.locator('[data-telefonos]').screenshot({ path: process.env.FOTO });
-t = await pinta({ 'Cliente A': null }); ok('sin datos todavía, explica cuándo se llena', t.includes('la próxima vez que abra su app') && !t.includes('Faltan'), t);
-t = await pinta({ 'Cliente A': { marca: 'iPhone', navegador: 'Safari' } }); ok('sin Samsung', t.includes('Ninguno con Samsung'), t);
+t = await pinta({ 'Cliente A': null }); ok('sin datos todavía, explica cuándo se llena', t.includes('la próxima vez que abra su app') && !t.includes('Falta'), t);
+t = await pinta({ 'Cliente A': { marca: 'iPhone', navegador: 'Safari', oscuro: true } }); ok('solo iPhone: sin avisos', t.includes('0 con Android. En iPhone') && !t.includes('puede salir'), t);
 await b.close(); console.log(mal ? `${mal} MAL` : 'todo bien'); process.exit(mal ? 1 : 0);
