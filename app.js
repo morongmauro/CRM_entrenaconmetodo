@@ -6806,15 +6806,15 @@ async function fetchInstalacionesMT() {
   if (mtApiBase()) {
     const res = await mtApiGet('/api/coach-data?action=list');
     if (res && Array.isArray(res.clients)) {
-      filas = res.clients.map(c => ({ name: c.name, recorrido: c.recorrido_at || null, pwa: c.pwa_installed_at || null, push: c.push_enabled_at || null, nueva: c.app_nueva_at || null, pwaNueva: c.pwa_nueva_at || null, abreEn: c.abre_en || null, abreEnAt: c.abre_en_at || null, vista: c.vista_app || null }));
+      filas = res.clients.map(c => ({ name: c.name, recorrido: c.recorrido_at || null, pwa: c.pwa_installed_at || null, push: c.push_enabled_at || null, nueva: c.app_nueva_at || null, pwaNueva: c.pwa_nueva_at || null, abreEn: c.abre_en || null, abreEnAt: c.abre_en_at || null, vista: c.vista_app || null, equipo: c.equipo || null }));
     }
   }
   // Modo directo (anon key)
   if (!filas) {
     const mt = mtClient();
     if (mt) {
-      const { data } = await mt.from('user_data').select('name,recorrido:data->recorrido_at,pwa:data->pwa_installed_at,push:data->push_enabled_at,nueva:data->app_nueva_at,pwaNueva:data->pwa_nueva_at,abreEn:data->abre_en,abreEnAt:data->abre_en_at');
-      if (Array.isArray(data)) filas = data.map(r => ({ name: r.name, recorrido: r.recorrido || null, pwa: r.pwa || null, push: r.push || null, nueva: r.nueva || null, pwaNueva: r.pwaNueva || null, abreEn: r.abreEn || null, abreEnAt: r.abreEnAt || null }));
+      const { data } = await mt.from('user_data').select('name,recorrido:data->recorrido_at,pwa:data->pwa_installed_at,push:data->push_enabled_at,nueva:data->app_nueva_at,pwaNueva:data->pwa_nueva_at,abreEn:data->abre_en,abreEnAt:data->abre_en_at,equipo:data->equipo');
+      if (Array.isArray(data)) filas = data.map(r => ({ name: r.name, recorrido: r.recorrido || null, pwa: r.pwa || null, push: r.push || null, nueva: r.nueva || null, pwaNueva: r.pwaNueva || null, abreEn: r.abreEn || null, abreEnAt: r.abreEnAt || null, equipo: r.equipo || null }));
     }
   }
   if (!filas) return null;
@@ -6825,13 +6825,14 @@ async function fetchInstalacionesMT() {
     const n = normalizeName(f.name || '');
     if (!n) continue;
     const prev = porNombre.get(n);
-    if (!prev) { porNombre.set(n, { recorrido: f.recorrido || null, pwa: f.pwa, push: f.push, nueva: f.nueva, pwaNueva: f.pwaNueva, abreEn: f.abreEn, abreEnAt: f.abreEnAt, vista: f.vista || null }); continue; }
+    if (!prev) { porNombre.set(n, { recorrido: f.recorrido || null, pwa: f.pwa, push: f.push, nueva: f.nueva, pwaNueva: f.pwaNueva, abreEn: f.abreEn, abreEnAt: f.abreEnAt, vista: f.vista || null, equipo: f.equipo || null }); continue; }
     // El recorrido: basta con que UN dispositivo lo haya visto (la fecha más antigua).
     if (f.recorrido && (!prev.recorrido || String(f.recorrido) < String(prev.recorrido))) prev.recorrido = f.recorrido;
     // La vista de la app: la elegida más recientemente en cualquiera de sus dispositivos.
     if (f.vista && (!prev.vista || String(f.vista.desde || '') > String(prev.vista.desde || ''))) prev.vista = f.vista;
     // Cómo la abre: la señal MÁS RECIENTE de cualquiera de sus dispositivos.
-    if (f.abreEnAt && (!prev.abreEnAt || String(f.abreEnAt) > String(prev.abreEnAt))) { prev.abreEn = f.abreEn; prev.abreEnAt = f.abreEnAt; }
+    if (f.abreEnAt && (!prev.abreEnAt || String(f.abreEnAt) > String(prev.abreEnAt))) { prev.abreEn = f.abreEn; prev.abreEnAt = f.abreEnAt; if (f.equipo) prev.equipo = f.equipo; }
+    else if (!prev.equipo && f.equipo) prev.equipo = f.equipo;
     if (f.nueva && (!prev.nueva || String(f.nueva) < String(prev.nueva))) prev.nueva = f.nueva;
     if (f.pwaNueva && (!prev.pwaNueva || String(f.pwaNueva) < String(prev.pwaNueva))) prev.pwaNueva = f.pwaNueva;
     if (f.pwa && (!prev.pwa || String(f.pwa) < String(prev.pwa))) prev.pwa = f.pwa;
@@ -6883,7 +6884,7 @@ async function cargarPanelInstalaciones(clientes) {
   const conClave = clientes.filter(c => c.app_clave_hash);
   const sinClave = clientes.filter(c => !c.app_clave_hash && (c.email || '').trim());
   const sinCorreo = clientes.filter(c => !c.app_clave_hash && !(c.email || '').trim());
-  el2.innerHTML = `
+  el2.innerHTML = `${window.telefonosHTML ? telefonosHTML(clientes, mapa) : ''}
     <div data-cuenta-app-panel class="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3 mb-3">
       <div class="text-sm font-bold text-slate-800">🔐 Cuenta de la app (correo + contraseña):
         <span data-cuenta-con-clave class="text-emerald-700">${conClave.length} de ${clientes.length}</span></div>
