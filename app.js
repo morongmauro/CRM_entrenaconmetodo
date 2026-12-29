@@ -6989,6 +6989,11 @@ routes.clientes = async () => {
       <div id="cli-pwa-panel" class="text-xs text-slate-400">Cargando…</div>
     </div>
 
+    <div class="card mb-5">
+      <div class="font-bold text-slate-900 text-sm mb-2">Qué reloj usa cada quien</div>
+      <div id="cli-relojes"></div>
+    </div>
+
     <div class="flex gap-2 flex-wrap mb-4">
       ${subs.map(([k, lab, n]) => `
         <button class="chip ${_cliSub === k ? 'active' : ''}" onclick="cliSub('${k}')">${lab} · ${n}</button>
@@ -7033,6 +7038,7 @@ routes.clientes = async () => {
       }</div>` : ''}
     </div>
   `;
+  if (window.relojesClientes) relojesClientes(enPantalla);
   cargarPanelInstalaciones(enPantalla).then(() => {
     // Con lo que trajo la app: la vista de cada uno y el número del filtro.
     enPantalla.forEach(c => { const el = document.querySelector(`[data-vista-cell="${c.id}"]`); if (el) el.innerHTML = celdaVista(c); });
