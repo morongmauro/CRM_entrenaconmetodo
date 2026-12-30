@@ -1605,13 +1605,13 @@ function rutPanelHTML() {
 // Se engancha en la sección Entrenamiento: entVistaClientes lo pinta después
 // del contenido, solo cuando hay un cliente abierto.
 // El Asistente (varios clientes) y el panel de Entrenamiento (un cliente)
-// llevan cada uno su conversación y sus cambios sin aplicar: no se mezclan.
+// llevan cada uno su conversación. Lo que está por confirmar es uno solo.
 window.rutUsarModo = (global) => {
   const k = global ? 'global' : 'local';
   if ((_rut.modoChat || 'local') === k) { _rut.global = global; return; }
-  const guardar = { chat: _rut.chat, propuestas: _rut.propuestas, ciclosPendientes: _rut.ciclosPendientes, abierto: _rut.abierto };
+  const guardar = { chat: _rut.chat, ciclosPendientes: _rut.ciclosPendientes, abierto: _rut.abierto };
   _rut[_rut.modoChat === 'global' ? 'estadoGlobal' : 'estadoLocal'] = guardar;
-  const otro = _rut[global ? 'estadoGlobal' : 'estadoLocal'] || { chat: null, propuestas: [], ciclosPendientes: [], abierto: false };
+  const otro = _rut[global ? 'estadoGlobal' : 'estadoLocal'] || { chat: null, ciclosPendientes: [], abierto: false };
   Object.assign(_rut, otro);
   _rut.modoChat = k;
   _rut.global = global;

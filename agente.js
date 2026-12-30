@@ -184,13 +184,22 @@ function agHiloHTML() {
     + (ch.error ? `<div class="ag-error"><b>No pude responder</b><div>${escapeHtml(ch.error)}</div></div>` : '');
 }
 
+// La página se acomoda para dejarle sitio al agente, pero lo que estabas
+// mirando se queda en el mismo punto de la pantalla.
+function agSinSaltar(cambia) {
+  const el = scrollY > 40 ? document.elementsFromPoint(innerWidth * 0.35, innerHeight * 0.4).find(e => e.closest('#view') && e.id !== 'view' && e.getBoundingClientRect().height < innerHeight) : null;
+  const y = el && el.getBoundingClientRect().top;
+  cambia();
+  if (el && el.isConnected) scrollBy(0, el.getBoundingClientRect().top - y);
+}
+
 function agPintar() {
   let panel = document.getElementById('ag-panel');
   const caja = document.getElementById('ag-input'), escrito = caja ? caja.value : '', foco = caja && document.activeElement === caja ? [caja.selectionStart, caja.selectionEnd] : null;
   const arriba = document.querySelector('.agp-l')?.scrollTop || 0;
-  if (!_ag.abierto) { if (panel) panel.remove(); document.body.classList.remove('ag-on'); return; }
+  if (!_ag.abierto) { if (panel) panel.remove(); agSinSaltar(() => document.body.classList.remove('ag-on')); return; }
   if (!panel) { panel = document.createElement('aside'); panel.id = 'ag-panel'; panel.dataset.agPanel = ''; document.body.appendChild(panel); }
-  document.body.classList.add('ag-on');
+  if (!document.body.classList.contains('ag-on')) agSinSaltar(() => document.body.classList.add('ag-on'));
   const ch = _ag.chat, ctx = _ag.ctx || {};
   const aqui = ctx.cliente ? `${ctx.cliente.nombre} · ${ctx.vistaNombre}` : ctx.vistaNombre || 'esta pantalla';
   panel.innerHTML = `
@@ -243,7 +252,8 @@ function agPintar() {
   @media (min-width:761px){.crm-atras{right:258px!important}body.ag-on .crm-atras{display:none!important}}
   body.ag-on .ag-fab{display:none}body.ag-on .an-fab{right:478px}
   /* Con el agente abierto la página se corre: su calendario queda entero a la vista. */
-  @media (min-width:1180px){body.ag-on #view{padding-right:452px;box-sizing:border-box}}
+  @media (min-width:1500px){body.ag-on #view{padding-right:452px;box-sizing:border-box}}
+  @media (min-width:1500px) and (max-width:1960px){body.ag-on #view .se-g1,body.ag-on #view .se-g2{grid-template-columns:minmax(0,1fr)}}
   #ag-panel{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:100vw;z-index:60;background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.14);display:flex;flex-direction:column;font-size:14px;color:#1F1F1F}
   .ag-h{padding:16px 18px 10px;border-bottom:1px solid #F1EEE8}
   .ag-t{display:flex;justify-content:space-between;align-items:center}.ag-t b{font-size:18px}
