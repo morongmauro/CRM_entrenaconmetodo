@@ -25,7 +25,7 @@ const _tb = { per: { nut: 'sem', ent: 'sem' }, orden: {}, filas: {}, cols: {} };
 const TB_PER = [['sem', 'Esta semana'], ['pas', 'Semana pasada'], ['30', 'Últimos 30 días']];
 // Entrenamiento muestra las dos semanas a la vez.
 const TB_PER_ENT = [['sem', 'Esta semana y la pasada'], ['30', 'Últimos 30 días']];
-const TB_TONO = { verde: ['#E4F1E7', '#2F7F45'], amarillo: ['#FDEFD9', '#9A5B12'], rojo: ['#FBE3DE', '#B2402B'], gris: ['#F1EEE8', '#8A8F98'] };
+const TB_TONO = { verde: ['#E4F1E7', '#2F7F45'], amarillo: ['#FDEFD9', '#9A5B12'], rojo: ['#FBE3DE', '#B2402B'], gris: ['#F1EEE8', '#6B6F76'], blanco: ['transparent', '#1F1F1F'] };
 const tbEsc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s == null ? '' : s));
 const tbNum = (x, d = 0) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
 const tbHace = (f) => { if (!f) return null; return Math.round((Date.parse(fmt.hoy() + 'T12:00:00Z') - Date.parse(String(f).slice(0, 10) + 'T12:00:00Z')) / 864e5); };
@@ -47,7 +47,7 @@ function tbCelda(valor, sub, tono = 'gris') {
 const tbTonoPct = (p, [v1, v2], [a1, a2]) => (p == null ? 'gris' : p >= v1 && p <= v2 ? 'verde' : p >= a1 && p <= a2 ? 'amarillo' : 'rojo');
 
 // La tabla: columnas que se ordenan al tocar el título; la fila abre a la persona.
-function tbTablaHTML(id) {
+function tbTablaHTML(id, vacio = 'No hay clientes activos.') {
   const cols = _tb.cols[id], filas = (_tb.filas[id] || []).slice();
   const o = _tb.orden[id];
   if (o) {
@@ -61,7 +61,7 @@ function tbTablaHTML(id) {
   return `<div class="tb-wrap"><table class="tb-t" data-tb-tabla="${id}">
     <thead><tr>${cols.map(c => `<th ${c.orden ? `onclick="tbOrdenar('${id}','${c.k}')" class="tb-ord${o && o.k === c.k ? ' on' : ''}"` : ''} title="${tbEsc(c.ayuda || '')}">${c.t}${o && o.k === c.k ? (o.asc ? ' ↑' : ' ↓') : ''}${c.sub ? `<small>${c.sub}</small>` : ''}</th>`).join('')}</tr></thead>
     <tbody>${filas.length ? filas.map(f => `<tr data-tb-fila="${f.c.id}" onclick="tbAbrir('${f.c.id}','${_tb.tab[id]}')">${cols.map(c => `<td>${c.html(f)}</td>`).join('')}</tr>`).join('')
-      : `<tr><td colspan="${cols.length}" class="tb-vacio">No hay clientes activos.</td></tr>`}</tbody>
+      : `<tr><td colspan="${cols.length}" class="tb-vacio">${vacio}</td></tr>`}</tbody>
   </table></div>`;
 }
 _tb.tab = { nut: 'comida', ent: 'entreno', comp: 'composicion' };
@@ -72,6 +72,8 @@ window.tbOrdenar = (id, k) => {
   if (caja) caja.innerHTML = tbTablaHTML(id);
 };
 window.tbAbrir = (id, tab) => {
+  if (tab === 'ficha') return verCliente(id);   // la matriz de Clientes
+  if (tab === 'aprende') return apAbrir(id);     // Aprendizaje: se despliega ahí mismo
   if (typeof stTab === 'function') { try { localStorage.setItem('crm:segTab2', tab); } catch (e) { /* nada */ } }
   if (typeof _stTab !== 'undefined') _stTab = tab;
   segIr(id);

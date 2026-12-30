@@ -11,7 +11,7 @@
 // lee las notas de conversación los deja por fuera (cmEs).
 // =====================================================
 
-const CM_SEC = { toques: 'Toques', pagos: 'Pagos', comida: 'Alimentación', entreno: 'Entrenamiento', composicion: 'Composición', aprendizaje: 'Aprendizaje', equipo: 'Equipo' };
+const CM_SEC = { toques: 'Toques', pagos: 'Pagos', comida: 'Alimentación', entreno: 'Entrenamiento', composicion: 'Composición', aprendizaje: 'Aprendizaje', equipo: 'Equipo', clientes: 'Clientes' };
 const cmEs = (n) => /^c:/.test(String((n && n.tipo) || ''));
 const cmSec = (n) => String(n.tipo).slice(2);
 const _cm = { por: null, en: 0, error: false, id: null, sec: null, todos: false, t: null };

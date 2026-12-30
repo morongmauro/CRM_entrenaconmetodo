@@ -296,3 +296,50 @@ html body.estilo-p #view .ca .ca-ver>summary{color:#2F6CC4!important}.ca-ver>sum
 @media (max-width:760px){.ca-f{grid-template-columns:minmax(0,1fr)}}
 /* En el teléfono «Volver a…» se tapaba con «Agente»: ahí dice solo «Atrás». */
 .at-corto{display:none}@media (max-width:760px){.at-largo{display:none}.at-corto{display:inline}}
+
+/* ── Ventana de detalle de las tablas (ventana-info.js) ── */
+.vi-celda{border-radius:12px;outline:0;transition:box-shadow .15s}
+.vi-celda:hover,.vi-celda.vi-on{box-shadow:0 0 0 2px rgba(31,31,31,.16)}.vi-celda:focus-visible{box-shadow:0 0 0 2px #3C7BD6}
+.vi-caja{position:fixed;z-index:60;width:min(380px,calc(100vw - 20px));overflow:auto;padding:16px 18px;border-radius:20px;border:1px solid rgba(255,255,255,.75);background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(250,249,246,.84));-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 1px 2px rgba(22,18,10,.06),0 18px 44px rgba(22,18,10,.2);font-size:15px;line-height:1.4;color:#1F1F1F;animation:viEntra .16s ease-out}
+.vi-caja[hidden]{display:none}@keyframes viEntra{from{opacity:0;transform:translateY(4px)}}@media (prefers-reduced-motion:reduce){.vi-caja{animation:none}}
+.vi-h{display:flex;flex-direction:column;margin-bottom:10px}.vi-h b{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.25}.vi-h span{font-size:14px;color:#5F5F64}
+.vi-que{margin:0 0 10px}
+.vi-dl{margin:0}.vi-dl>div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid rgba(31,31,31,.08)}.vi-dl dt{color:#5F5F64;margin:0}.vi-dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}.vi-dl i{font-style:normal;color:#A8460B}
+.vi-lista{list-style:none;margin:0;padding:0}.vi-lista li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid rgba(31,31,31,.08)}.vi-lista b{display:block;font-weight:600}.vi-lista small{display:block;font-size:14px;color:#5F5F64}.vi-lista time{flex:none;font-size:14px;color:#5F5F64;white-space:nowrap}
+.vi-pie{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.vi-pie span{color:#5F5F64}
+
+/* ── La matriz de Clientes y sus filtros ── */
+.cmz-barra,.cmz-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.cmz-barra .tb-per{margin-left:8px}
+.cmz-reloj{display:flex;align-items:center;gap:8px;min-width:112px;padding:6px 4px;font-size:15px;color:#1F1F1F}.cmz-reloj b{font-weight:700;color:#1F1F1F!important}
+.cmz-reloj select{width:auto!important;height:34px!important;min-height:0!important;padding:0 10px!important;border:1px solid #D9D5CA!important;border-radius:999px!important;background:#fff!important;font:inherit;color:#1F1F1F;cursor:pointer;flex:none}
+.cmz-reloj select.cmz-mas{appearance:none;-webkit-appearance:none;background-image:none!important;width:34px!important;padding:0!important;text-align:center;text-align-last:center}
+.cmz-mas-info{margin-top:16px}.cmz-mas-info>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px}.cmz-mas-info>summary::-webkit-details-marker{display:none}
+.cmz-mas-info>summary::after{content:'';width:8px;height:8px;border:solid #1F1F1F;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}.cmz-mas-info[open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+html body.estilo-p #view .cmz-mas-info>.ca-t{font-size:17px!important;margin:0}.cmz-mas-info[open]>.ca-t{margin-bottom:12px!important}
+[data-tb-tabla="ap"] .tb-c small{white-space:nowrap}
+[data-tb-tabla="cli"] .tb-c{min-width:0;max-width:184px}[data-tb-tabla="cli"] .tb-c small{white-space:normal}[data-tb-tabla="cli"] .tb-cli{min-width:150px}[data-tb-tabla="cli"] td{padding:6px}[data-tb-tabla="cli"] .cm-cel{max-width:120px}[data-vi^="prog"] .tb-c b{white-space:nowrap}[data-vi^="salud"] .tb-c b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ── Aprendizaje ── */
+html body.estilo-p #view .ap-busca{width:200px!important;height:38px;padding:0 16px!important;border:1px solid #D9D5CA!important;border-radius:999px!important;background:#fff!important;font-size:15px}
+.ap-ult{min-width:170px;max-width:240px;line-height:1.3;padding:4px 6px}.ap-ult b{display:block;font-size:15px;font-weight:600;color:#1F1F1F}.ap-ult small{font-size:14px;color:#5F5F64}
+.ap-det{background:#fff;border:1px solid #ECE9E2;border-radius:20px;padding:18px 20px;margin-bottom:14px}.ap-det-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}html body.estilo-p #view .ap-det-h h3{font-size:20px!important;font-weight:800!important;margin:0 8px 0 0}
+.ap-det-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px 32px}.ap-det-g h4{font-size:16px;font-weight:700;margin:0 0 6px;color:#1F1F1F}.ap-det-g h4 span{font-weight:500;color:#5F5F64}
+.ap-pz{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:15px;color:#6B6F76}.ap-pz.si{color:#1F1F1F}.ap-pz span{flex:1;min-width:0}.ap-pz time{flex:none;font-size:14px;color:#5F5F64}.ap-pz i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #D9D5CA;font-style:normal;font-size:11px;font-weight:800;line-height:15px;text-align:center;align-self:center}.ap-pz.si i{background:#46965A;border-color:#46965A;color:#fff}.ap-todo{font-size:14px;color:#2F7A43;font-weight:600}
+
+/* ── Ficha del cliente y editar sus datos ── */
+body.estilo-p #modal-box [data-ficha] .sec,body.estilo-p #modal-box [data-cliente-form] .sec{background:#fff!important;border:1px solid #ECE9E2!important;border-radius:20px!important;padding:18px 20px!important;font-size:15px;color:#1F1F1F}
+body.estilo-p #modal-box [data-ficha] .sec-title,body.estilo-p #modal-box [data-cliente-form] .sec-title{font-size:18px!important;font-weight:800!important;letter-spacing:-.01em!important;text-transform:none!important;color:#1F1F1F!important;margin-bottom:12px}
+body.estilo-p #modal-box [data-ficha] .text-xs,body.estilo-p #modal-box [data-cliente-form] .text-xs{font-size:14px!important;line-height:1.45}
+body.estilo-p #modal-box [data-cliente-form] label{text-transform:none!important;letter-spacing:0!important;font-size:14px!important;font-weight:600!important;color:#454B54!important;margin-bottom:5px}
+body.estilo-p #modal-box [data-cliente-form] :is(input:not([type=checkbox]):not([type=hidden]),select,textarea){min-height:44px;padding:9px 14px!important;border:1px solid #D9D5CA!important;border-radius:12px!important;background-color:#fff!important;font-size:16px!important;color:#1F1F1F!important;box-shadow:none!important}
+body.estilo-p #modal-box [data-cliente-form] :is(input,select,textarea):focus{border-color:#1F1F1F!important;outline:0}
+body.estilo-p #modal-box [data-cliente-form] ::placeholder{color:#8A8F98!important}
+body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip) input{display:none!important}
+body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip)>span{border:1px solid #D9D5CA;border-radius:999px;background:#fff;color:#1F1F1F;font-size:15px;padding:8px 14px}
+body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip) input:checked+span,body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip) input:checked+span:hover{background:#1F1F1F;border-color:#1F1F1F;color:#fff}
+body.estilo-p #modal-box [data-cliente-form] .sec :is(.bg-white,.ring-1){background:#FAF9F6!important;--tw-ring-color:transparent!important;border-radius:16px;padding:14px 16px}
+.cf-indice{position:sticky;top:-1px;z-index:5;display:flex;gap:4px;overflow-x:auto;margin:0 -4px;padding:8px 4px;background:rgba(247,246,243,.94);scrollbar-width:none}.cf-indice::-webkit-scrollbar{display:none}
+.cf-indice button{flex:none;border:0;background:none;border-radius:999px;padding:8px 12px;font:inherit;font-size:15px;font-weight:600;color:#454B54;cursor:pointer}.cf-indice button:hover{background:#ECE9E2;color:#1F1F1F}
+[data-cliente-form] .sec{scroll-margin-top:60px}
+body.estilo-p [data-ficha] .es-franja-k{text-transform:none!important;letter-spacing:0!important;font-size:15px!important;color:#1F1F1F!important}
+body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip)>span span{all:unset}

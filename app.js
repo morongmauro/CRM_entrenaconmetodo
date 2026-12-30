@@ -719,6 +719,7 @@ async function fetchLecturasCentro(cliente) {
     entro: filas.some(f => f.source === 'entrada'),
     // Detalle para el panel de trazabilidad y para el módulo de aprendizaje
     hub,
+    hubFechas: Object.fromEntries(hubFilas.map(f => [f.section_key, centroFechaFila(f)])),
     hubTotal: 5,
     guiaCaps: guiaVistos,      // nombre histórico: lo usa el panel de la ficha
     guiaDetalle: guia,
@@ -6881,6 +6882,10 @@ const VISTA_COMPACTA_PRUEBA = ['mauro moron'];
 const VISTA_COMPACTA_TODOS = true;
 const vistaDe = (c) => { const m = _pwaInstallCache && _pwaInstallCache.rows; const d = m && m.get(normalizeName(c.nombre || '')); return (d && d.vista) || null; };
 window.cliSub = (k) => { _cliSub = k; rerenderView(); };
+// Cómo se ven: en tabla (la matriz) o en tarjetas. Se recuerda en este navegador.
+let _cliVista = (() => { try { return localStorage.getItem('crm:cliVista') || 'matriz'; } catch (e) { return 'matriz'; } })();
+window.cliVista = (k) => { _cliVista = k; try { localStorage.setItem('crm:cliVista', k); } catch (e) { /* nada */ } if (_cliDataCache) _cliDataCache.firma = null; rerenderView(); };
+var _cliAbierto = { app: false, relojes: false };
 
 routes.clientes = async () => {
   const renderClientes = (clientes, allSegs) => {
@@ -6911,37 +6916,28 @@ routes.clientes = async () => {
     return prom.length ? prom.reduce((a, b) => a + b, 0) / prom.length : null;
   }
 
+  // Primero la matriz (clientes-matriz.js); las tarjetas de antes, a un toque.
+  const matriz = _cliVista === 'matriz' && typeof cmzMontar === 'function';
   view.innerHTML = `
-    <div class="flex items-baseline justify-between flex-wrap gap-3 mb-5">
-      <div>
-        <h2 class="text-2xl font-bold text-slate-900">Clientes</h2>
-        <p class="text-sm text-slate-500">${activos.length} activos · ${pausa.length} en pausa · ${fin.length} finalizados</p>
-      </div>
-      <div class="flex gap-2 flex-wrap">
-        <button class="btn btn-secondary" onclick="revisarEntrevistas()" title="Lee las entrevistas iniciales y propone llenar los campos vacíos de las fichas (con tu revisión antes de guardar)">🪄 Completar fichas desde entrevistas</button>
-        <button class="btn btn-primary" onclick="nuevoCliente()">+ Nuevo cliente</button>
+    <div class="tb-h">
+      <div><h2>Clientes</h2><p>${activos.length} activos, ${pausa.length} en pausa y ${fin.length} finalizados. Párate sobre una celda para ver el detalle; toca una fila para abrir su ficha.</p></div>
+      <div class="tb-hr">
+        <button class="btn btn-primary btn-sm" onclick="nuevoCliente()">+ Nuevo cliente</button>
+        <button class="btn btn-secondary btn-sm" onclick="revisarEntrevistas()" title="Lee las entrevistas iniciales y propone llenar los campos vacíos de las fichas (con tu revisión antes de guardar)">Completar fichas desde entrevistas</button>
       </div>
     </div>
 
-    <div class="card mb-5">
-      <h3 class="ca-t" title="La app del cliente lo reporta sola la primera vez que la abre instalada (Agregar a pantalla de inicio)">App en pantalla de inicio</h3>
-      <div id="cli-pwa-panel" class="ca">Cargando…</div>
-    </div>
-
-    <div class="card mb-5">
-      <h3 class="ca-t ca-t2">Qué reloj usa cada quien</h3>
-      <div id="cli-relojes"></div>
-    </div>
-
-    <div class="flex gap-2 flex-wrap mb-4">
+    <div class="cmz-barra">
       ${subs.map(([k, lab, n]) => `
-        <button class="chip ${_cliSub === k ? 'active' : ''}" onclick="cliSub('${k}')">${lab} · ${n}</button>
+        <button class="chip ${_cliSub === k ? 'active' : ''}" onclick="cliSub('${k}')">${lab} ${n}</button>
       `).join('')}
-      <button data-filtro-compacta class="chip ${_cliSoloCompacta ? 'active' : ''}" onclick="cliSoloCompacta()" title="Los que usan la app en la vista compacta (solo Entrenamiento, Alimentación y Más)">▦ Vista compacta · ${compactas.length}</button>
+      <button data-filtro-compacta class="chip ${_cliSoloCompacta ? 'active' : ''}" onclick="cliSoloCompacta()" title="Los que usan la app en la vista compacta (solo Entrenamiento, Alimentación y Más)">Vista compacta ${compactas.length}</button>
+      <div class="tb-per" role="group" aria-label="Cómo verlos">${[['matriz', 'Tabla'], ['tarjetas', 'Tarjetas']].map(([k, t]) => `<button type="button" class="${_cliVista === k ? 'on' : ''}" data-cli-vista="${k}" onclick="cliVista('${k}')">${t}</button>`).join('')}</div>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      ${enPantalla.map(c => {
+    ${matriz ? '<div id="cli-matriz"></div>' : ''}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" ${matriz ? 'hidden style="display:none"' : ''}>
+      ${(matriz ? [] : enPantalla).map(c => {
         const adh = calcAdh(c);
         return `
           <div class="card card-hover cursor-pointer" onclick="verCliente('${c.id}')">
@@ -6976,15 +6972,25 @@ routes.clientes = async () => {
           : escapeHtml(vacio)
       }</div>` : ''}
     </div>
+
+    <details class="card cmz-mas-info" data-cli-app ${_cliAbierto.app ? 'open' : ''} ontoggle="_cliAbierto.app=this.open">
+      <summary class="ca-t" title="La app del cliente lo reporta sola la primera vez que la abre instalada (Agregar a pantalla de inicio)">App en pantalla de inicio: a quién le falta algo</summary>
+      <div id="cli-pwa-panel" class="ca">Cargando…</div>
+    </details>
+    <details class="card cmz-mas-info" data-cli-relojes ${_cliAbierto.relojes ? 'open' : ''} ontoggle="_cliAbierto.relojes=this.open">
+      <summary class="ca-t">Relojes: cuántos usan cada marca</summary>
+      <div id="cli-relojes"></div>
+    </details>
   `;
+  if (matriz) cmzMontar(enPantalla, allSegs);
   if (window.relojesClientes) relojesClientes(enPantalla);
   cargarPanelInstalaciones(enPantalla).then(() => {
     // Con lo que trajo la app: la vista de cada uno y el número del filtro.
     enPantalla.forEach(c => { const el = document.querySelector(`[data-vista-cell="${c.id}"]`); if (el) el.innerHTML = celdaVista(c); });
     const chip = document.querySelector('[data-filtro-compacta]');
-    if (chip) chip.textContent = `▦ Vista compacta · ${enSub.filter(c => (vistaDe(c) || {}).modo === 'compacta').length}`;
+    if (chip) chip.textContent = `Vista compacta ${enSub.filter(c => (vistaDe(c) || {}).modo === 'compacta').length}`;
   });
-  pintarCapsulasEnCards(enPantalla);
+  if (!matriz) pintarCapsulasEnCards(enPantalla);
   };
 
   if (_cliDataCache) {
@@ -7009,16 +7015,20 @@ function celdaVista(c) {
     : `<span class="text-slate-500">App</span><span class="font-medium text-slate-600" data-vista="completa">Completa</span>`;
 }
 
+window.clIrA = (n) => { const x = document.querySelectorAll('[data-cliente-form] > .sec')[n]; if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 function clienteForm(c = {}) {
   // Objetivo guardado como texto → qué chips van marcados y qué queda como "otro"
   const objPartes = (c.objetivo || '').split(/[,;·|]/).map(s => s.trim()).filter(Boolean);
   const objSel = objPartes.map(normalizeName);
   const objOtros = objPartes.filter(p => !OBJETIVOS_TAGS.some(([, t]) => normalizeName(t) === normalizeName(p))).join(', ');
+  // Arriba, un salto a cada parte: es un formulario largo y sigue siendo uno solo.
+  const partes = ['Identidad', 'Objetivo', 'Cuerpo', 'Actividad', 'Meta nutricional', 'Salud', 'Antecedentes', 'Pago y estado', 'Entrevista'];
   return `
-    <div class="space-y-5">
+    <div class="space-y-5" data-cliente-form>
+      <nav class="cf-indice" aria-label="Partes de la ficha">${partes.map((t, n) => `<button type="button" onclick="clIrA(${n})">${t}</button>`).join('')}</nav>
       <!-- 1. IDENTIDAD -->
       <div class="sec sec-slate">
-        <div class="sec-title">1 · 👤 Identidad</div>
+        <div class="sec-title">Identidad</div>
         <div class="grid grid-cols-2 gap-3">
           <div class="col-span-2"><label>Nombre *</label><input id="cl-nombre" value="${escapeHtml(c.nombre || '')}" required></div>
           <div class="col-span-2"><label>Cómo le digo <span class="text-slate-400 font-normal">(sale en los diálogos de WhatsApp)</span></label><input id="cl-trato" placeholder="Ej.: Andre, Juanse… (vacío = su primer nombre)" value="${escapeHtml(c.trato || '')}"></div>
@@ -7037,7 +7047,7 @@ function clienteForm(c = {}) {
 
       <!-- 2. OBJETIVO Y FASE -->
       <div class="sec sec-olive">
-        <div class="sec-title">2 · 🎯 Objetivo y fase</div>
+        <div class="sec-title">Objetivo y fase</div>
         <div class="grid grid-cols-2 gap-3">
           <div class="col-span-2">
             <label>Objetivos (marca los que apliquen)</label>
@@ -7052,15 +7062,15 @@ function clienteForm(c = {}) {
           </div>
           <div class="col-span-2">
             <label>Meta específica</label>
-            <textarea id="cl-meta" rows="2" placeholder="Se llena sola con 🧮 Recalcular (sección 5). Puedes editarla a mano.">${escapeHtml(c.meta_especifica || '')}</textarea>
-            <p class="text-xs text-slate-500 mt-1">🧮 Al recalcular la meta nutricional diaria, este campo se actualiza solo (y sigue siendo editable).</p>
+            <textarea id="cl-meta" rows="2" placeholder="Se llena sola al fijar su meta nutricional. Puedes editarla a mano.">${escapeHtml(c.meta_especifica || '')}</textarea>
+            <p class="text-xs text-slate-500 mt-1">Al recalcular la meta nutricional diaria, este campo se actualiza solo (y sigue siendo editable).</p>
           </div>
         </div>
       </div>
 
       <!-- 3. COMPOSICIÓN CORPORAL -->
       <div class="sec sec-blue">
-        <div class="sec-title">3 · 🧬 Composición corporal</div>
+        <div class="sec-title">Composición corporal</div>
         <div class="grid grid-cols-2 gap-3">
           <div><label>Estatura (cm)</label><input id="cl-alt" type="number" min="120" max="230" value="${c.estatura_cm || ''}" oninput="actualizarCalcVivo()"></div>
         </div>
@@ -7069,7 +7079,7 @@ function clienteForm(c = {}) {
 
       <!-- 4. NIVEL DE ACTIVIDAD -->
       <div class="sec sec-teal">
-        <div class="sec-title">4 · 🏃 Nivel de actividad</div>
+        <div class="sec-title">Nivel de actividad</div>
         <div class="grid grid-cols-2 gap-3">
           <div class="col-span-2">
             <label>Nivel de actividad (factor PAL)</label>
@@ -7109,7 +7119,7 @@ function clienteForm(c = {}) {
 
       <!-- 5. META NUTRICIONAL -->
       <div class="sec sec-emerald">
-        <div class="sec-title">5 · 🥗 Meta nutricional</div>
+        <div class="sec-title">Meta nutricional</div>
         <div class="grid grid-cols-2 gap-3">
           <div><label>Peso actual (kg)</label>
             <input id="cl-peso-calc" type="number" step="0.1" min="30" max="250" oninput="actualizarCalcVivo()">
@@ -7206,7 +7216,7 @@ function clienteForm(c = {}) {
 
       <!-- 6. CONDICIONES MÉDICAS / LESIONES -->
       <div class="sec sec-red">
-        <div class="sec-title">6 · ⚕️ Condiciones médicas / lesiones</div>
+        <div class="sec-title">Condiciones médicas / lesiones</div>
         <div class="grid grid-cols-2 gap-3">
           <div class="col-span-2"><label>Condiciones de salud / patologías</label><textarea id="cl-pat" rows="2" placeholder="Ej: prediabético, hipertensión, hipotiroidismo…">${escapeHtml(c.patologias || '')}</textarea></div>
           <div class="col-span-2"><label>💊 Suplementos que toma</label><textarea id="cl-sup" rows="2" placeholder="Ej: creatina 5g/día, proteína whey, omega 3, vitamina D… (vacío = no toma)">${escapeHtml(c.suplementos || '')}</textarea></div>
@@ -7223,13 +7233,13 @@ function clienteForm(c = {}) {
 
       <!-- 7. ANTECEDENTES DEPORTIVOS -->
       <div class="sec sec-violet">
-        <div class="sec-title">7 · 🏅 Antecedentes deportivos</div>
+        <div class="sec-title">Antecedentes deportivos</div>
         <textarea id="cl-ant" rows="2" placeholder="Deportes previos, nivel, años…">${escapeHtml(c.antecedentes_deportivos || '')}</textarea>
       </div>
 
       <!-- 8. COMERCIAL -->
       <div class="sec sec-emerald">
-        <div class="sec-title">8 · 💰 Comercial</div>
+        <div class="sec-title">Comercial</div>
         <div class="grid grid-cols-2 gap-3">
           <div><label>Monto mensual</label><input id="cl-monto" type="number" step="0.01" value="${c.monto || ''}"></div>
           <div><label>Moneda</label>
@@ -7265,7 +7275,7 @@ function clienteForm(c = {}) {
 
       <!-- 9. ENTREVISTA INICIAL Y TAGS -->
       <div class="sec sec-amber">
-        <div class="sec-title">9 · 📋 Entrevista inicial y tags</div>
+        <div class="sec-title">Entrevista inicial y tags</div>
         <div class="space-y-3">
           <div>
             <div class="flex items-baseline justify-between flex-wrap gap-1">
@@ -8164,7 +8174,7 @@ window.verCliente = async (id) => {
 
       <!-- Adherencia rápida · últimas 3 semanas (entreno + alimentación) -->
       <div class="sec sec-slate">
-        <div class="sec-title">⚡ Adherencia rápida · últimas 3 semanas</div>
+        <div class="sec-title">Adherencia rápida · últimas 3 semanas</div>
         <div id="quick3-modal"><div class="text-xs text-slate-400">Cargando…</div></div>
       </div>
 
@@ -8180,14 +8190,14 @@ window.verCliente = async (id) => {
       <!-- Centro de recursos: qué material ha consumido, pieza por pieza.
            Se llena solo con lo que registra el propio centro. -->
       <div class="sec sec-blue">
-        <div class="sec-title">📚 Centro de recursos · qué ha visto</div>
+        <div class="sec-title">Centro de recursos · qué ha visto</div>
         <div id="centro-panel"><div class="text-xs text-slate-400">Consultando el centro…</div></div>
       </div>
 
       <!-- 1. IDENTIDAD -->
       ${edad || c.ciudad || c.profesion || c.email || c.telefono ? `
         <div class="sec sec-slate space-y-1">
-          <div class="sec-title">1 · 👤 Identidad</div>
+          <div class="sec-title">Identidad</div>
           ${edad ? `<div><span class="text-slate-500">Edad:</span> <strong>${edad} años</strong> ${c.sexo ? `(${c.sexo})` : ''}</div>` : ''}
           ${c.email ? `<div><span class="text-slate-500">Correo:</span> <strong>${escapeHtml(c.email)}</strong></div>` : ''}
           ${c.telefono ? `<div><span class="text-slate-500">Teléfono:</span> <strong>${escapeHtml(c.telefono)}</strong></div>` : ''}
@@ -8198,7 +8208,7 @@ window.verCliente = async (id) => {
       <!-- 2. OBJETIVO Y FASE -->
       ${c.objetivo || c.meta_especifica || c.fase_programa ? `
         <div class="sec sec-olive">
-          <div class="sec-title">2 · 🎯 Objetivo y fase</div>
+          <div class="sec-title">Objetivo y fase</div>
           ${c.objetivo ? `<div class="text-slate-800">${textoExpandible(c.objetivo, 140)}</div>` : ''}
           ${c.meta_especifica ? `<div class="text-slate-600 text-xs mt-1">${textoExpandible(c.meta_especifica, 140)}</div>` : ''}
           ${c.fase_programa ? `<div class="text-slate-600 text-xs mt-1"><span class="text-slate-500">Fase:</span> ${FASES_PROGRAMA.find(f => f.key === c.fase_programa)?.label || c.fase_programa}</div>` : ''}
@@ -8207,7 +8217,7 @@ window.verCliente = async (id) => {
       <!-- 3. COMPOSICIÓN CORPORAL -->
       <div class="sec sec-blue">
         <div class="flex items-center justify-between">
-          <div class="sec-title" style="margin-bottom:0">3 · 🧬 Composición corporal</div>
+          <div class="sec-title" style="margin-bottom:0">Composición corporal</div>
           <button class="text-xs text-blue-700 font-semibold hover:underline" onclick="nuevaMedicion('${c.id}')">+ Nueva medición</button>
         </div>
         <div class="mt-3">
@@ -8239,7 +8249,7 @@ window.verCliente = async (id) => {
       <!-- 4. NIVEL DE ACTIVIDAD Y ENTRENO -->
       ${c.nivel_actividad || c.lugar_entreno || metaDiasEntreno(c) ? `
         <div class="sec sec-teal space-y-1">
-          <div class="sec-title">4 · 🏃 Nivel de actividad y entreno</div>
+          <div class="sec-title">Nivel de actividad y entreno</div>
           ${c.nivel_actividad ? `<div><span class="text-slate-500">Nivel:</span> <strong class="capitalize">${c.nivel_actividad.replace('_',' ')}</strong> · PAL ${c.pal_factor || '—'}</div>` : ''}
           ${c.lugar_entreno ? `<div><span class="text-slate-500">Lugar entreno:</span> <strong class="capitalize">${c.lugar_entreno.replace('_',' ')}</strong></div>` : ''}
           ${metaDiasEntreno(c) ? `<div><span class="text-slate-500">Fuerza:</span> <strong>${metaDiasEntreno(c)} días/semana</strong>${(c.dias_entreno || []).length ? ` (${c.dias_entreno.join(' · ')})` : ''}</div>` : ''}
@@ -8249,7 +8259,7 @@ window.verCliente = async (id) => {
       <!-- 6. CONDICIONES MÉDICAS / LESIONES -->
       ${c.restricciones_lesiones || c.patologias || c.lesion_actual || c.suplementos ? `
         <div class="sec sec-red">
-          <div class="sec-title">6 · ⚕️ Condiciones médicas / lesiones</div>
+          <div class="sec-title">Condiciones médicas / lesiones</div>
           ${campoColapsable('Patologías', c.patologias, 'text-red-700')}
           ${campoColapsable('Restricciones', c.restricciones_lesiones, 'text-red-700')}
           ${campoColapsable('Lesión actual', c.lesion_actual, 'text-red-700', c.lesion_estado ? ` (${c.lesion_estado.replace('_', ' ')})` : '')}
@@ -8259,14 +8269,14 @@ window.verCliente = async (id) => {
       <!-- 7. ANTECEDENTES DEPORTIVOS -->
       ${c.antecedentes_deportivos ? `
         <div class="sec sec-slate">
-          <div class="sec-title">7 · 🏅 Antecedentes deportivos</div>
+          <div class="sec-title">Antecedentes deportivos</div>
           ${campoColapsable('Historial', c.antecedentes_deportivos)}
         </div>` : ''}
 
       ${(c.tags && c.tags.length) ? `<div>${c.tags.map(t => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
 
       <div class="sec sec-violet">
-        <div class="sec-title">✅ Pendientes (${pends.filter(p => p.estado === 'abierto').length} abiertos)</div>
+        <div class="sec-title">Pendientes (${pends.filter(p => p.estado === 'abierto').length} abiertos)</div>
         ${pends.length === 0 ? '<p class="text-xs text-slate-500">Sin pendientes.</p>' : pends.slice(0, 6).map(p => `
           <div class="flex items-center gap-2 py-1 text-sm">
             <input type="checkbox" class="rounded" ${p.estado === 'completado' ? 'checked' : ''} onchange="togglePendienteFicha('${p.id}', '${p.estado}', '${c.id}')">
@@ -8276,12 +8286,12 @@ window.verCliente = async (id) => {
       </div>
 
       ${typeof pfPanel === 'function' ? `<div class="sec sec-slate">
-        <div class="sec-title">📈 Progreso de fuerza</div>
+        <div class="sec-title">Progreso de fuerza</div>
         <div id="ficha-pf"></div>
       </div>` : ''}
 
       <div class="sec sec-slate">
-        <div class="sec-title">🗓 Últimas semanas (${segs.length})</div>
+        <div class="sec-title">Últimas semanas (${segs.length})</div>
         ${segs.length === 0 ? '<p class="text-xs text-slate-500">Sin registros.</p>' :
           segs.slice(0, 4).map(s => {
             const p = helpers.promedioAdh(s);
@@ -8309,7 +8319,7 @@ window.verCliente = async (id) => {
           </div>`;
         };
         return `<div class="sec sec-emerald space-y-2">
-          <div class="sec-title">📊 Alineación 4 semanas</div>
+          <div class="sec-title">Alineación 4 semanas</div>
           ${scoreBar('Entrenamiento', avgEnt, '#10b981')}
           ${scoreBar('Alimentación · metas', avgAlimM, '#3b82f6')}
           ${scoreBar('Alimentación · registro', avgAlimR, '#8b5cf6')}
@@ -8318,7 +8328,7 @@ window.verCliente = async (id) => {
 
       ${c.meta_calorias ? `
         <div class="sec sec-blue">
-          <div class="sec-title">5 · 🥗 Meta nutricional diaria</div>
+          <div class="sec-title">Meta nutricional diaria</div>
           <div class="text-blue-900 font-semibold">${c.meta_calorias} kcal · ${c.meta_proteina_g}g prote · ${c.meta_grasas_g}g grasas · ${c.meta_carbos_g}g carbos</div>
           <div class="text-xs text-blue-700 mt-1">${c.meta_metodo || ''} · Nivel: ${c.nivel_actividad?.replace('_',' ') || '—'} · PAL ${c.pal_factor || '—'}</div>
           ${c.meta_enviada_mt?.kcal ? `<div class="text-xs text-violet-700 mt-1">📤 Último envío al Mealtracker: <strong>${c.meta_enviada_mt.kcal} kcal</strong> · P${c.meta_enviada_mt.p} C${c.meta_enviada_mt.c} G${c.meta_enviada_mt.g} · ${c.meta_enviada_mt.at ? new Date(c.meta_enviada_mt.at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : ''}</div>` : ''}
@@ -8334,21 +8344,21 @@ window.verCliente = async (id) => {
           </details>
         </div>` : `
         <div class="sec sec-blue">
-          <div class="sec-title">5 · 🥗 Meta nutricional diaria</div>
+          <div class="sec-title">Meta nutricional diaria</div>
           <p class="text-xs text-slate-500">Sin meta definida. Calcúlala en "✎ Editar" (sección 5) y desde ahí queda el historial.</p>
           ${(metas || []).length ? `<details class="mt-2 bg-white/70 rounded-lg p-2"><summary class="text-xs text-blue-700 font-semibold cursor-pointer">📜 Metas anteriores</summary><div class="mt-2">${historialMetasHTML(c, metas, { max: 12 })}</div></details>` : ''}
         </div>`}
 
       <div class="sec sec-teal">
         <div class="flex items-baseline justify-between mb-2">
-          <div class="sec-title" style="margin-bottom:0">📏 Historial de peso y composición corporal (${meds.length})</div>
+          <div class="sec-title" style="margin-bottom:0">Historial de peso y composición corporal (${meds.length})</div>
           <button class="text-xs text-teal-700 font-semibold hover:underline" onclick="nuevaMedicion('${c.id}')">+ Agregar</button>
         </div>
         ${historialCorporalHTML(c, meds, { editable: true })}
       </div>
 
       <div class="sec sec-slate">
-        <div class="sec-title">💰 Últimos pagos</div>
+        <div class="sec-title">Últimos pagos</div>
         ${(pagos.data || []).length === 0 ? '<p class="text-xs text-slate-500">Sin pagos.</p>' :
           `<table><thead><tr><th>Mes</th><th>Estado</th><th>Monto</th><th>Fecha</th></tr></thead>
           <tbody>${pagos.data.slice(0, 6).map(p => `
@@ -8362,7 +8372,7 @@ window.verCliente = async (id) => {
 
       ${c.notas ? `
         <div class="sec sec-amber">
-          <div class="sec-title">9 · 📋 Entrevista inicial / notas</div>
+          <div class="sec-title">Entrevista inicial / notas</div>
           <details ${c.notas.length < 400 ? 'open' : ''}>
             <summary class="text-xs text-amber-700 cursor-pointer mb-2">${c.notas.length < 400 ? 'Ocultar' : 'Ver registro completo'} (${c.notas.length} caracteres)</summary>
             <div class="text-slate-700 whitespace-pre-line text-xs bg-white rounded-lg p-3 mt-2 max-h-96 overflow-y-auto">${escapeHtml(c.notas)}</div>

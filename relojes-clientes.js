@@ -33,7 +33,9 @@
       ${nota ? `<div class="rl-nota">${nota}</div>` : ''}
       <div class="rl-lista">${lista.filter(pasa).map(fila).join('')}</div>`;
   };
-  const pintar = () => { const el = document.querySelector('#cli-relojes'); if (el) el.innerHTML = html(); };
+  const pintar = () => { const el = document.querySelector('#cli-relojes'); if (el) el.innerHTML = html(); if (window.cmzRepintar) cmzRepintar(); };
+  // Para la matriz de Clientes.
+  window.relojDe = de; window.relojMarcas = () => MARCAS; window.relojNombre = (k) => NOMBRE[k] || k; window.relojNota = (k) => (MARCAS.find(m => m[0] === k) || [])[2] || '';
 
   window.relojesClientes = (clientes) => { lista = [...clientes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); pintar(); };
   window.relojFiltro = (k) => { filtro = k; pintar(); };

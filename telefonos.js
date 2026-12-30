@@ -9,6 +9,9 @@
   const riesgo = (e) => !/iPhone|Computador/.test(e.marca) && (!!NAV[e.navegador] || e.repinta);
   const nota = (e) => (!riesgo(e) ? '' : e.oscuro || e.repinta ? 'Teléfono en modo oscuro: revisa cómo la ve' : 'Le puede salir oscura');
   const dia = (v) => { const d = new Date(v < 1e12 ? v * 1000 : v); return v > 1e9 && !isNaN(d) ? `App del ${d.getDate()} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]}` : ''; };
+  // Para la matriz de Clientes. Reinstalar desde Chrome solo lo resuelve si hoy
+  // la abre con el navegador de la marca.
+  window.telefonoRiesgo = (e) => ({ riesgo: riesgo(e) && (e.oscuro || e.repinta || !!NAV[e.navegador]), reinstalar: riesgo(e) && !!NAV[e.navegador], nombre: NAV[e.navegador] ? `Navegador ${e.navegador}` : e.navegador || '—', version: dia(e.version) });
   const leer = (clientes, mapa) => { const con = clientes.map(c => ({ c, e: (mapa.get(normalizeName(c.nombre || '')) || {}).equipo })).filter(x => x.e && x.e.marca); return { con, faltan: clientes.filter(c => !con.some(x => x.c === c)) }; };
   window.telefonosDatos = (clientes, mapa) => ({ con: leer(clientes, mapa).con.length });
   // El detalle de la fila «Con qué teléfono la abren» (clientes-app.js).

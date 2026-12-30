@@ -60,7 +60,7 @@ function apBloques() {
     { k: 'hub',     label: 'Onboarding', icono: '🚀',
       catalogo: (typeof CENTRO_HUB_SECCIONES !== 'undefined' ? CENTRO_HUB_SECCIONES : [])
         .map(([id, title]) => ({ id, title, cat: 'Onboarding' })),
-      lee: (lec) => (lec.hub || []).map(id => ({ id, vista: true })) },
+      lee: (lec) => (lec.hub || []).map(id => ({ id, vista: true, fecha: (lec.hubFechas || {})[id] || null })) },
     { k: 'guia',    label: 'Guía de alimentación', icono: '📖',
       catalogo: typeof CENTRO_GUIA !== 'undefined' ? CENTRO_GUIA : [],
       lee: (lec) => lec.guiaDetalle || [] },
@@ -156,85 +156,61 @@ function apVistaClientes() {
     return `<div class="card text-sm text-slate-500">Ningún cliente coincide con el filtro.</div>`;
   }
   const bs = apBloques();
-
   const filas = lista.map(({ cliente, lec }) => {
-    const tot = apAvanceTotal(lec);
-    const abierto = _ap.abierto === cliente.id;
-    const avances = bs.map(b => ({ b, a: apAvanceBloque(lec, b) }));
+    const leidas = apLeidas(lec), porTema = new Map();
+    leidas.forEach(x => { const t = apTema(x); if (t) porTema.set(t, (porTema.get(t) || 0) + 1); });
+    const temas = [...porTema].sort((a, b) => b[1] - a[1]);
+    return { c: cliente, lec, leidas, temas, tot: apAvanceTotal(lec), av: Object.fromEntries(bs.map(b => [b.k, apAvanceBloque(lec, b)])) };
+  });
+  const tono = (p) => (p >= 70 ? 'verde' : p >= 30 ? 'amarillo' : p > 0 ? 'rojo' : 'gris');
+  const estado = (c) => (c.estado === 'activo' ? '' : c.estado === 'pausa' ? 'En pausa' : 'Finalizado');
+  _tb.tab.ap = 'aprende';
+  _tb.cols.ap = [
+    { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => viCelda('ap', `${f.c.id}|todo`, tbClienteHTML(f.c, estado(f.c) || (f.lec.ultima ? `entró el ${apFecha(f.lec.ultima)}` : f.lec.piezas ? '' : 'nunca lo ha abierto'))) },
+    { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'aprendizaje') },
+    ...bs.map(b => ({ k: b.k, t: b.label, sub: `de ${b.catalogo.length}`, orden: f => f.av[b.k].pct, html: f => { const a = f.av[b.k]; return viCelda('ap', `${f.c.id}|${b.k}`, tbCelda(String(a.vistas), a.vistas ? `${a.pct} %` : 'nada aún', tono(a.pct))); } })),
+    { k: 'foco', t: 'Lo que más lee', sub: 'tema', ayuda: 'El tema del que más contenidos ha visto', orden: f => (f.temas[0] ? f.temas[0][0] : null), html: f => viCelda('ap', `${f.c.id}|todo`, f.temas[0] ? tbCelda(escapeHtml(f.temas[0][0]), `${f.temas[0][1]} vista${f.temas[0][1] === 1 ? '' : 's'}`, 'blanco') : tbCelda('—', 'sin lecturas')) },
+    { k: 'ult', t: 'Lo último que vio', orden: f => f.lec.ultima || null, html: f => { const u = f.leidas[0]; return viCelda('ap', `${f.c.id}|todo`, u ? `<div class="ap-ult"><b>${escapeHtml(u.title)}</b><small>${u.fecha ? apFecha(u.fecha) : 'sin fecha'}</small></div>` : tbCelda('—', 'nada aún')); } },
+    { k: 'tot', t: 'Total', sub: `de ${filas[0].tot.total}`, orden: f => f.tot.pct, html: f => tbCelda(`${f.tot.pct} %`, f.tot.vistas ? `${f.tot.vistas} vista${f.tot.vistas === 1 ? '' : 's'}` : 'nada aún', tono(f.tot.pct)) },
+  ];
+  _tb.filas.ap = filas;
+  if (!_tb.orden.ap) _tb.orden.ap = { k: 'tot', asc: true };
+  const ab = filas.find(f => f.c.id === _ap.abierto);
+  return `${ab ? apDetalle(ab.c, ab.lec) : ''}<div data-tb-cuerpo="ap">${tbTablaHTML('ap')}</div>
+    <div class="tb-pie">Párate sobre un número para ver qué leyó y cuándo. Toca la fila para ver pieza por pieza y copiar lo que le falta. Arriba está quien menos ha visto.</div>`;
+}
 
-    const detalle = !abierto ? '' : `
-      <tr><td colspan="9" class="p-0">
-        <div class="bg-slate-50 p-3">
-          ${avances.map(({ b, a }) => {
-            const pend = b.catalogo.filter(c => !a.ids.has(c.id));
-            return `
-            <div class="mb-3">
-              <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1">
-                ${b.icono} ${escapeHtml(b.label)} · ${a.vistas} de ${a.total}
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-                ${b.catalogo.map(c => `
-                  <div class="flex items-center gap-2 text-xs py-0.5">
-                    ${apPunto(a.ids.has(c.id))}
-                    <span class="flex-1 min-w-0 truncate ${a.ids.has(c.id) ? 'text-slate-700' : 'text-slate-400'}" title="${escapeHtml(c.title)}">${escapeHtml(c.title)}</span>
-                  </div>`).join('')}
-              </div>
-              ${pend.length ? `
-                <div class="text-[11px] text-slate-500 mt-1.5">
-                  Le faltan <strong>${pend.length}</strong>.
-                  <button type="button" class="tag ml-1" style="background:#e0f2fe;color:#075985"
-                    onclick="apCopiarPendientes('${cliente.id}','${b.k}')">copiar para el chat</button>
-                </div>`
-              : `<div class="text-[11px] text-emerald-700 mt-1.5">Lo vio todo ✓</div>`}
-            </div>`;
-          }).join('')}
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button class="btn btn-secondary btn-sm" onclick="verCliente('${cliente.id}')">Abrir su ficha</button>
-            <button class="btn btn-secondary btn-sm" onclick="apCopiarPendientes('${cliente.id}','todo')">Copiar TODO lo que le falta</button>
-          </div>
-        </div>
-      </td></tr>`;
+const apFecha = (f) => (f ? fmt.fechaCorta(f) : '');
+// De qué tema es. El onboarding no tiene tema: es la bienvenida.
+const apTema = (x) => (x.k === 'hub' || !x.cat || x.cat === 'Otras' ? '' : x.k === 'guia' ? 'Nutrición' : x.cat);
+// Todo lo que vio, lo más reciente primero, con su bloque, su tema y su fecha.
+function apLeidas(lec, bloque = 'todo') {
+  return apBloques().filter(b => bloque === 'todo' || b.k === bloque).flatMap(b => {
+    const nom = new Map(b.catalogo.map(c => [c.id, c]));
+    return b.lee(lec).filter(x => x.vista !== false).map(x => ({ ...(nom.get(x.id) || {}), ...x, title: (nom.get(x.id) || {}).title || x.title || x.id, k: b.k, bloque: b.label }));
+  }).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || a.title.localeCompare(b.title));
+}
+// La ventana al pararse sobre una celda: qué leyó, de qué tema y cuándo.
+viRegistrar('ap', (id) => {
+  const [cid, k] = id.split('|'), d = (_ap.datos || []).find(x => String(x.cliente.id) === cid); if (!d) return '';
+  const b = apBloques().find(x => x.k === k), xs = apLeidas(d.lec, k), falta = b ? b.catalogo.length - apAvanceBloque(d.lec, b).vistas : 0;
+  return `<div class="vi-h"><b>${b ? b.label : 'Todo lo que ha visto'}</b><span>${escapeHtml(d.cliente.nombre)}</span></div>
+    ${xs.length ? `<ol class="vi-lista" data-ap-leidas>${xs.map(x => `<li><span><b>${escapeHtml(x.title)}</b><small>${escapeHtml([b ? '' : x.bloque, apTema(x)].filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).join(', '))}</small></span><time>${x.fecha ? apFecha(x.fecha) : 'sin fecha'}</time></li>`).join('')}</ol>` : '<p class="vi-que">Todavía no ha visto nada de aquí.</p>'}
+    ${falta ? `<div class="vi-pie"><span>Le ${falta === 1 ? 'falta 1' : `faltan ${falta}`}</span><button type="button" class="btn btn-secondary btn-sm" onclick="apCopiarPendientes('${cid}','${k}')">Copiar lo que falta</button></div>` : ''}`;
+});
 
-    return `
-      <tr class="cursor-pointer hover:bg-slate-50" onclick="apAbrir('${cliente.id}')">
-        <td class="py-2">
-          <div class="font-semibold text-slate-800">${escapeHtml(cliente.nombre)}</div>
-          <div class="text-[11px] text-slate-400">
-            ${cliente.estado === 'activo' ? 'Activo' : cliente.estado === 'pausa' ? 'En pausa' : 'Finalizado'}
-            ${lec.ultima ? ` · última señal ${fmt.fechaCorta(lec.ultima)}` : lec.piezas ? '' : ' · nunca abrió el centro'}
-          </div>
-        </td>
-        ${avances.map(({ a }) => `<td class="py-2 px-1" style="min-width:90px">${apBarra(a.pct, a.vistas, a.total)}</td>`).join('')}
-        <td class="py-2 text-right whitespace-nowrap">
-          <span class="font-bold ${tot.pct >= 70 ? 'text-emerald-600' : tot.pct >= 30 ? 'text-amber-600' : 'text-slate-400'}">${tot.pct}%</span>
-          <div class="text-[11px] text-slate-400">${tot.vistas}/${tot.total}</div>
-        </td>
-        <td class="py-2 px-2">${cmCelda(cliente.id, 'aprendizaje')}</td>
-        <td class="py-2 text-right text-slate-300 text-xs">${_ap.abierto === cliente.id ? '▲' : '▼'}</td>
-      </tr>
-      ${detalle}`;
-  }).join('');
-
-  return `
-    <div class="card">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="text-[11px] text-slate-400 uppercase tracking-wide">
-              <th class="text-left font-semibold py-1">Cliente</th>
-              ${bs.map(b => `<th class="text-left font-semibold py-1 px-1">${b.icono} ${escapeHtml(b.label)}</th>`).join('')}
-              <th class="text-right font-semibold py-1">Total</th>
-              <th class="text-left font-semibold py-1 px-2">Comentario</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>${filas}</tbody>
-        </table>
-      </div>
-      <div class="text-[11px] text-slate-400 mt-2">
-        Toca una fila para ver pieza por pieza. Ordenado por quien menos ha visto: arriba está a quien hay que empujar.
-      </div>
-    </div>`;
+// Pieza por pieza, de un cliente: se abre al tocar su fila.
+function apDetalle(cliente, lec) {
+  const avances = apBloques().map(b => ({ b, a: apAvanceBloque(lec, b), f: new Map(b.lee(lec).map(x => [x.id, x.fecha])) }));
+  return `<div class="ap-det" data-ap-detalle="${cliente.id}">
+    <div class="ap-det-h"><h3>${escapeHtml(cliente.nombre)}</h3>
+      <button class="btn btn-secondary btn-sm" onclick="apCopiarPendientes('${cliente.id}','todo')">Copiar todo lo que le falta</button>
+      <button class="btn btn-secondary btn-sm" onclick="verCliente('${cliente.id}')">Abrir su ficha</button>
+      <button class="btn btn-secondary btn-sm" onclick="apAbrir('${cliente.id}')">Cerrar</button></div>
+    <div class="ap-det-g">${avances.map(({ b, a, f }) => `<section><h4>${escapeHtml(b.label)} <span>${a.vistas} de ${a.total}</span></h4>
+      ${b.catalogo.map(c => { const v = a.ids.has(c.id); return `<div class="ap-pz${v ? ' si' : ''}"><i>${v ? '✓' : ''}</i><span>${escapeHtml(c.title)}</span><time>${v && f.get(c.id) ? apFecha(f.get(c.id)) : ''}</time></div>`; }).join('')}
+      ${a.vistas < a.total ? `<button type="button" class="ca-l" onclick="apCopiarPendientes('${cliente.id}','${b.k}')">Copiar lo que le falta (${a.total - a.vistas})</button>` : '<small class="ap-todo">Lo vio todo</small>'}</section>`).join('')}</div>
+  </div>`;
 }
 
 // ── Pestaña: POR CONTENIDO ─────────────────────────────────────────────
@@ -262,7 +238,7 @@ function apVistaContenido() {
 
     return `
       <div class="card mb-3">
-        <div class="font-bold text-slate-900 text-sm">${b.icono} ${escapeHtml(b.label)}</div>
+        <h3 class="ca-t">${escapeHtml(b.label)}</h3>
         <div class="text-xs text-slate-500 mb-3 mt-0.5">
           ${b.catalogo.length} piezas publicadas · sobre ${total} ${total === 1 ? 'cliente' : 'clientes'} del filtro. Lo menos visto va primero.
         </div>
@@ -281,7 +257,7 @@ function apVistaContenido() {
                 <div class="text-[11px] text-slate-400 mt-0.5">
                   No la ${p.faltan.length === 1 ? 'ha visto' : 'han visto'}: <span class="text-slate-500">${escapeHtml(p.faltan.slice(0, 8).join(', '))}${p.faltan.length > 8 ? ` y ${p.faltan.length - 8} más` : ''}</span>
                 </div>`
-              : `<div class="text-[11px] text-emerald-700 mt-0.5">La vieron todos ✓</div>`}
+              : `<div class="text-[11px] text-emerald-700 mt-0.5">La vieron todos</div>`}
             </div>`).join('')}
         `).join('')}
       </div>`;
@@ -329,7 +305,7 @@ function apVistaMatriz() {
       </div>
       <div class="flex items-center justify-between gap-2 mt-2">
         <div class="text-[11px] text-slate-400">${piezas.length} piezas × ${lista.length} clientes. Se desliza a los lados.</div>
-        <button class="btn btn-secondary btn-sm" onclick="apExportarCSV()">⬇ Exportar CSV</button>
+        <button class="btn btn-secondary btn-sm" onclick="apExportarCSV()">Exportar CSV</button>
       </div>
     </div>`;
 }
@@ -341,19 +317,12 @@ routes.aprendizaje = async () => {
     await apCargar();
   }
 
-  const cabecera = `
-    <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-      <div>
-        <h2 class="text-lg font-bold text-slate-900">📚 Centro de aprendizaje</h2>
-        <p class="text-xs text-slate-500">Qué contenido del Centro de Recursos ha visto cada cliente. Se registra solo cuando abren cada pieza.</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <input type="search" class="text-sm !w-auto" placeholder="Buscar cliente…" value="${escapeHtml(_ap.q)}"
-               oninput="apBuscar(this.value)">
-        <label class="flex items-center gap-1.5 text-xs text-slate-600 whitespace-nowrap">
-          <input type="checkbox" ${_ap.soloActivos ? 'checked' : ''} onchange="apSoloActivos(this.checked)"> Solo activos
-        </label>
-        <button class="btn btn-secondary btn-sm" onclick="apRefrescar()" title="Volver a consultar el centro">🔄 Actualizar</button>
+  const cabecera = `<div class="tb-h">
+      <div><h2>Aprendizaje</h2><p>Todo el equipo: qué ha visto cada cliente, de qué tema y cuándo. Se registra solo cuando abren cada contenido.</p></div>
+      <div class="tb-hr">
+        <input type="search" class="ap-busca" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${escapeHtml(_ap.q)}" oninput="apBuscar(this.value)">
+        <button type="button" class="chip ${_ap.soloActivos ? 'active' : ''}" aria-pressed="${_ap.soloActivos}" data-ap-activos onclick="apSoloActivos(${!_ap.soloActivos})">Solo activos</button>
+        <button class="btn btn-secondary btn-sm" onclick="apRefrescar()" title="Volver a consultar el centro">Actualizar</button>
       </div>
     </div>`;
 
@@ -374,56 +343,34 @@ routes.aprendizaje = async () => {
     ? Math.round(lista.reduce((s, d) => s + apAvanceTotal(d.lec).pct, 0) / lista.length) : 0;
   const totalPiezas = lista.length ? apAvanceTotal(lista[0].lec).total : 0;
 
-  const kpis = `
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
-      <div class="card !p-3">
-        <div class="text-[11px] text-slate-400">Clientes en el filtro</div>
-        <div class="text-xl font-bold text-slate-900">${lista.length}</div>
-      </div>
-      <div class="card !p-3">
-        <div class="text-[11px] text-slate-400">Han abierto algo</div>
-        <div class="text-xl font-bold ${conAlgo === lista.length ? 'text-emerald-600' : 'text-slate-900'}">${conAlgo}<span class="text-sm text-slate-400 font-normal">/${lista.length}</span></div>
-      </div>
-      <div class="card !p-3">
-        <div class="text-[11px] text-slate-400">Avance promedio</div>
-        <div class="text-xl font-bold text-slate-900">${promedio}<span class="text-sm text-slate-400 font-normal">%</span></div>
-        <div class="text-[10px] text-slate-400">sobre ${totalPiezas} piezas publicadas</div>
-      </div>
-      <div class="card !p-3">
-        <div class="text-[11px] text-slate-400">Sin abrir nada</div>
-        <div class="text-xl font-bold ${sinNada.length ? 'text-amber-600' : 'text-emerald-600'}">${sinNada.length}</div>
-        ${sinNada.length ? `<div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(sinNada.map(d => d.cliente.nombre).join(', '))}">${escapeHtml(sinNada.slice(0, 3).map(d => d.cliente.nombre).join(', '))}${sinNada.length > 3 ? '…' : ''}</div>` : ''}
-      </div>
-    </div>`;
+  const hace7 = evtSumarDias(fmt.hoy(), -6), semana = lista.filter(d => d.lec.ultima && d.lec.ultima >= hace7).length;
+  const kpis = tbKpis([
+    ['Leyeron esta semana', `${semana} de ${lista.length}`, 'en los últimos 7 días'],
+    ['Han abierto algo', `${conAlgo} de ${lista.length}`, 'alguna vez'],
+    ['Avance promedio', `${promedio} %`, `de ${totalPiezas} contenidos`],
+    ['Sin abrir nada', String(sinNada.length), sinNada.length ? escapeHtml(sinNada.slice(0, 2).map(d => d.cliente.nombre.split(' ')[0]).join(', ')) + (sinNada.length > 2 ? ` y ${sinNada.length - 2} más` : '') : 'nadie', sinNada.length ? '#B2402B' : ''],
+  ]);
 
   // Aviso de nombres que no cuadran. Es la causa número uno de "aparece en
   // cero y yo sé que sí lo vio".
   const aviso = _ap.huerfanos.length ? `
-    <div class="card border-l-4 border-amber-400 mb-3">
-      <div class="font-bold text-slate-800 text-sm mb-1">⚠️ Hay lecturas a nombre de alguien que no está en el CRM</div>
+    <details class="card cmz-mas-info" style="margin:0 0 14px">
+      <summary class="ca-t">${_ap.huerfanos.length === 1 ? 'Hay 1 nombre' : `Hay ${_ap.huerfanos.length} nombres`} sin cliente en el CRM</summary>
+      <div class="font-bold text-slate-800 text-sm mb-1">Hay lecturas a nombre de alguien que no está en el CRM</div>
       <p class="text-xs text-slate-600">
         El centro guarda la lectura con el nombre que la persona escribió al entrar. Estos no cuadran con ningún cliente,
         así que su avance no se le está sumando a nadie:
         <strong>${escapeHtml(_ap.huerfanos.slice(0, 8).map(h => `${h.nombre} (${h.piezas})`).join(' · '))}</strong>${_ap.huerfanos.length > 8 ? ` y ${_ap.huerfanos.length - 8} más` : ''}.
       </p>
       <p class="text-[11px] text-slate-400 mt-1">Se arregla pidiéndole que entre al centro escribiendo su nombre igual que como está en el CRM.</p>
-    </div>` : '';
+    </details>` : '';
 
-  const tabs = [
-    ['clientes', '👤 Por cliente'],
-    ['contenido', '🎬 Por contenido'],
-    ['matriz', '▦ Matriz'],
-  ].map(([k, l]) => `<button class="px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${_ap.tab === k ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}" onclick="apTab('${k}')">${l}</button>`).join('');
+  const tabs = `<div class="tb-per" style="width:fit-content;margin-bottom:14px">${[['clientes', 'Por cliente'], ['contenido', 'Por contenido'], ['matriz', 'Matriz']].map(([k, l]) => `<button type="button" class="${_ap.tab === k ? 'on' : ''}" data-ap-tab="${k}" onclick="apTab('${k}')">${l}</button>`).join('')}</div>`;
 
-  const filtroBloque = _ap.tab === 'clientes' ? '' : `
-    <div class="flex flex-wrap items-center gap-1.5 mb-3">
-      <span class="text-[11px] text-slate-400 uppercase tracking-wide">Bloque</span>
-      ${[['todo', 'Todo'], ...apBloques().map(b => [b.k, `${b.icono} ${b.label}`])].map(([k, l]) =>
-        `<button class="tag" style="${_ap.bloque === k ? 'background:#0E8060;color:#fff' : 'background:#f1f5f9;color:#475569'}" onclick="apBloque('${k}')">${escapeHtml(l)}</button>`).join('')}
-    </div>`;
+  const filtroBloque = _ap.tab === 'clientes' ? '' : `<div class="cmz-filtros">${[['todo', 'Todo'], ...apBloques().map(b => [b.k, b.label])].map(([k, l]) => `<button type="button" class="chip ${_ap.bloque === k ? 'active' : ''}" onclick="apBloque('${k}')">${escapeHtml(l)}</button>`).join('')}</div>`;
 
   view.innerHTML = `${cabecera}${kpis}${aviso}
-    <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-4 overflow-x-auto">${tabs}</div>
+    ${tabs}
     ${filtroBloque}
     ${_ap.tab === 'clientes' ? apVistaClientes()
       : _ap.tab === 'contenido' ? apVistaContenido()
@@ -433,7 +380,7 @@ routes.aprendizaje = async () => {
 // ── Acciones ───────────────────────────────────────────────────────────
 window.apTab = (t) => { _ap.tab = t; routes.aprendizaje(); };
 window.apBloque = (b) => { _ap.bloque = b; routes.aprendizaje(); };
-window.apAbrir = (id) => { _ap.abierto = _ap.abierto === id ? null : id; routes.aprendizaje(); };
+window.apAbrir = async (id) => { _ap.abierto = _ap.abierto === id ? null : id; viCerrar(); await routes.aprendizaje(); const d = document.querySelector('[data-ap-detalle]'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
 window.apSoloActivos = (v) => { _ap.soloActivos = v; routes.aprendizaje(); };
 
 // La búsqueda no repinta en cada tecla (perdería el foco del input): repinta
