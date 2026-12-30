@@ -261,6 +261,37 @@ function tbRutHTML(f) {
 }
 
 // ── COMPOSICIÓN ─────────────────────────────────────────────────────────
+// ¿Su meta nutricional cuadra con su peso de hoy y con su objetivo? La cuenta
+// es la misma de «Metas del equipo» y del aviso de Composición
+// (compClasificar → compEvaluarMeta: ±2,5 kg o 3 % del peso, ±2 puntos de
+// grasa o ±100 kcal al recalcular con su objetivo). Solo lee: «Ajustar» abre su
+// calculadora. `n` ordena: primero lo que hay que atender.
+function tbMeta(c, meds, metas) {
+  if (typeof compClasificar !== 'function') return null;
+  if (metas == null) return { n: 7, tono: 'gris', v: '—', sub: 'no se pudo leer' };
+  const f = compClasificar(c, meds, metas), av = f.aviso, ref = av && av.ref;
+  const kcal = Number((ref && ref.kcal) || c.meta_calorias) || null, k = (x) => `${tbNum(x)} kcal`, kg = (x) => `${tbNum(x, 1)} kg`;
+  if (!kcal) return { n: 0, tono: 'rojo', v: 'Sin meta', sub: f.ultima ? 'ya se puede calcular' : 'falta medirse primero', boton: f.ultima ? 'Calcular' : null };
+  if (f.dias == null || f.dias > COMP_DIAS_AL_DIA) return { n: 3, tono: 'gris', v: 'No se sabe', sub: `${k(kcal)}; ${f.dias == null ? 'nunca se ha medido' : 'su medición es vieja'}` };
+  // El objetivo escrito y el de la calculadora se contradicen (bajar con superávit, o al revés).
+  const t = String(c.objetivo || '').toLowerCase(), o = String(c.objetivo_calorico || ''), pierde = /perd|baj|defin|grasa|adelgaz/.test(t), gana = /gan|m[uú]sc|volum|masa|subir|recomp/.test(t);
+  if ((pierde && !gana && /^superavit/.test(o)) || (gana && !pierde && /^deficit/.test(o))) return { n: 1, tono: 'rojo', v: 'No va con su objetivo', sub: `${k(kcal)} es para ${/^deficit/.test(o) ? 'bajar' : 'subir'} de peso`, boton: 'Ajustar' };
+  const kgRef = ref && ref.peso_kg != null ? Number(ref.peso_kg) : null, cambioKg = av && av.dPeso != null && kgRef != null && Math.abs(av.dPeso) >= Math.max(COMP_UMBRALES.kg, kgRef * COMP_UMBRALES.kg_pct);
+  const cambioGr = av && av.dGrasa != null && Math.abs(av.dGrasa) >= COMP_UMBRALES.grasa_pp;
+  // Una meta puesta a mano o por su gasto real no tiene que dar igual a la fórmula.
+  const propia = /gasto real|agente|manual/i.test(`${(ref && (ref.metodo || ref.origen)) || ''} ${c.meta_metodo || ''}`);
+  if (f.genuino && (cambioKg || cambioGr || !propia)) {
+    const por = cambioKg ? `${av.dPeso < 0 ? 'bajó' : 'subió'} ${kg(Math.abs(av.dPeso))}` : cambioGr ? `${av.dGrasa < 0 ? 'bajó' : 'subió'} ${tbNum(Math.abs(av.dGrasa), 1)} puntos de grasa` : 'no da igual al recalcular';
+    const a = av.propuesta && Math.abs(av.propuesta.kcal - kcal) >= 50 ? av.propuesta.kcal : null;
+    return { n: 1, tono: 'amarillo', v: a ? `Ajustar a ${tbNum(a)}` : 'Recalcular', sub: `tiene ${k(kcal)}; ${por}`, boton: 'Ajustar' };
+  }
+  if (f.sinReferencia) return { n: 2, tono: 'amarillo', v: 'Recalcular', sub: `${k(kcal)}; no guarda con qué peso`, boton: 'Ajustar' };
+  if (av && av.nivel === 'revisar' && !f.genuino) return { n: 5, tono: 'gris', v: k(kcal), sub: 'la dejaste así' };
+  // Sin los datos de la ficha solo se puede decir que cuadra con el peso, no con el objetivo.
+  if (!av || !av.propuesta) return { n: 4, tono: 'gris', v: k(kcal), sub: 'cuadra con su peso; falta su objetivo en la ficha' };
+  return { n: 6, tono: 'verde', v: 'Al día', sub: `${k(kcal)}, con ${kg(kgRef != null ? kgRef : f.ultima.peso)}` };
+}
+const tbMetaHTML = (c, m) => (!m ? tbCelda('—', '') : `<div class="tb-meta" data-tb-meta="${m.n}">${tbCelda(m.v, m.sub, m.tono)}${m.boton ? `<button type="button" class="btn btn-secondary btn-sm" data-tb-meta-ir onclick="event.stopPropagation();mtRevisar('${c.id}')">${m.boton}</button>` : ''}</div>`);
 // La vista por cliente queda para Seguimiento → Composición. «Metas del
 // equipo» sigue aquí, con su botón.
 const _tbCompCliente = routes.composicion;
@@ -274,8 +305,11 @@ routes.composicion = async () => {
     <div data-tb-comp><div class="card text-sm text-slate-500">Leyendo las mediciones…</div></div>`;
   const caja = view.querySelector('[data-tb-comp]');
   const clientes = await tbActivos();
-  let meds = [];
-  try { const r = await sb.from('mediciones_corporales').select('*').order('fecha', { ascending: true }); meds = r.data || []; } catch (e) { meds = []; }
+  let meds = [], metas = null;
+  await Promise.all([
+    (async () => { try { const r = await sb.from('mediciones_corporales').select('*').order('fecha', { ascending: true }); meds = r.data || []; } catch (e) { meds = []; } })(),
+    (async () => { try { const r = await sb.from('metas_historial').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }); metas = r.error ? null : r.data || []; } catch (e) { metas = null; } })(),
+  ]);
   if (!caja.isConnected) return;
   const hoy = fmt.hoy();
   const filas = clientes.map(c => {
@@ -290,7 +324,7 @@ routes.composicion = async () => {
     return { c, ult, dias: ult ? tbHace(ult.fecha) : null,
       peso: uP ? Number(uP.peso) : null, c30: uP && ref30 && uP.fecha > hace30 ? Number(uP.peso) - Number(ref30.peso) : null,
       cIni: uP && pP && pP !== uP ? Number(uP.peso) - Number(pP.peso) : null,
-      grasa: d('grasa_pct'), musc: d('masa_muscular_smm_kg'), cint: d('cintura'), objetivo: c.objetivo || '' };
+      grasa: d('grasa_pct'), musc: d('masa_muscular_smm_kg'), cint: d('cintura'), objetivo: c.objetivo || '', meta: tbMeta(c, m, metas && metas.filter(x => x.cliente_id === c.id)) };
   });
   const baja = (f) => /baja|perder|grasa|defin/i.test(f.objetivo), sube = (f) => /gan|subir|masa|músculo|musculo|volumen/i.test(f.objetivo);
   const tonoCambio = (f, x, kind) => {
@@ -305,6 +339,7 @@ routes.composicion = async () => {
     { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => tbClienteHTML(f.c, tbEsc(f.objetivo.split(',')[0] || '')) },
     { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'composicion') },
     { k: 'peso', t: 'Peso', sub: 'último', orden: f => f.peso, html: f => (f.peso == null ? tbCelda('—', 'sin peso') : tbCelda(`${tbNum(f.peso, 1)} kg`, f.cIni == null ? 'una medición' : `${sg(f.cIni, ' kg')} desde la primera`, tonoCambio(f, f.cIni, 'peso'))) },
+    { k: 'meta', t: 'Meta nutricional', sub: 'según su peso y objetivo', ayuda: 'Se recalcula con su última medición y su objetivo. Avisa si cambió 2,5 kg (o 3 % de su peso), 2 puntos de grasa o 100 kcal', orden: f => f.meta && f.meta.n, html: f => tbMetaHTML(f.c, f.meta) },
     { k: 'c30', t: 'Cambio', sub: 'últimos 30 días', orden: f => f.c30, html: f => (f.c30 == null ? tbCelda('—', 'sin medición reciente') : tbCelda(sg(f.c30, ' kg') || '0 kg', '', tonoCambio(f, f.c30, 'peso'))) },
     { k: 'grasa', t: '% grasa', orden: f => f.grasa && f.grasa.v, html: f => conCambio(f, f.grasa, ' %', 'grasa') },
     { k: 'musc', t: 'Músculo', sub: 'kg', orden: f => f.musc && f.musc.v, html: f => conCambio(f, f.musc, ' kg', 'musc') },
@@ -316,11 +351,12 @@ routes.composicion = async () => {
   caja.innerHTML = `${tbKpis([
     ['Medición al día', `${filas.filter(f => f.dias != null && f.dias <= 42).length} de ${filas.length}`, 'menos de 6 semanas'],
     ['Toca medir', String(filas.filter(f => f.dias == null || f.dias > 42).length), 'más de 6 semanas o nunca', '#B2402B'],
+    ['Meta por ajustar', String(filas.filter(f => f.meta && f.meta.n <= 2).length), 'no cuadra con su peso u objetivo', '#9A5B12'],
     ['Bajaron de peso', String(filas.filter(f => f.c30 != null && f.c30 < -0.2).length), 'en 30 días'],
     ['Subieron de peso', String(filas.filter(f => f.c30 != null && f.c30 > 0.2).length), 'en 30 días'],
   ])}
   <div data-tb-cuerpo="comp">${tbTablaHTML('comp')}</div>
-  <div class="tb-pie">Verde: va hacia su objetivo (bajar o subir de peso, menos grasa o cintura, más músculo). Al día: medido hace menos de 6 semanas.</div>`;
+  <div class="tb-pie">Verde: va hacia su objetivo (bajar o subir de peso, menos grasa o cintura, más músculo). Al día: medido hace menos de 6 semanas. La meta nutricional solo avisa: la cambias tú en su calculadora.</div>`;
 };
 
 (function () {
@@ -377,6 +413,7 @@ routes.composicion = async () => {
   .tb-tx{min-width:104px}
   .tb-t tbody tr{cursor:pointer}
   .tb-t tbody tr:hover td{background:#FBFAF7}
+  .tb-meta{display:flex;align-items:center;gap:8px}.tb-meta .tb-c{min-width:150px}.tb-meta .tb-c small{white-space:normal}
   .tb-c{border-radius:10px;padding:6px 9px;min-width:84px;display:flex;flex-direction:column;line-height:1.2}
   .tb-c b{font-size:14.5px}
   .tb-c small{font-size:11px;opacity:.85;white-space:nowrap}
