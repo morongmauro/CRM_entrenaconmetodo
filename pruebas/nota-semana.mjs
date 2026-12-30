@@ -12,11 +12,11 @@ ${base}
 fs.rmSync(import.meta.filename, { force: true });   // no deja nada en la carpeta
 const { ctx, p, errores = [] } = await abrir(1440, 900);
 await p.evaluate(() => { window.PUSH = []; window.mtApiPost = mtApiPost = async (u, b) => { window.PUSH.push([u, b]); return { ok: true }; }; });
-await p.evaluate(() => segIr('c0')); await p.locator('[data-ns-btn]').waitFor({ timeout: 20000 }); await p.locator('[data-av-cliente]').waitFor({ timeout: 8000 }).catch(() => {});
+await p.evaluate(() => segIr('c0')); await p.locator('[data-nota-sem-btn]').waitFor({ timeout: 20000 }); await p.locator('[data-av-cliente]').waitFor({ timeout: 8000 }).catch(() => {});
 ok('Seguimiento: dice qué avisos apagó (el del descanso no cuenta)', /Apagó avisos en su app: tus comentarios\\./.test(await p.locator('[data-av-cliente]').innerText().catch(() => '')), await p.locator('[data-av-cliente]').innerText().catch(() => 'no está'));
-ok('Seguimiento: un solo botón «Nota de la semana»', (await p.locator('[data-ns-btn]').count()) === 1);
+ok('Seguimiento: un solo botón «Nota de la semana»', (await p.locator('[data-nota-sem-btn]').count()) === 1);
 await p.screenshot({ path: path.join(CAPTURAS, 'nota-seguimiento.png') });
-await p.locator('[data-ns-btn]').click(); await p.locator('#ns-texto').fill('Tu cadera ya está más estable. Esta semana sube 2,5 kg en hip thrust.');
+await p.locator('[data-nota-sem-btn]').click(); await p.locator('#ns-texto').fill('Tu cadera ya está más estable. Esta semana sube 2,5 kg en hip thrust.');
 ok('cuenta las letras', (await p.locator('#ns-n').innerText()) === '69', await p.locator('#ns-n').innerText());
 ok('«Así le llega»: lo mismo que escribí, sin agregar nada', (await p.locator('#ns-asi').innerText()) === 'Tu cadera ya está más estable. Esta semana sube 2,5 kg en hip thrust.');
 await p.waitForTimeout(200); await p.screenshot({ path: path.join(CAPTURAS, 'nota-ventana.png') });
@@ -25,7 +25,7 @@ const r = await p.evaluate(() => [window.TABLAS_FALSAS.respuestas_coach || [], w
 ok('queda en su app, una sola vez', r[0].length === 1 && r[0][0].contexto === 'Nota de la semana' && /^semana:\\d{4}-\\d\\d-\\d\\d$/.test(r[0][0].nota_clave) && r[0][0].nota === null, JSON.stringify(r[0]));
 ok('le llega el aviso, como comentario del coach', r[1].length === 1 && r[1][0][1].tipo === 'coach' && r[1][0][1].title === 'Tu nota de la semana', JSON.stringify(r[1]));
 ok('queda en su historial', r[2].some(x => x.titulo === 'Nota de la semana en su app'), JSON.stringify(r[2]));
-await p.locator('[data-ns-btn]').click(); await p.waitForTimeout(500);
+await p.locator('[data-nota-sem-btn]').click(); await p.waitForTimeout(500);
 ok('la siguiente vez enseña la de esta semana', await p.locator('[data-ns-ya]').isVisible() && /Tu cadera/.test(await p.locator('[data-ns-antes]').innerText()));
 await p.locator('[data-ns-quitar]').click(); await p.waitForTimeout(500);
 ok('«Quitar de su app» la retira', (await p.evaluate(() => !!window.TABLAS_FALSAS.respuestas_coach[0].retirado_en)) && !(await p.locator('[data-ns-ya]').count()));

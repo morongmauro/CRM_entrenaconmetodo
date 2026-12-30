@@ -19,7 +19,7 @@ const primerNom = (c) => escapeHtml(String((c && c.nombre) || '').split(/\s+/)[0
 const clienteNs = async (id) => ((await db.clientes.list().catch(() => [])) || []).find(c => String(c.id) === String(id));
 
 // ── La nota ─────────────────────────────────────────────────────────────
-window.nsAbrir = async (id) => {
+window.notaSemAbrir = async (id) => {
   const c = await clienteNs(id || _selectedClienteId);
   if (!c) return toast('Elige un cliente');
   let antes = [];
@@ -39,7 +39,7 @@ window.nsEscribe = (v) => { const n = document.getElementById('ns-n'), t = docum
 window.nsQuitar = async (id, cid) => {
   const { error } = await sb.from('respuestas_coach').update({ retirado_en: new Date().toISOString() }).eq('id', id);
   if (error) return toast(/retirado_en|column|schema cache/i.test(error.message || '') ? 'Falta correr migraciones/mensajes-retirar.sql en Supabase' : 'No pude quitarla');
-  toast('Listo: ya no le sale en su app'); nsAbrir(cid);
+  toast('Listo: ya no le sale en su app'); notaSemAbrir(cid);
 };
 let enviando = false;
 // Le sale en el inicio de su app con tu foto, le llega el aviso y queda en su
@@ -179,7 +179,7 @@ document.head.appendChild(est);
 let t = null, puesto = '';
 async function poner() {
   const der = document.querySelector('.st-tabs-r');
-  if (der && _selectedClienteId && !der.querySelector('[data-ns-btn]')) der.insertAdjacentHTML('afterbegin', '<button type="button" class="st-tl" data-ns-btn onclick="nsAbrir()">Nota de la semana</button>');
+  if (der && _selectedClienteId && !der.querySelector('[data-nota-sem-btn]')) der.insertAdjacentHTML('afterbegin', '<button type="button" class="st-tl" data-nota-sem-btn onclick="notaSemAbrir()">Nota de la semana</button>');
   const tabs = document.querySelector('[data-st-tabs]'), id = String(_selectedClienteId || '');
   if (tabs && id && tabs.dataset.avDe !== id) {
     tabs.dataset.avDe = id;
