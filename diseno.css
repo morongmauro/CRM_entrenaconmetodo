@@ -573,7 +573,7 @@ body.modo-movil #app-screen > header { position: static; }
 .mv-hoja-modo, .mv-hoja-salir { display: block; width: 100%; margin-top: 12px; border: 0; border-radius: 16px; padding: 13px; font: 700 14.5px Figtree, system-ui, sans-serif; cursor: pointer; }
 .mv-hoja-modo { background: #1F1F1F; color: #fff; }
 .mv-hoja-salir { background: #F4F3EF; color: #6B6B70; margin-top: 8px; }
-.mv-pildora { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; border: 0; border-radius: 999px; padding: 10px 16px; background: #1F1F1F; color: #fff; font: 700 13px Figtree, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.2); cursor: pointer; }
+.mv-pildora { position: fixed; left: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; border: 0; border-radius: 999px; padding: 10px 16px; background: #1F1F1F; color: #fff; font: 700 13px Figtree, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.2); cursor: pointer; }
 /* Seguimiento: la lista o el cliente, uno a la vez */
 .seg-volver { display: none; }
 body.modo-movil .seg-volver { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 0 0 2px; font: 700 15px Figtree, system-ui, sans-serif; color: #2F63B0; cursor: pointer; }

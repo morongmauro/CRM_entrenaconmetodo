@@ -774,7 +774,7 @@ routes.toques = async () => {
   html body.estilo-p #view .hj .tq-t .cp-acc > .tq-sub{white-space:nowrap!important}html body.estilo-p #view .hj .tq-t [data-tq="videos"]{font-size:14px;color:#55534E;margin-top:12px}html body.estilo-p #view .hj .tq-t [data-tq="videos"] .tp-ver{display:block}html body.estilo-p #view .hj .tq-t .cp-cel > .pp-h:first-child{margin-top:12px}
   .tq-t .cm-cel{min-height:48px;display:flex;align-items:center}.tq-t [data-tq="dicho"] :is(.qt-sug,.qt-celda){padding:0;margin:0;border:0;background:none;min-width:0}.tq-t .qt-sug{min-height:48px;display:flex;flex-direction:column;justify-content:center}
   .tq-t [onclick]:not(tr){cursor:pointer}.tq-t .se-lk{padding:3px 0!important}
-  @media (max-width:1000px){
+  @media (max-width:640px){ /* solo el teléfono: en el computador, por angosta que esté la ventana, siempre es tabla */
     .tq-caja{margin:0;overflow:visible}.tq-t thead{display:none}.tq-t,.tq-t tbody{display:block;min-width:0}
     .tq-t tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;padding:18px 0;border-bottom:1px solid rgba(31,31,31,.14)}
     html body.estilo-p #view .hj .tq-t td{display:block;padding:0;border:0!important;background:none!important;position:static;box-shadow:none}
