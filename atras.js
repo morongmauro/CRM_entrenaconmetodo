@@ -104,7 +104,7 @@
   html,body{overscroll-behavior-x:none}
   .crm-atras{position:fixed;right:140px;bottom:22px;z-index:35;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;background:#1F1F1F;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
   .crm-atras[hidden]{display:none}
-  .crm-atras span{font-size:20px;line-height:1;margin-top:-2px}
+  .crm-atras>span[aria-hidden]{font-size:20px;line-height:1;margin-top:-2px}
   .crm-atras:hover{background:#000}
   #app-screen.hidden ~ .crm-atras{display:none}
   @media (max-width:760px){.crm-atras{right:auto;left:14px;bottom:calc(84px + env(safe-area-inset-bottom, 0px))}}`;

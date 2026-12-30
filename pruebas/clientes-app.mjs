@@ -25,7 +25,7 @@ ok('un nombre con símbolos no rompe la página', await p.locator('#x b b, #x bu
 await cor.locator('.ca-l').first().click(); ok('tocar un nombre abre su ficha', JSON.stringify(await p.evaluate(() => VISTOS)) === '["c0"]');
 ok('quiénes ya están: a un toque, con fecha y avisos', !/con avisos/.test(t)); await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
 ok('…y se ve completo al abrir', /con avisos/.test(await p.locator('[data-app-nueva-panel]').innerText()) && /sin avisos/.test(await p.locator('[data-app-nueva-panel]').innerText()));
-ok('los «Ver quiénes…» se ven como enlace', await p.locator('.ca-ver summary').first().evaluate(e => getComputedStyle(e).color) === 'rgb(47, 108, 196)');
+ok('los «Ver quiénes…» se ven como enlace', await p.locator('.ca-ver summary .ca-l').first().evaluate(e => getComputedStyle(e).color) === 'rgb(47, 108, 196)');
 for (const w of [1200, 390]) { await p.setViewportSize({ width: w, height: 900 }); ok(`cabe a ${w} px`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
 t = await pinta(0); ok('sin clientes no falla', /0 de 0/.test(t)); ok('sin errores', !er.length, er);
 await b.close(); console.log(mal ? `${mal} MAL` : 'todo bien'); process.exit(mal ? 1 : 0);

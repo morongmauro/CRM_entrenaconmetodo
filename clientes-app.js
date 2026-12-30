@@ -16,7 +16,7 @@
     const nombres = (l) => { const a = l.slice(0, l.length > TOPE + 1 ? TOPE : l.length), b = l.slice(a.length);
       return a.map(uno).join(', ') + (b.length ? ` y <button type="button" class="ca-l" data-ca-mas onclick="this.nextElementSibling.hidden=false;this.previousSibling.data=', ';this.remove()">${b.length} más</button><span hidden>${b.map(uno).join(', ')}</span>` : ''); };
     const grupo = (l, titulo, attrs = '', nota = '', tono = 'ca-g') => (l.length ? `<p ${attrs}><span class="${tono}">${titulo}:</span> ${nombres(l)}${nota ? `<span class="ca-nota">${nota}</span>` : ''}</p>` : '');
-    const ver = (titulo, html) => (html ? `<details class="ca-ver"><summary>${titulo}</summary>${html}</details>` : '');
+    const ver = (titulo, html) => (html ? `<details class="ca-ver"><summary><span class="ca-l" style="color:#2F6CC4 !important">${titulo}</span></summary>${html}</details>` : '');
     const fila = (attrs, titulo, n, color, cuenta, cuerpo) => `<div class="ca-f" ${attrs}><div class="ca-i"><b>${titulo}</b>
         <div class="ca-b"><span><i style="width:${total ? Math.round((n / total) * 100) : 0}%;background:${color}"></i></span><b ${cuenta}>${n} de ${total}</b></div></div>
       <div class="ca-d">${cuerpo || '<p class="ca-g">Todos al día.</p>'}</div></div>`;

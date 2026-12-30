@@ -25,7 +25,7 @@
       <p data-telefonos-resumen>${!con.length ? '<span class="ca-g">Se llena solo: cada cliente aparece la próxima vez que abra su app.</span>' : `${and.length} con Android${sam.length ? `, ${sam.length} con Samsung (${enSam} en el navegador de Samsung y ${sam.length - enSam} en otro)` : ''}. En iPhone la app siempre sale clara.`}</p>
       ${avisar.length ? `<p data-telefonos-oscura><span class="ca-n">Les puede salir oscura:</span> ${avisar.map(lk).join(', ')}</p>` : ''}
       ${con.length && faltan.length ? `<p data-telefonos-faltan class="ca-g">${faltan.length === 1 ? 'Falta 1, sale cuando vuelva' : `Faltan ${faltan.length}, salen cuando vuelvan`} a abrir su app: ${faltan.map(c => escapeHtml(c.nombre)).join(', ')}.</p>` : ''}
-      ${con.length ? `<details class="ca-ver"><summary>Ver el teléfono de cada uno (${con.length})</summary>${and.map(fila).join('')}${otros.map(fila).join('')}</details>` : ''}
+      ${con.length ? `<details class="ca-ver"><summary><span class="ca-l" style="color:#2F6CC4 !important">Ver el teléfono de cada uno (${con.length})</span></summary>${and.map(fila).join('')}${otros.map(fila).join('')}</details>` : ''}
     </div>`;
   };
 })();
