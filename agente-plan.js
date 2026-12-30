@@ -287,6 +287,9 @@ async function agpGuardar() {
     atras.push(() => (t === 'rutina_ejercicios' && vuelta.ejercicio_id ? entDb.actualizarRE(id, vuelta, { origen: 'agente', avisado: true }) : q(sb.from(t).update(vuelta).eq('id', id), que)));
   };
   const de = (t, k) => [...F[t]].filter(([, x]) => x.k === k);
+  // Lo que no depende uno de otro se guarda a la vez. Si algo falla, se espera
+  // a los demás antes de devolver todo: nada queda a medias.
+  const juntos = async (l, fn) => { const r = await Promise.allSettled(l.map(fn)), m = r.find(x => x.status === 'rejected'); if (m) throw m.reason; };
   try {
     for (const [, x] of de('fases', 'nuevo')) await poner('fases', x, 'El ciclo');
     // Copias: con la función de la base (trae circuitos y todo) y luego lo que cambió en la copia.
@@ -308,12 +311,12 @@ async function agpGuardar() {
       }
       for (const c of cop.filter(z => quiere.length && !usados.has(z.id))) await q(sb.from('rutina_ejercicios').delete().eq('id', c.id), 'Un ejercicio de la copia');
     }
-    for (const [, x] of de('rutinas', 'nuevo').filter(([, y]) => !y.copia)) await poner('rutinas', x, 'La rutina');
-    for (const [, x] of de('rutina_bloques', 'nuevo')) await poner('rutina_bloques', x, 'El circuito');
-    for (const t of ['rutina_ejercicios', 'eventos', 'rutina_extras', 'rutina_dias_quitados', 'rutina_movimientos']) for (const [id] of de(t, 'borra')) await quitar(t, id, 'No pude quitar');
+    await juntos(de('rutinas', 'nuevo').filter(([, y]) => !y.copia), ([, x]) => poner('rutinas', x, 'La rutina'));
+    await juntos(de('rutina_bloques', 'nuevo'), ([, x]) => poner('rutina_bloques', x, 'El circuito'));
+    await juntos(['rutina_ejercicios', 'eventos', 'rutina_extras', 'rutina_dias_quitados', 'rutina_movimientos'].flatMap(t => de(t, 'borra').map(([id]) => [t, id])), ([t, id]) => quitar(t, id, 'No pude quitar'));
     for (const t of ['fases', 'rutinas', 'rutina_ejercicios', 'eventos']) for (const [id, x] of de(t, 'cambio')) await cambiar(t, id, x.parche, 'No pude cambiar');
-    for (const [id, x] of de('rutina_ejercicios', 'nuevo').filter(([k]) => !deCopia.has(k))) await poner('rutina_ejercicios', x, 'Un ejercicio');
-    for (const t of ['eventos', 'rutina_movimientos', 'rutina_dias_quitados', 'rutina_extras']) for (const [, x] of de(t, 'nuevo')) await poner(t, x, 'No pude guardar');
+    await juntos(de('rutina_ejercicios', 'nuevo').filter(([k]) => !deCopia.has(k)), ([, x]) => poner('rutina_ejercicios', x, 'Un ejercicio'));
+    await juntos(['eventos', 'rutina_movimientos', 'rutina_dias_quitados', 'rutina_extras'].flatMap(t => de(t, 'nuevo').map(([, x]) => [t, x])), ([t, x]) => poner(t, x, 'No pude guardar'));
     for (const [id, { c, meta, por }] of _agp.metas) {
       const antes = { kcal: c.meta_calorias ?? null, p: c.meta_proteina_g ?? null, c: c.meta_carbos_g ?? null, g: c.meta_grasas_g ?? null };
       await agpEscribirMeta(id, meta, por, 'Cambio pedido al agente');

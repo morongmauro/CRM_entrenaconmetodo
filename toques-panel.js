@@ -43,6 +43,13 @@ function tpTemasHTML(id, temas, { largo = false } = {}) {
   const hoy = fmt.hoy();
   let R;
   try { R = qtResumen(qtEventos(qtDe(id)), hoy); } catch (e) { return ''; }
+  if (!largo) {
+    const corto = { registro: 'Registro', macros: 'Macros' };
+    return temas.map(k => {
+      const r = R[k], d = r && r.ult ? qtEntre(r.ult.fecha, hoy) : null;
+      return `<div class="tq-d tp-tema"><span>${corto[k] || (QT_NOM[k] ? QT_NOM[k].corto : k)}</span><b>${d == null ? 'nunca' : `${QT_ACC[r.ult.accion][0].toLowerCase()} ${d <= 0 ? 'hoy' : `hace ${d} d`}`}</b></div>`;
+    }).join('');
+  }
   return temas.map(k => {
     const r = R[k], nom = QT_NOM[k] ? QT_NOM[k][largo ? 'largo' : 'corto'] : k;
     const x = r && r.ult ? qtChip(r.ult.accion, ` · ${qtEntre(r.ult.fecha, hoy) <= 0 ? 'hoy' : `${qtEntre(r.ult.fecha, hoy)} d`}`) : '<span class="qt-nunca">Nunca</span>';
@@ -58,28 +65,43 @@ function tpCelda(f, tipo, D) {
   _tp.lunes = D.lunes;
   return `<div class="tp-cel" data-tp-cel="${tipo}" data-tp-id="${f.c.id}"><span class="tq-sub">Leyendo…</span></div>`;
 }
+// Lo primero de cada celda: el aro (cuánto lleva) y una frase que concluye.
+function tqAro(p, color, txt) {
+  const L = 2 * Math.PI * 21, v = Math.max(0, Math.min(1, p || 0));
+  return `<svg class="tq-aro" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#E9E6DF" stroke-width="5.5"/>${v > 0 ? `<circle cx="24" cy="24" r="21" fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${(L * v).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 24 24)"/>` : ''}<text x="24" y="28.8" text-anchor="middle" font-size="${String(txt).length > 3 ? 12 : 14}" font-weight="800" fill="#1F1F1F">${txt}</text></svg>`;
+}
+const tqTop = (aro, titulo, sub) => `<div class="tq-i">${aro}<div><b class="tq-h">${titulo}</b>${sub ? `<span class="tq-hs">${sub}</span>` : ''}</div></div>`;
+const tqDato = (nom, val, attrs = '') => `<div class="tq-d" ${attrs}><span>${nom}</span><b>${val}</b></div>`;
+const TP_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const tpDiaN = (f) => (new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7;
+const TP_VER = '<button type="button" class="tp-ver tp-gest">Gestionar</button>';
+function tpFraseEntreno(F, pct) {
+  const fal = [...new Set((F.faltaron || []).map(x => tpDiaN(x.f)))];
+  if (fal.length === 1) return `Faltó el ${TP_DIA[fal[0]]}`;
+  if (fal.length) return `Faltó ${fal.map(d => TP_DIA[d].slice(0, 3)).join(', ')}`;
+  if (!F.plan) return F.hechas ? 'Entrenó' : 'Sin rutinas aún';
+  return pct >= 1 ? 'Cumplió todo' : F.hechas ? 'Va al día' : 'Sin faltas aún';
+}
+const tpFraseComida = (dias, pct) => (!dias ? 'No ha registrado' : pct >= 1 ? 'Registra todo' : pct >= 0.8 ? 'Registra casi todo' : pct >= 0.5 ? 'Registra a medias' : 'Registra poco');
 function tpBarra(pct, color) { return `<div class="tp-bar"><i style="width:${Math.max(3, Math.min(100, pct || 0))}%;background:${color}"></i></div>`; }
 function tpCeldaEntrenoHTML(id, S) {
   if (!S) return '<span class="tq-sub">Sin datos</span>';
   const F = S.F || {}, C = S.C || {};
   const pct = F.plan ? F.hechas / F.plan : null;
   const color = pct == null ? '#B9B6AF' : pct >= 0.8 ? '#3C7BD6' : pct >= 0.5 ? '#F2C94C' : '#D9483B';
-  const sub = [C.plan ? `${C.hechos} de ${C.plan} cardio` : null, S.rpe ? `esfuerzo ${tpNum(S.rpe.prom)}` : null].filter(Boolean).join(' · ');
-  return `<div class="tp-big">${F.hechas || 0}${F.plan ? ` de ${F.plan}` : ''} <span>entrenos</span></div>${tpBarra(pct == null ? 0 : pct * 100, color)}`
-    + (sub ? `<div class="tq-sub">${sub}</div>` : '')
-    + (F.faltaron && F.faltaron.length ? `<div class="tq-sub" style="color:#B2402B">Faltó ${F.faltaron.map(x => TP_L[(new Date(x.f + 'T12:00:00Z').getUTCDay() + 6) % 7]).join(', ')}</div>` : '')
-    + tpTemasHTML(id, TP_TEMAS.entreno) + '<div class="tp-ver">Ver y gestionar ›</div>';
+  return tqTop(tqAro(pct || 0, color, `${F.hechas || 0}${F.plan ? `/${F.plan}` : ''}`), tpFraseEntreno(F, pct), F.plan || F.hechas ? `${F.hechas || 0}${F.plan ? ` de ${F.plan}` : ''} entreno${(F.plan || F.hechas) === 1 ? '' : 's'}` : '')
+    + (C.plan ? tqDato('Cardio', `${C.hechos} de ${C.plan}`) : '') + (S.rpe ? tqDato('Esfuerzo', tpNum(S.rpe.prom)) : '')
+    + tpTemasHTML(id, TP_TEMAS.entreno) + TP_VER;
 }
 function tpCeldaComidaHTML(id, S) {
   const K = S && S.K;
-  if (!K) return '<span class="tq-sub">Sin datos de su app</span>' + tpTemasHTML(id, TP_TEMAS.comida) + '<div class="tp-ver">Ver y gestionar ›</div>';
+  if (!K) return '<span class="tq-sub">Sin datos de su app</span>' + tpTemasHTML(id, TP_TEMAS.comida) + TP_VER;
   const base = K.base || 0, pctReg = base ? K.dias / base : 0;
   const color = pctReg >= 0.8 ? '#46965A' : pctReg >= 0.5 ? '#F2C94C' : '#D9483B';
   const mk = K.macros && K.macros.kcal, mp = K.macros && K.macros.p;
-  const sub = [mk ? `come ${tpPct(mk.reg)} % de su meta` : null, mp ? `proteína ${tpPct(mp.reg)} %` : null].filter(Boolean).join(' · ');
-  return `<div class="tp-big">${K.dias}${base ? ` de ${base}` : ''} <span>días registró</span></div>${tpBarra(pctReg * 100, color)}`
-    + `<div class="tq-sub">${sub || 'Sin meta para comparar'}</div>`
-    + tpTemasHTML(id, TP_TEMAS.comida) + '<div class="tp-ver">Ver y gestionar ›</div>';
+  return tqTop(tqAro(pctReg, color, `${K.dias}${base ? `/${base}` : ''}`), tpFraseComida(K.dias, pctReg), `${K.dias}${base ? ` de ${base}` : ''} día${(base || K.dias) === 1 ? '' : 's'}`)
+    + (mk || mp ? (mk ? tqDato('Su meta', `${tpPct(mk.reg)} %`, 'title="Calorías contra su meta, los días que registró"') : '') + (mp ? tqDato('Proteína', `${tpPct(mp.reg)} %`, 'title="Proteína contra su meta, los días que registró"') : '') : '<div class="tq-sub">Sin meta para comparar</div>')
+    + tpTemasHTML(id, TP_TEMAS.comida) + TP_VER;
 }
 function tpLeidasSemana(id, lunes) {
   if (typeof capLeidas !== 'function') return [];
@@ -92,9 +114,10 @@ function tpLeidasSemana(id, lunes) {
 // La celda de Aprendizaje: lo leído esta semana encima de la de cápsulas.
 function tpCeldaAprendizaje(f, D) {
   if (f.estado === 'pausa') return '<span class="tq-cero">—</span>';
-  const sem = tpLeidasSemana(f.c.id, D.lunes);
-  return `<div class="tp-big">${sem.length} <span>${sem.length === 1 ? 'cápsula leída' : 'cápsulas leídas'} ${D.actual ? 'esta semana' : 'esa semana'}</span></div>`
-    + (typeof capCelda === 'function' ? capCelda(f) : '') + '<div class="tp-ver">Ver y gestionar ›</div>';
+  const n = tpLeidasSemana(f.c.id, D.lunes).length, x = typeof capDe === 'function' && typeof _capt !== 'undefined' && !_capt.sinTabla ? capDe(f.c.id) : null;
+  const sub = `${n} ${D.actual ? 'esta semana' : 'esa semana'}`;
+  return (x && _capt.lecturas && x.total ? tqTop(tqAro(x.nLeidas / x.total, '#EE8434', x.nLeidas), `<span data-cp-total>${x.nLeidas} de ${x.total} leídas</span>`, sub) : tqTop('', `${n} leída${n === 1 ? '' : 's'}`, D.actual ? 'esta semana' : 'esa semana'))
+    + (typeof capCelda === 'function' ? capCelda(f, x) : '') + TP_VER;
 }
 
 // Llena las celdas con una sola lectura para todos (esLeerLote). Antes leía

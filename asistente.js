@@ -464,7 +464,52 @@ const ASIS_HERRAMIENTAS = {
 // =====================================================
 // EL BUCLE: pregunta → herramientas → respuesta
 // =====================================================
-async function asisLlamar(mensajes, { perfil = 'general', nivel = 'rapido', pantalla = '' } = {}) {
+// La respuesta «en vivo» (SSE): arma los mismos bloques que devuelve la API y va
+// avisando lo que se escribe y la herramienta que empieza.
+async function asisEnVivo(r, alVuelo) {
+  const lector = r.body.getReader(), deco = new TextDecoder(), msg = { content: [], usage: {} };
+  let resto = '', fin = false, fallo = null;
+  const texto = () => msg.content.filter(b => b && b.type === 'text').map(b => b.text).join('\n');
+  const une = (u) => Object.entries(u || {}).forEach(([k, v]) => { if (v != null) msg.usage[k] = v; });
+  const evento = (d) => {
+    if (d.type === 'message_start') { msg.model = d.message.model; une(d.message.usage); }
+    else if (d.type === 'content_block_start') {
+      const b = { ...d.content_block };
+      // El filtro de seguridad pasó la pregunta a otro modelo: de lo anterior solo sigue el texto.
+      if (b.type === 'fallback') { msg.content = msg.content.map(x => (x && x.type === 'text' ? x : null)); if (b.to && b.to.model) msg.model = b.to.model; }
+      if (b.type === 'tool_use') { b._json = ''; alVuelo({ herramienta: b.name, texto: texto() }); }
+      msg.content[d.index] = b;
+    } else if (d.type === 'content_block_delta') {
+      const b = msg.content[d.index], x = d.delta;
+      if (!b) return;
+      if (x.type === 'text_delta') { b.text = (b.text || '') + x.text; alVuelo({ texto: texto() }); }
+      else if (x.type === 'input_json_delta') b._json += x.partial_json;
+      else if (x.type === 'thinking_delta') b.thinking = (b.thinking || '') + x.thinking;
+      else if (x.type === 'signature_delta') b.signature = (b.signature || '') + x.signature;
+    } else if (d.type === 'message_delta') { Object.assign(msg, d.delta); une(d.usage); }
+    else if (d.type === 'message_stop') fin = true;
+    else if (d.type === 'error') fallo = (d.error && d.error.message) || 'El asistente se interrumpió';
+  };
+  for (;;) {
+    const { value, done } = await lector.read();
+    resto += done ? '\n\n' : deco.decode(value, { stream: true });
+    const partes = resto.split(/\r?\n\r?\n/); resto = partes.pop();
+    for (const p of partes) {
+      const l = p.split(/\r?\n/).filter(x => x.startsWith('data:')).map(x => x.slice(5)).join('');
+      if (l.trim()) evento(JSON.parse(l));
+    }
+    if (fallo) throw new Error(fallo);
+    if (done) break;
+  }
+  if (!fin) throw new Error('La respuesta se cortó a mitad. Vuelve a pedirlo.');
+  msg.content = msg.content.filter(b => b && b.type !== 'fallback' && !(b.type === 'text' && !b.text)).map(({ _json, ...b }) => {
+    if (b.type !== 'tool_use') return b;
+    // Cortada por el tope de largo: esa llamada está incompleta y no se ejecuta.
+    try { return { ...b, input: _json ? JSON.parse(_json) : (b.input || {}) }; } catch (e) { return null; }
+  }).filter(Boolean);
+  return msg;
+}
+async function asisLlamar(mensajes, { perfil = 'general', nivel = 'rapido', pantalla = '', alVuelo = null } = {}) {
   const r = await fetch('/api/coach-ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -473,6 +518,7 @@ async function asisLlamar(mensajes, { perfil = 'general', nivel = 'rapido', pant
       contexto: { hoy: fmt.hoy(), semana: fmt.semanaISO(), coach: _settings.nombre_coach, ...(pantalla ? { pantalla } : {}) },
       nivel,
       perfil,
+      ...(alVuelo ? { stream: true } : {}),
       // La guía que el coach escribió en Ajustes. Cada agente recibe la suya:
       // el de rutinas la de entrenamiento, el general la de alimentación
       // (que es de lo que más se le pregunta). Si está vacía no cambia nada.
@@ -481,6 +527,7 @@ async function asisLlamar(mensajes, { perfil = 'general', nivel = 'rapido', pant
         : perfil === 'rutinas' ? _settings.guia_entrenamiento : _settings.guia_alimentacion) || '',
     }),
   });
+  if (alVuelo && r.ok && /event-stream/.test(r.headers.get('content-type') || '')) return asisEnVivo(r, alVuelo);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `El asistente respondió ${r.status}`);
   return data;
@@ -506,7 +553,7 @@ async function asisEjecutar(bloque, herramientas) {
 // al servidor; el bucle de "pregunta → herramientas → respuesta" es el mismo,
 // y duplicarlo sería duplicar también cada arreglo que le hagamos.
 const ASIS_CAMBIA = /^(agregar|editar|quitar|mover|organizar|rutina_en|crear|duplicar|sustituir|proponer)_?/;
-async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }) {
+async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar, alTexto = null }) {
   const pintar = () => { try { alRepintar(); } catch (e) {} };
   const turno = estado.visible[estado.visible.length - 1];
   // Lo que cuesta ESTA pregunta (para el promedio real del selector de nivel).
@@ -517,7 +564,18 @@ async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }
   try {
 
   for (let vuelta = 0; vuelta < (perfil === 'agente' ? 14 : ASIS_MAX_VUELTAS); vuelta++) {
-    const resp = await asisLlamar(estado.mensajes, { perfil, nivel: estado.nivel, pantalla: estado.pantalla || '' });
+    // Lo que se va escribiendo se ve al momento, y el paso cambia en cuanto
+    // empieza la herramienta (no cuando termina la vuelta).
+    const previo = turno.texto || '';
+    const alVuelo = alTexto ? ({ texto, herramienta }) => {
+      if (texto) turno.texto = previo ? `${previo}\n\n${texto}` : texto;
+      if (herramienta) estado.paso = etiquetas[herramienta] || 'Buscando en tus datos';
+      alTexto();
+    } : null;
+    let resp;
+    try { resp = await asisLlamar(estado.mensajes, { perfil, nivel: estado.nivel, pantalla: estado.pantalla || '', ...(alVuelo ? { alVuelo } : {}) }); }
+    catch (e) { turno.texto = previo; throw e; }
+    turno.texto = previo;
     estado.gasto.vueltas++;
     estado.gasto.entrada += resp.usage?.input_tokens || 0;
     estado.gasto.salida += resp.usage?.output_tokens || 0;
@@ -559,6 +617,10 @@ async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }
     // Lo que el coach escribió mientras trabajaba entra aquí mismo.
     if (estado.cola && estado.cola.length) resultados.push({ type: 'text', text: `El coach añade: ${estado.cola.splice(0).join('\n')}` });
     estado.mensajes.push({ role: 'user', content: resultados });
+    // Ya dijo qué entendió y todo el cambio quedó preparado: no hace falta otra
+    // vuelta solo para repetirlo. Si algo falló o trae un aviso, sí sigue.
+    const limpio = (x) => { if (x.type !== 'tool_result' || x.is_error) return false; try { const o = JSON.parse(x.content); return !o.error && !o.aviso; } catch (e) { return false; } };
+    if (perfil === 'agente' && /Entend[ií]:/i.test(texto) && llamadas.every(l => ASIS_CAMBIA.test(l.name)) && resultados.every(limpio)) return;
     estado.paso = 'Armando la respuesta';
     pintar();
   }

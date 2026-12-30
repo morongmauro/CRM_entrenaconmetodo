@@ -224,10 +224,10 @@ function capDe(clienteId) {
 const capCuando = (f) => { if (!f) return ''; const d = tqEntre(capDia(f), fmt.hoy()); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`; };
 const CAP_TONO = { sugerida: ['#F1EFE9', '#555'], enviada: ['#FCF1CC', '#8A6400'], recordar: ['#FBE3E1', '#B3392F'], leida: ['#E3EDFB', '#2F5FA6'], respondio: ['#E2F2E6', '#2F7F45'], todas: ['#E2F2E6', '#2F7F45'] };
 
-function capCelda(f) {
+function capCelda(f, ya) {
   if (f.estado === 'pausa') return '<span class="tq-cero">—</span>';
   if (_capt.sinTabla) return `<span class="tq-sub">Falta correr ${CAP_SQL}</span>`;
-  const x = capDe(f.c.id), id = f.c.id;
+  const x = ya || capDe(f.c.id), id = f.c.id;
   const et = (t) => { const [bg, col] = CAP_TONO[x.estado]; return `<span class="pp-e" style="background:${bg};color:${col}">${t}</span>`; };
   const b = (txt, oscuro, attr, fn) => `<button type="button" class="pp-b${oscuro ? ' o' : ''}" ${attr} onclick="${fn}">${txt}</button>`;
   const enviar = (txt) => b(txt, true, 'data-cp-enviar', `capEnviar('${id}')`);
@@ -256,7 +256,7 @@ function capCelda(f) {
   h += capAccionesHTML(id);
   const conf = capConfusiones(id).slice(0, 2);
   if (conf.length) h += `<div class="pp-d" data-cp-confusion style="color:#B3392F;font-weight:700">Para hablar: ${conf.map(q => `${escapeHtml(q.err)} («${escapeHtml(capTitulo(q.cap))}»)`).join(' · ')}</div>`;
-  const lec = _capt.lecturas ? `<div class="tq-sub" data-cp-total>Leídas: ${x.nLeidas} de ${x.total}</div>` : '<div class="tq-sub">No pude leer el centro</div>';
+  const lec = _capt.lecturas ? '' : '<div class="tq-sub">No pude leer el centro</div>';
   return `<div class="cp-cel" data-cp="${id}" data-cp-estado="${x.estado}">${h}${lec}</div>`;
 }
 
@@ -399,11 +399,11 @@ function capAccionesHTML(id) {
   const { comp, dudas } = capAccionesDe(id);
   let h = '';
   const c0 = comp[0];
-  if (c0) h += `<div class="pp-d cp-acc" data-cp-compromiso><span class="cp-tag cp-ok">Se comprometió</span> «${escapeHtml(c0.compromiso)}» <span class="tq-sub">· ${capCuando(c0.compromiso_en)} · ${escapeHtml(c0.capsula_titulo || capTitulo(c0.capsula_id))}</span></div>`;
+  if (c0) h += `<div class="pp-d cp-acc" data-cp-compromiso><span class="cp-tag cp-ok">Se comprometió</span> <span class="tq-sub">${capCuando(c0.compromiso_en)}</span><div>«${escapeHtml(c0.compromiso)}»</div><span class="tq-sub">${escapeHtml(c0.capsula_titulo || capTitulo(c0.capsula_id))}</span></div>`;
   const d0 = dudas[0];
   if (d0) {
     const lista = capDudaRespondida(id, d0);
-    h += `<div class="pp-d cp-acc" data-cp-duda><span class="cp-tag ${lista ? '' : 'cp-warn'}">${lista ? 'Duda respondida' : 'No le quedó claro'}</span> «${escapeHtml(String(d0.duda).replace(/^No me quedó claro:\s*/, ''))}» <span class="tq-sub">· ${capCuando(d0.duda_en)}</span></div>`
+    h += `<div class="pp-d cp-acc" data-cp-duda><span class="cp-tag ${lista ? '' : 'cp-warn'}">${lista ? 'Duda respondida' : 'No le quedó claro'}</span> <span class="tq-sub">${capCuando(d0.duda_en)}</span><div>«${escapeHtml(String(d0.duda).replace(/^No me quedó claro:\s*/, ''))}»</div></div>`
       + (lista ? '' : `<div class="pp-bs"><button type="button" class="pp-b o" data-cp-resp-duda onclick="capResponderDuda('${id}','${d0.id}')">Responder</button></div>`);
   }
   return h;

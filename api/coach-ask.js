@@ -33,7 +33,7 @@
 import { guard } from './_guard.js';
 import { NIVELES, MODELOS_RUTINAS, ESFUERZO_RUTINAS, ESFUERZO_AGENTE, MAX_TOKENS_RUTINAS, MODELO_RESPALDO, CON_FALLBACK, resolverNivel } from './_niveles.js';
 
-export const config = { maxDuration: 60 };
+export const config = { supportsResponseStreaming: true, maxDuration: 60 };
 
 // ── Nivel de análisis ───────────────────────────────────────────────────
 // El navegador manda `nivel`: rapido | profundo | muy_profundo. Las tres
@@ -1084,6 +1084,14 @@ ALCANCE Y AHORRO
   confirmó, qué canceló. No lo menciones; úsalo.
 - «Eso», «ahí», «también», «lo mismo para…» se refieren a lo último que hablaron.
 
+RÁPIDO (el coach está esperando)
+- Si el mensaje ya trae «SU SEMANA», eso es lo que verías con revisar_calendario y ver_eventos: para
+  mover, quitar o agregar algo no lo vuelvas a leer, haz el cambio de una.
+- Cuando con las herramientas de cambio que vas a llamar quede TODO el pedido, escribe en ese mismo
+  mensaje, antes de llamarlas, tu frase «Entendí: …» (qué quiere y qué supusiste). Con eso termina el
+  turno: no la repitas después. Si todavía falta un paso, no escribas «Entendí:» hasta el último.
+- Todos los cambios que no dependen uno de otro, en un solo mensaje.
+
 COMO ASISTENTE DE DATOS
 ${SYSTEM_GENERAL}
 
@@ -1145,7 +1153,7 @@ export default async function handler(req, res) {
   if (!guard(req, res, { key: 'coach-ask', limit: 60 })) return;
 
   try {
-    const { messages, contexto, nivel, modo, perfil, guia } = req.body || {};
+    const { messages, contexto, nivel, modo, perfil, guia, stream } = req.body || {};
     // `modo` es la forma vieja de pedirlo (rápido / a fondo). Se sigue
     // aceptando para que una pestaña abierta con el código anterior no falle.
     const nivelPedido = nivel || (modo === 'a_fondo' ? 'muy_profundo' : 'rapido');
@@ -1178,6 +1186,17 @@ export default async function handler(req, res) {
       i === 0 && typeof m.content === 'string'
         ? { role: m.role, content: `${preludio}\n\n${m.content}` }
         : m);
+
+    // Punto de caché al final de la conversación: el agente da varias vueltas
+    // por pedido y cada una vuelve a mandar todo lo anterior. Así esa parte ya
+    // está leída y la vuelta empieza antes (y cuesta la décima parte).
+    const marcados = cfg.tools ? conPreludio.map((m, i) => {
+      if (i !== conPreludio.length - 1) return m;
+      const c = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : m.content.slice();
+      const u = c.length - 1;
+      if (c[u].type === 'text' ? c[u].text : c[u].type === 'tool_result') c[u] = { ...c[u], cache_control: { type: 'ephemeral' } };
+      return { role: m.role, content: c };
+    }) : conPreludio;
 
     // GUÍA FIJA DEL COACH · lo que escribió una vez en Ajustes: su método,
     // sus criterios, cómo arma él las rutinas. Va como segundo bloque de
@@ -1230,7 +1249,8 @@ ${guia.trim().slice(0, 4000)}`,
         // décima parte.
         ...(cfg.tools ? { tools: cfg.tools } : {}),
         system: [{ type: 'text', text: cfg.system, cache_control: { type: 'ephemeral' } }, ...guiaTxt],
-        messages: conPreludio,
+        messages: marcados,
+        ...(stream === true ? { stream: true } : {}),
       }),
     });
 
@@ -1250,6 +1270,18 @@ ${guia.trim().slice(0, 4000)}`,
       });
     }
 
+    // El agente la pide «en vivo»: se le pasa tal cual va llegando, para que el
+    // coach vea en qué va y lea la respuesta mientras se escribe.
+    if (stream === true && r.body) {
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      for await (const trozo of r.body) res.write(trozo);
+      return res.end();
+    }
+
     const msg = await r.json();
     // Se devuelve tal cual: el navegador necesita los bloques completos
     // (incluidos los tool_use) para poder continuar la conversación.
@@ -1264,6 +1296,7 @@ ${guia.trim().slice(0, 4000)}`,
     });
   } catch (error) {
     console.error('coach-ask error:', error);
+    if (res.headersSent) return res.end();
     return res.status(500).json({ error: 'Error interno del servidor' });
   }
 }

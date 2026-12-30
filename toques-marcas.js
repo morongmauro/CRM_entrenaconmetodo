@@ -169,7 +169,7 @@ function tmRepintar(id) {
   if (h) h.outerHTML = tmHoyHTML(f, D);
   // La sugerida de cápsulas también depende de su semana.
   const ap = document.querySelector(`[data-tq-det="${id}"] [data-tq="capsulas"]`);
-  if (ap && typeof tpCeldaAprendizaje === 'function') ap.innerHTML = tmBarraHTML(f, 'aprende', D) + tpCeldaAprendizaje(f, D);
+  if (ap && typeof tpCeldaAprendizaje === 'function') ap.innerHTML = tpCeldaAprendizaje(f, D) + tmBarraHTML(f, 'aprende', D);
 }
 if (typeof tpPintarFila === 'function') {
   const _tmPintarAntes = tpPintarFila;

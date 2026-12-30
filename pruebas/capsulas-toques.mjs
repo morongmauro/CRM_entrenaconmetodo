@@ -138,7 +138,7 @@ const est = async (p, id) => (await cel(p, id)).locator('[data-cp-estado]').getA
   await p.waitForTimeout(800);
   ok('la tabla trae la columna «Aprendizaje» (cápsulas)', /Aprendizaje/.test(await p.locator('[data-tq-tabla] thead').innerText()));
   let t = (await (await cel(p, 'c0')).innerText()).replace(/\s+/g, ' ');
-  ok(`Ana: sugerida la primera que no ha leído, Nutrición primero (${t})`, await est(p, 'c0') === 'sugerida' && /Cuánto de cada macro/.test(t) && /Leídas: 1 de 27/.test(t) && /Dejar en su app/.test(t), t);
+  ok(`Ana: sugerida la primera que no ha leído, Nutrición primero (${t})`, await est(p, 'c0') === 'sugerida' && /Cuánto de cada macro/.test(t) && /1 de 27 leídas/.test((await (await detalleDe(p, 'c0')).locator('[data-cp-total]').innerText())) && /Dejar en su app/.test(t), t);
   t = (await (await cel(p, 'c1')).innerText()).replace(/\s+/g, ' ');
   ok(`Carlos: enviada hace 4 días, la abrió y leyó la mitad → Recordar, pendiente en su app (${t})`, await est(p, 'c1') === 'recordar' && /Enviada hace 4 días · leyó 50 %/.test(t) && /Pendiente en su app/.test(t) && /Recordar/.test(t) && /Me respondió/.test(t), t);
   t = (await (await cel(p, 'c2')).innerText()).replace(/\s+/g, ' ');
@@ -238,7 +238,7 @@ const est = async (p, id) => (await cel(p, id)).locator('[data-cp-estado]').getA
   // Lo que hizo al terminar la cápsula (Sofía): compromiso y duda.
   await p.evaluate(() => routes.toques()); await p.waitForTimeout(2000);
   let tS = (await (await cel(p, 'c5')).innerText()).replace(/\s+/g, ' ');
-  ok(`Sofía: «Se comprometió» con su paso y «No le quedó claro» (${tS.slice(0, 200)})`, /Se comprometió «En Press banca: probar 62,5 kg/.test(tS) && /No le quedó claro «¿Y si no llego a 8 repeticiones\?»/.test(tS), tS);
+  ok(`Sofía: «Se comprometió» con su paso y «No le quedó claro» (${tS.slice(0, 200)})`, /Se comprometió \S.{0,14}«En Press banca: probar 62,5 kg/.test(tS) && /No le quedó claro \S.{0,14}«¿Y si no llego a 8 repeticiones\?»/.test(tS), tS);
   ok('la duda la pone en «Responder»', (await p.locator('tr[data-tq-cliente="c5"]').getAttribute('data-tq-grupo')) === 'responder');
   await (await cel(p, 'c5')).locator('[data-cp-resp-duda]').click();
   await p.locator('[data-cp-duda-modal]').waitFor();

@@ -417,7 +417,7 @@ const item = async (p, id, tipo) => { const l = (await celda(p, id)).locator(`[d
   if (process.env.FOTO) { await fila5.locator('[data-tq="subio"]').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(CAPTURAS, 'toques-columnas.png') }); }
   // La celda del ciclo lleva a sus rutinas (Entrenamiento › ese cliente).
   await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(500);
-  ok('Ciclo: dice «Ver rutinas ›»', /Ver rutinas/.test(await ciclo('c2')));
+  ok('Ciclo: dice «Ver rutinas»', /Ver rutinas/.test(await (await detalleDe(p, 'c2')).locator('[data-tq="entreno"]').innerText()));
   await (await detalleDe(p, 'c2')).locator('[data-tq-ir-rutinas]').click();
   await p.waitForTimeout(1500);
   ok('tocar el ciclo abre Entrenamiento con sus rutinas', await p.evaluate(() => _currentView === 'entrenamiento' && _ent.tab === 'clientes' && _ent.subtab === 'rutinas' && String(_ent.clienteId) === 'c2'));

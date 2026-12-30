@@ -163,7 +163,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   if (tag === 'ancho' && process.env.FOTO_TODO) { await p.setViewportSize({ width: 3300, height: 1400 }); await p.addStyleTag({ content: '[data-tq-tabla]{overflow:visible!important;width:max-content!important;max-width:none!important} .lis-tabla-caja{overflow:visible!important}' }); await p.waitForTimeout(800); await p.locator('table.tq-tabla').screenshot({ path: process.env.FOTO_TODO }); await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(500); }
   await cerrarDetalle(p); await p.locator('[data-tq-filtro="todos"]').first().click(); await p.waitForTimeout(600);
   const frio = (await (await det('c2')).innerText()).replace(/\s+/g, ' ');
-  ok(`${tag} · Lucía: «Te toca · 20 días», último toque hace 20 días, próximo hoy`, /Te toca · 20 días/.test(frio) && /hace 20 días/.test(frio) && /Próximo: hoy/.test(frio), frio);
+  ok(`${tag} · Lucía: «Te toca · 20 días», último toque hace 20 días, próximo hoy`, /Te toca · 20 días/.test(frio) && /hace 20 días/.test(frio) && /Próximo hoy/.test(frio), frio);
   await p.screenshot({ path: path.join(CAPTURAS, `toques-matriz-${tag}.png`) });
   // Filtros por estado del toque.
   await cerrarDetalle(p); await p.locator('[data-tq-chips] [data-tq-filtro="g:aldia"]').click(); await p.waitForFunction(() => document.querySelector('[data-tq-chips] [data-tq-filtro="g:aldia"].on'), null, { timeout: 10000 }).catch(() => {});

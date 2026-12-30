@@ -156,12 +156,12 @@ async function abrir(ancho, alto) {
   await detalleDe(p, 'c0');
   const ent = p.locator('[data-tq-det="c0"] [data-tq="entreno"]');
   const com = p.locator('[data-tq-det="c0"] [data-tq="comida"]');
-  await p.waitForFunction(() => { const c = document.querySelector('[data-tq-det="c0"] [data-tq="comida"]'); return c && /Ver y gestionar/.test(c.innerText); }, null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => { const c = document.querySelector('[data-tq-det="c0"] [data-tq="comida"]'); return c && /Gestionar/.test(c.innerText); }, null, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(600);
   const tE = (await ent.innerText()).replace(/\s+/g, ' ');
   const tC = (await com.innerText()).replace(/\s+/g, ' ');
-  ok(`celda Entrenamiento: entrenos de la semana (${tE})`, /2/.test(tE) && /Ver y gestionar/.test(tE), tE);
-  ok(`celda Alimentación: días registrados y proteína (${tC})`, /4/.test(tC) && /Ver y gestionar/.test(tC), tC);
+  ok(`celda Entrenamiento: entrenos de la semana (${tE})`, /2/.test(tE) && /Gestionar/.test(tE), tE);
+  ok(`celda Alimentación: días registrados y proteína (${tC})`, /4/.test(tC) && /Gestionar/.test(tC), tC);
   if (process.env.FOTO) await p.locator('[data-tq-tabla] table').screenshot({ path: path.join(CAPTURAS, 'toques-columnas.png') });
 
   await com.click();

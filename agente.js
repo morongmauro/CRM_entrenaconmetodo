@@ -111,6 +111,36 @@ window.agTeclado = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDef
 const AG_SI = /^(s[ií]+|dale|de una|ok(ay)?|listo|hazlo|conf[ií]rma(lo|los|r)?|confirmo|apl[ií]ca(lo|los|r)?|gu[aá]rdalo|perfecto|as[ií] est[aá] bien)[\s.!,]*(por favor)?[\s.!]*$/i;
 const AG_NO = /^(no|cancela(lo|r)?|descarta(lo|r)?|d[eé]jalo as[ií]|olv[ií]dalo)[\s.!]*$/i;
 
+// Para mover, quitar o agregar algo en el calendario, el agente recibe la semana
+// del cliente abierto con la pregunta: se ahorra ir a leerla antes de empezar.
+const AG_CALENDARIO = /\b(mu[eé]v|p[aá]sa|pas[aá]|cambi|quit|elimin|borr|agr[eé]g|a[ñn][aá]d|p[oó]n|sum|organi|reorgani|deja|d[eé]jal|intercambi|corr[eé])/i;
+const AG_LUGAR = /lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|semana|calendario|\bd[ií]a|ma[ñn]ana|\bhoy\b/i;
+async function agSemana(pregunta) {
+  if (_ag.alcance !== 'aqui' || !(_ag.ctx && _ag.ctx.cliente) || typeof RUT_HERRAMIENTAS === 'undefined') return '';
+  if (!AG_CALENDARIO.test(pregunta) || !AG_LUGAR.test(pregunta)) return '';
+  const leer = async () => {
+    const [s, e] = await Promise.all([RUT_HERRAMIENTAS.revisar_calendario({}), RUT_HERRAMIENTAS.ver_eventos({})]);
+    if (!s || s.error || !s.semana) return '';
+    const c = _ag.ctx.cliente;
+    return `SU SEMANA (ya leída, con lo que está por confirmar): ${JSON.stringify({ cliente: s.cliente, ciclo: s.fase, semana: s.semana, eventos: (e && e.eventos) || [], lesion_actual: c.lesion_actual || null, restricciones: c.restricciones_lesiones || null })}`;
+  };
+  // Si la red está lenta no se espera: el agente la lee él mismo.
+  try { return await Promise.race([leer(), new Promise(z => setTimeout(() => z(''), 2500))]); } catch (e) { return ''; }
+}
+// Lo que se va escribiendo: solo se repinta la conversación, no todo el panel.
+let _agV = 0;
+function agVuelo() {
+  if (_agV) return;
+  _agV = setTimeout(() => {
+    _agV = 0;
+    const hilo = document.getElementById('ag-hilo');
+    if (!hilo || !_ag.abierto) return;
+    const abajo = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 80;
+    hilo.innerHTML = agHiloHTML();
+    if (abajo) hilo.scrollTop = hilo.scrollHeight;
+  }, 60);
+}
+
 window.agPreguntar = async (texto) => {
   const input = document.getElementById('ag-input');
   const pregunta = String(texto ?? (input ? input.value : '')).trim();
@@ -136,22 +166,31 @@ window.agPreguntar = async (texto) => {
     if (_agp.lineas.length) avisos.push(`Siguen SIN confirmar: ${_agp.lineas.map(l => l.descripcion).join('; ')}. Lo nuevo se suma a eso.`);
     _agp.nota = '';
   }
+  ch.visible.push({ rol: 'coach', texto: pregunta });
+  ch.visible.push({ rol: 'asistente', texto: '', herramientas: [] });
+  agPrestar();
+  agPintar();
+  const semana = await agSemana(pregunta);
+  if (semana && semana !== ch.semana) { avisos.push(semana); ch.semana = semana; }
   // Una conversación muy larga se recorta por el principio (en una pregunta
   // del coach, para no partir una respuesta).
   while (ch.mensajes.length > 24 || JSON.stringify(ch.mensajes).length > 170000) {
     const k = ch.mensajes.findIndex((m, i) => i > 0 && m.role === 'user' && typeof m.content === 'string');
+    ch.semana = null;
     if (k < 0) { ch.mensajes = []; break; }
     ch.mensajes.splice(0, k); ch.pantalla = agPantalla(_ag.ctx, _ag.alcance);
   }
-  ch.mensajes.push({ role: 'user', content: avisos.length ? `(Del CRM: ${avisos.join(' ')})\n\n${pregunta}` : pregunta });
-  ch.visible.push({ rol: 'coach', texto: pregunta });
-  ch.visible.push({ rol: 'asistente', texto: '', herramientas: [] });
+  const mensaje = avisos.length ? `(Del CRM: ${avisos.join(' ')})\n\n${pregunta}` : pregunta;
+  // El último turno terminó en un cambio preparado: la pregunta va en ese mismo mensaje.
+  const ultimo = ch.mensajes[ch.mensajes.length - 1];
+  if (ultimo && ultimo.role === 'user' && Array.isArray(ultimo.content)) ultimo.content.push({ type: 'text', text: mensaje });
+  else ch.mensajes.push({ role: 'user', content: mensaje });
   agPrestar();
   agPintar();
   const turno = ch.visible[ch.visible.length - 1];
   ch.secuencial = _ag.alcance === 'todo';
   try {
-    await asisMotor(ch, { perfil: 'agente', herramientas: agHerramientas(), etiquetas: agEtiquetas(), alRepintar: agPintar });
+    await asisMotor(ch, { perfil: 'agente', herramientas: agHerramientas(), etiquetas: agEtiquetas(), alRepintar: agPintar, alTexto: agVuelo });
   } catch (e) {
     ch.error = (e && e.message) || String(e); turno.texto = turno.texto || '';
     // Sin respuesta, la pregunta no se queda suelta en la conversación.
