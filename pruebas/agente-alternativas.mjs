@@ -1,7 +1,7 @@
 // Agente de rutinas · alternativas y variantes (con el modelo simulado):
 //   · desde «Alternativas» → «Que el asistente elija»: busca en la galería,
 //     muestra tarjetas para elegir; tocar una deja propuesta la sustitución
-//     en el mismo renglón y «Aplicar todo» la guarda con su prescripción;
+//     en el mismo renglón y «Confirmar» la guarda con su prescripción;
 //   · botón «Sin peso»: pide la variante con el nivel Profundo, muestra la
 //     rutina completa y «Guardar como rutina nueva» la copia a la biblioteca
 //     con los cambios, sin tocar la original; «Reemplazar» cambia la actual.
@@ -138,7 +138,7 @@ await p.locator('#rut-panel [data-rut-opciones] .rut-op').nth(1).locator('[data-
 await p.waitForTimeout(300);
 ok('elegir una deja propuesta la sustitución (una sola)', await p.evaluate(() => _rut.propuestas.length === 1 && /Cambiar .* por /.test(_rut.propuestas[0].descripcion)));
 ok('y las otras tarjetas quedan apagadas', await p.locator('#rut-panel .rut-op.apagada').count() === 2 && await p.locator('#rut-panel .rut-op.elegida').count() === 1);
-await p.locator('#rut-panel button:has-text("Aplicar todo")').click();
+await p.locator('#rut-panel [data-agp-confirmar]').click();
 await p.waitForTimeout(800);
 const despues = await p.evaluate((id) => ({ ...TABLAS_FALSAS.rutina_ejercicios.find(x => x.id === id) }), re.id);
 const elegido = await p.evaluate((n) => (_ent.ejercicios || []).find(e => entNombres(e).grande === n)?.id, guion.alts[1].ejercicio);
@@ -172,7 +172,7 @@ const nRutinas = await p.evaluate(() => TABLAS_FALSAS.rutinas.length);
 const original = await p.evaluate((rid) => TABLAS_FALSAS.rutina_ejercicios.filter(x => x.rutina_id === rid).map(x => x.ejercicio_id + '|' + x.reps).join(','), rut.id);
 await p.locator('#rut-panel [data-rut-nueva]').click(); await p.waitForTimeout(200);
 ok('«Guardar como rutina nueva» queda propuesto', await p.evaluate(() => _rut.propuestas.length === 1 && /biblioteca/.test(_rut.propuestas[0].descripcion)));
-await p.locator('#rut-panel button:has-text("Aplicar todo")').click(); await p.waitForTimeout(900);
+await p.locator('#rut-panel [data-agp-confirmar]').click(); await p.waitForTimeout(900);
 const nueva = await p.evaluate(() => { const T = TABLAS_FALSAS, r = T.rutinas.at(-1); return { nombre: r.nombre, fase: r.fase_id, cliente: r.cliente_id, ejs: T.rutina_ejercicios.filter(x => x.rutina_id === r.id).map(x => ({ ej: x.ejercicio_id, reps: x.reps, orden: x.orden })) }; });
 ok('al aplicar: hay una rutina nueva «Push · sin peso» en la biblioteca, con el cambio', (await p.evaluate(() => TABLAS_FALSAS.rutinas.length)) === nRutinas + 1 && nueva.nombre === 'Push · sin peso' && !nueva.fase && !nueva.cliente && nueva.ejs.length === ejs.length && nueva.ejs.find(x => x.orden === pos1.orden && x.ej !== pos1.ejercicio_id)?.reps === '15', JSON.stringify(nueva).slice(0, 300));
 ok('y la rutina del cliente quedó igual', await p.evaluate((rid) => TABLAS_FALSAS.rutina_ejercicios.filter(x => x.rutina_id === rid).map(x => x.ejercicio_id + '|' + x.reps).join(','), rut.id) === original);
@@ -181,7 +181,7 @@ await p.evaluate(() => rutLimpiar()); pedidos.length = 0;
 await p.locator('#rut-panel [data-variante="sin_peso"]').click();
 await p.waitForFunction(() => document.querySelector('#rut-panel [data-rut-variante]'), null, { timeout: 8000 }).catch(() => {});
 await p.locator('#rut-panel [data-rut-reemplazar]').click(); await p.waitForTimeout(200);
-await p.locator('#rut-panel button:has-text("Aplicar todo")').click(); await p.waitForTimeout(900);
+await p.locator('#rut-panel [data-agp-confirmar]').click(); await p.waitForTimeout(900);
 const fila = await p.evaluate((o) => TABLAS_FALSAS.rutina_ejercicios.find(x => x.rutina_id === o.rid && x.orden === o.orden), { rid: rut.id, orden: pos1.orden });
 ok('«Reemplazar la actual» cambia ese renglón de la rutina del cliente (y nada más)', fila.ejercicio_id !== pos1.ejercicio_id && fila.reps === '15'
   && (await p.evaluate((rid) => TABLAS_FALSAS.rutinas.filter(r => r.nombre === 'Push · sin peso').length)) === 1);

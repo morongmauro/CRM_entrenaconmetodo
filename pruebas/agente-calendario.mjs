@@ -38,8 +38,11 @@ const ctx = vm.createContext({
   rutSinCliente: (n) => ({ error: `No encontré a "${n}".` }),
   rutContexto: async () => ({ fase, rutinas }),
   rutBuscarRutina: (rr, texto) => rr.find(x => x.nombre.toLowerCase().includes(String(texto).toLowerCase())),
-  entDb: { actualizarRutina: async (id, row) => { guardado = { id, row }; } },
+  rutDb: { actualizarRutina: async (id, row) => { guardado = { id, row }; } },
   rutPintar: () => {},
+  rutFaltaColumnaBloque: () => null,
+  // El borrador va en agente-plan.js (pruebas/agente-plan.mjs): aquí solo se guarda lo propuesto.
+  rutProponer: async (descripcion, detalle, aplicar) => { ctx._rut.propuestas.push({ descripcion, detalle, aplicar }); return { estado: 'PROPUESTO — todavía NO está guardado' }; },
 });
 
 vm.runInContext(
@@ -49,7 +52,6 @@ vm.runInContext(
   + trozo("const rutOrdenDias =", "\n") + '\n'
   + trozo('const rutDiasTexto =', "\n") + '\n'
   + trozo('function rutDias(txt) {', '\n  return { ok: true, dias: dias.sort(rutOrdenDias) };\n}') + '\n'
-  + trozo('function rutProponer(', '\n}') + '\n'
   + 'const HERR = {\n' + trozo('  async editar_rutina(', '\n  },') + '\n};\n'
   + 'globalThis.editarRutina = HERR.editar_rutina;',
   ctx,

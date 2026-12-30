@@ -134,7 +134,7 @@ for (const [tag, ancho, alto] of [['ancho', 1600, 1000], ['telefono', 390, 844]]
   ok(`${tag} · «esta» = la rutina abierta → queda propuesto`, /PROPUESTO/.test(res2), res2.slice(0, 200));
   ok(`${tag} · tarjeta de cambios sin aplicar`, await p.locator('#rut-panel .rut-propuesta').count() === 1);
   ok(`${tag} · los mismos pedidos llevan el mismo contexto (no cambia la caché)`, pedidos.every(x => x.contexto?.pantalla === pedidos[0].contexto?.pantalla));
-  await p.click('#rut-panel button:has-text("Aplicar todo")');
+  await p.click('#rut-panel [data-agp-confirmar]');
   await p.waitForFunction((n) => _ent.rutina && _ent.rutina.ejercicios.length === n + 1, antes, { timeout: 8000 }).catch(() => {});
   ok(`${tag} · aplicado: la rutina tiene el ejercicio nuevo`, await p.evaluate((id) => _ent.rutina.ejercicios.some(x => x.ejercicio_id === id), nuevo.id));
   ok(`${tag} · y sigues en el constructor, con el agente`, await p.locator('#cons-rutina').count() === 1 && await p.locator('#asi-panel #rut-panel .rut-caja').count() === 1);

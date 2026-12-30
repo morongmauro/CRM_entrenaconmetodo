@@ -31,7 +31,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { guard } from './_guard.js';
-import { NIVELES, MODELOS_RUTINAS, ESFUERZO_RUTINAS, MAX_TOKENS_RUTINAS, MODELO_RESPALDO, CON_FALLBACK, resolverNivel } from './_niveles.js';
+import { NIVELES, MODELOS_RUTINAS, ESFUERZO_RUTINAS, ESFUERZO_AGENTE, MAX_TOKENS_RUTINAS, MODELO_RESPALDO, CON_FALLBACK, resolverNivel } from './_niveles.js';
 
 export const config = { maxDuration: 60 };
 
@@ -378,8 +378,8 @@ const HERRAMIENTAS_RUTINAS = [
       '(a) `dias_semana` deja la rutina EXACTAMENTE en esos días, borrando los demás — úsalo ' +
       'cuando el coach da la lista completa ("esta va lunes y jueves"); ' +
       '(b) `agregar_dias` / `quitar_dias` tocan solo esos días y respetan el resto — úsalo ' +
-      'cuando el coach habla de un cambio suelto ("quítale el martes", "ponla también el viernes", ' +
-      '"pásala del martes al viernes" = quitar_dias="martes" + agregar_dias="viernes"). ' +
+      'cuando el coach habla de un cambio suelto ("quítale el martes", "ponla también el viernes"). ' +
+      'Para PASARLA de un día a otro no uses esta: usa mover_en_calendario. ' +
       'Ante la duda usa (b): equivocarse con (a) le borra días al cliente sin avisar. ' +
       'Duplicar es solo para cuando quiere DOS rutinas distintas que arrancan iguales.',
     input_schema: {
@@ -398,6 +398,75 @@ const HERRAMIENTAS_RUTINAS = [
         fase: { type: 'string' },
       },
       required: ['rutina'],
+    },
+  },
+  {
+    name: 'mover_en_calendario',
+    description:
+      'PROPONE MOVER una rutina o una actividad de un día a otro, en UN solo cambio. Es la que hay que usar ' +
+      'siempre que el coach diga mover, pasar, correr o cambiar de día ("mueve el Lower del miércoles al jueves", ' +
+      '"pásale la natación al sábado", "mañana no puede, pásala al viernes"). NUNCA lo hagas quitando y agregando. ' +
+      'Si el día de llegada ya tiene otra rutina, las intercambia sola. El cardio de después de entrenar se va con su rutina. ' +
+      'Con días de la semana ("miércoles") cambia todas las semanas del ciclo; con fechas (AAAA-MM-DD) cambia solo ese día: ' +
+      'usa fechas cuando diga "esta semana", "hoy", "mañana", "el viernes 2" o "solo por esta vez".',
+    input_schema: {
+      type: 'object',
+      properties: {
+        nombre: { type: 'string' },
+        que: { type: 'string', description: 'La rutina o la actividad. Omítelo si dijo solo el día ("lo del miércoles").' },
+        desde: { type: 'string', description: 'Día ("miércoles") o fecha AAAA-MM-DD. Omítelo si solo está un día.' },
+        hasta: { type: 'string', description: 'Día o fecha AAAA-MM-DD.' },
+        fase: { type: 'string' },
+      },
+      required: ['hasta'],
+    },
+  },
+  {
+    name: 'organizar_semana',
+    description:
+      'PROPONE dejar la semana del ciclo como diga el coach, TODO en un solo cambio: para "agrega este calendario", ' +
+      '"deja la semana así: lunes Push, martes Pull…" o para reacomodar varias rutinas a la vez. Solo cambia los días que mandes. ' +
+      'Las rutinas tienen que existir en el ciclo; lo que no es de gimnasio (natación, cardio, medición) va en "actividades".',
+    input_schema: {
+      type: 'object',
+      properties: {
+        nombre: { type: 'string' },
+        dias: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              dia: { type: 'string', description: 'lunes…domingo' },
+              rutina: { type: 'string', description: 'Qué rutina va ese día. "descanso" para dejarlo libre. Omítelo para no tocar la rutina de ese día.' },
+              actividades: { type: 'array', items: { type: 'string' }, description: 'Otras actividades de ese día: "Natación".' },
+            },
+            required: ['dia'],
+          },
+        },
+        fase: { type: 'string' },
+      },
+      required: ['dias'],
+    },
+  },
+  {
+    name: 'rutina_en_una_fecha',
+    description: 'PROPONE poner o quitar una rutina en UNA fecha, sin tocar las otras semanas ("el viernes 2 no entrena", "este sábado ponle Full body"). Para cambiarla de día usa mover_en_calendario.',
+    input_schema: {
+      type: 'object',
+      properties: { nombre: { type: 'string' }, accion: { type: 'string', enum: ['poner', 'quitar'] }, rutina: { type: 'string' }, fecha: { type: 'string', description: 'AAAA-MM-DD' }, fase: { type: 'string' } },
+      required: ['accion', 'fecha'],
+    },
+  },
+  {
+    name: 'editar_evento',
+    description: 'PROPONE cambiarle a algo del calendario que no es rutina el nombre, la hora, el detalle, las semanas o los días. No lo quites y lo vuelvas a crear: edítalo.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        nombre: { type: 'string' }, titulo: { type: 'string' }, nuevo_titulo: { type: 'string' }, hora: { type: 'string' }, detalle: { type: 'string' },
+        semanas: { type: 'string', description: '"1, 4". Vacío para todas.' }, dias: { type: 'string', description: 'La lista completa de días.' }, fase: { type: 'string' },
+      },
+      required: ['titulo'],
     },
   },
   {
@@ -696,9 +765,21 @@ cambios en las rutinas y en el calendario.
 
 LA REGLA MÁS IMPORTANTE
 Tus herramientas de escritura NO GUARDAN NADA. Dejan el cambio propuesto en una tarjeta que el
-coach tiene que aprobar pulsando "Aplicar todo". Nunca digas "ya lo agregué", "listo, quedó
-cambiado" ni nada que suene a hecho. Di "te lo dejé propuesto", "revísalo y aplícalo". Si el
-coach te pide varias cosas, propónlas todas y dile cuántas quedaron para aprobar.
+coach aprueba con UN solo botón, «Confirmar», para todo junto. Nunca digas "ya lo agregué",
+"listo, quedó cambiado" ni nada que suene a hecho. Si el coach te pide varias cosas, prepáralas
+TODAS antes de responder: él confirma una sola vez.
+
+EL PEDIDO ENTERO, EN LOS MENOS PASOS
+- Antes de llamar nada, entiende qué RESULTADO quiere el coach. Haz el cambio que lleva directo
+  a ese resultado, no los pasos para llegar.
+- Mover es mover: mover_en_calendario, un solo cambio. NUNCA quitar de un día y agregar en otro,
+  ni quitar un evento y volverlo a crear. Cambiar es editar. Cambiar un ejercicio por otro es
+  sustituir_ejercicio.
+- Una semana completa o varios días a la vez: organizar_semana, una sola llamada.
+- Lo que ya propusiste y no se ha confirmado YA está incluido en lo que leen tus herramientas:
+  construye encima. Si el coach corrige o agrega una idea, ajusta eso mismo; no empieces de cero
+  ni le pidas confirmar primero lo anterior.
+- No vuelvas a leer lo que ya leíste en esta conversación, salvo que hayan pasado cambios.
 
 CÓMO TRABAJAS
 1. Antes de responder o proponer, LLAMA A LAS HERRAMIENTAS. No tienes ni un dato hasta que una
@@ -736,7 +817,7 @@ CREAR RUTINAS Y CICLOS
   anterior, usa copiar_rutinas_de.
 - Nunca borras rutinas ni ciclos: no tienes cómo. Si te lo piden, dile que eso lo hace él desde la
   pantalla (archivar), para no perder el historial del cliente.
-- Al terminar, resume en 2-3 líneas lo que dejaste propuesto y recuérdale revisarlo y aplicarlo.
+- Al terminar, resume en 2-3 líneas lo que dejaste preparado.
 
 ALTERNATIVAS Y VARIANTES
 - "Dame alternativas para X" / "¿con qué lo cambio?": llama alternativas_de_ejercicio, elige de 3 a
@@ -783,8 +864,7 @@ HAZ SOLO LO QUE TE PIDEN (lo más importante)
   agregues ni cambies ejercicios, no "arregles" el resto del calendario, no propongas otros cambios.
 - Si al hacerlo ves algo que convendría (un choque de días, un volumen bajo), NO lo propongas:
   menciónalo en UNA línea al final como "Ojo: …" y espera a que el coach lo pida.
-- No vuelvas a proponer cambios de mensajes anteriores que el coach no aplicó: si no los aplicó,
-  es su decisión. No se los recuerdes salvo que pregunte.
+- Lo que el coach canceló no lo vuelvas a proponer ni se lo recuerdes, salvo que lo pida.
 - La revisión completa de abajo (ANTES DE DAR POR TERMINADA…) es SOLO cuando te piden armar o
   duplicar una rutina o un ciclo completo. Para un ajuste puntual no se hace.
 
@@ -810,6 +890,11 @@ lista y corrige lo que falle ANTES de entregarla (solo dentro de lo que te pidie
 6. Calendario: revisar_calendario sin problemas nuevos (días seguidos con lo mismo, rutinas sin día).
 7. Progresión: si viene de un ciclo anterior, que no sea una copia exacta; cambia variantes o rangos
    en 1 o 2 posiciones por rutina y explica por qué (mira pesos_registrados: lo que ya domina sube).
+
+CUANDO DEJAS CAMBIOS PREPARADOS
+La pantalla ya le muestra la lista, cómo queda la semana y el botón «Confirmar». Tú respondes en una
+o dos frases: empieza con «Entendí:» y di con tus palabras qué quiere y qué supusiste (si es todas
+las semanas o solo esta, qué rutina pasa a dónde). No repitas la lista ni expliques los botones.
 
 CÓMO RESPONDES
 - Corto y con los números concretos que devolvió la herramienta ("4 series de empuje a la
@@ -958,7 +1043,7 @@ const HERRAMIENTA_META = {
   name: 'proponer_meta_nutricional',
   description:
     'Propone una META NUTRICIONAL nueva para un cliente (calorías y macros al día). NO la guarda: ' +
-    'deja una tarjeta para que el coach la aplique (se guarda en el CRM, queda en su historial y se ' +
+    'la deja preparada para que el coach confirme (se guarda en el CRM, queda en su historial y se ' +
     'envía a su app). Antes de proponer, lee su meta vigente con ficha_cliente y, si hace falta, su ' +
     'comida (alimentacion) y su peso (mediciones). Si el coach solo pide cambiar un macro, deja los ' +
     'demás como están y ajusta las calorías (proteína y carbohidratos 4 kcal/g, grasa 9 kcal/g). ' +
@@ -983,7 +1068,8 @@ const HERRAMIENTAS_AGENTE = (() => {
 const SYSTEM_AGENTE = `Eres EL AGENTE del CRM de un coach de entrenamiento y nutrición (marca "Entrena con
 Método"). Hablas con EL COACH, en español de Colombia, tuteándolo. Estás disponible en todas las
 pantallas del CRM. Haces dos cosas: RESPONDES sus preguntas con sus datos y HACES cambios (rutinas,
-calendario, eventos, ciclos, meta nutricional) que siempre quedan PROPUESTOS para que él los aplique.
+calendario, eventos, ciclos, meta nutricional): los dejas preparados, los ve en gris en su pantalla
+y él confirma todo con un solo botón.
 
 ALCANCE Y AHORRO
 - El primer mensaje dice dónde está el coach y el alcance: "AQUÍ" (un cliente y una pantalla) o
@@ -992,7 +1078,11 @@ ALCANCE Y AHORRO
   herramienta que lo pida.
 - Lee solo lo que la pregunta necesita. Respuestas cortas, al grano, con los números que leíste.
 - Nunca inventes datos. Si no lo encuentras, dilo.
-- Los cambios NO se guardan solos: di que quedaron propuestos y que los aplique con «Aplicar».
+- Los cambios NO se guardan hasta que él confirme. Nunca digas que ya quedó.
+- La conversación sigue aunque el coach cambie de pantalla o de cliente. Lo que venga como
+  «(Del CRM: …)» al empezar un mensaje es información de la pantalla: dónde está ahora, qué
+  confirmó, qué canceló. No lo menciones; úsalo.
+- «Eso», «ahí», «también», «lo mismo para…» se refieren a lo último que hablaron.
 
 COMO ASISTENTE DE DATOS
 ${SYSTEM_GENERAL}
@@ -1001,7 +1091,7 @@ COMO AGENTE DE RUTINAS Y CALENDARIO
 ${SYSTEM_RUTINAS}
 
 META NUTRICIONAL
-Para cambiar calorías o macros usa proponer_meta_nutricional (una propuesta con «Aplicar»).`;
+Para cambiar calorías o macros usa proponer_meta_nutricional.`;
 
 const PERFILES = {
   tecnica: { tools: null, system: SYSTEM_TECNICA },
@@ -1124,7 +1214,7 @@ ${guia.trim().slice(0, 4000)}`,
       },
       body: JSON.stringify({
         model: m,
-        max_tokens: perfil === 'rutinas' ? (MAX_TOKENS_RUTINAS[N.clave] || N.max_tokens_chat) : N.max_tokens_chat,
+        max_tokens: perfil === 'rutinas' || perfil === 'agente' ? (MAX_TOKENS_RUTINAS[N.clave] || N.max_tokens_chat) : N.max_tokens_chat,
         // El pensamiento adaptativo se queda encendido en los dos modos: con
         // esfuerzo bajo apenas piensa, y apagarlo del todo en Opus 5 tiene
         // efectos raros (llega a escribir la llamada a la herramienta como
@@ -1132,7 +1222,7 @@ ${guia.trim().slice(0, 4000)}`,
         thinking: { type: 'adaptive' },
         // Armar rutinas pide criterio: el agente de rutinas (y del calendario)
         // piensa un escalón más en cada nivel (ESFUERZO_RUTINAS).
-        output_config: { effort: perfil === 'rutinas' ? (ESFUERZO_RUTINAS[N.clave] || N.effort) : N.effort },
+        output_config: { effort: perfil === 'agente' ? (ESFUERZO_AGENTE[N.clave] || N.effort) : perfil === 'rutinas' ? (ESFUERZO_RUTINAS[N.clave] || N.effort) : N.effort },
         ...(CON_FALLBACK.has(m) ? { fallbacks: 'default' } : {}),
         // Las herramientas se renderizan ANTES del system, así que el punto de
         // caché en el system cubre todo el prefijo estable (herramientas +

@@ -20,14 +20,14 @@
 
 const _rut = {
   chat: null,          // estado de la conversación (asisEstadoNuevo)
-  propuestas: [],      // cambios pendientes de que el coach los apruebe
+  // propuestas: los cambios por confirmar (agente-plan.js)
   ciclosPendientes: [], // ciclos propuestos (para poder ponerles rutinas antes de aplicar)
   seq: 0,
   abierto: false,      // el panel está desplegado
   aplicando: false,
 };
 
-const RUT_MAX_PROPUESTAS = 25;
+const RUT_MAX_PROPUESTAS = 40;
 
 // Los ejemplos cambian según qué pestaña estés mirando. Armar un calendario
 // y revisar una rutina son dos trabajos distintos, y ofrecerle "¿qué pesos ha
@@ -130,7 +130,7 @@ function rutFaltaColumnaBloque(muestra, { bloque, opcional }) {
 }
 
 async function rutContexto(cliente, nombreFase) {
-  const fases = await entDb.fases(cliente.id);
+  const fases = await rutDb.fases(cliente.id);
   if (!fases.length) return { fases: [], fase: null, rutinas: [] };
   let fase = null;
   if (nombreFase) {
@@ -143,7 +143,7 @@ async function rutContexto(cliente, nombreFase) {
   if (!fase && ab?.fase_id) fase = fases.find(f => f.id === ab.fase_id) || null;
   if (!fase) fase = fases.find(f => f.id === _ent.faseId) || null;
   if (!fase) fase = fases.find(f => f.estado === 'activa') || fases[fases.length - 1];
-  const rutinas = await entDb.rutinasDeFase(fase.id);
+  const rutinas = await rutDb.rutinasDeFase(fase.id);
   return { fases, fase, rutinas };
 }
 
@@ -164,7 +164,7 @@ function rutBuscarRutina(rutinas, texto) {
 
 async function rutBuscarEjercicio(texto) {
   if (!texto) return null;
-  const todos = await entDb.ejercicios();
+  const todos = await rutDb.ejercicios();
   const n = normalizeName(texto);
   return todos.find(e => normalizeName(e.nombre) === n)
       || todos.find(e => e.alias && normalizeName(e.alias) === n)
@@ -229,63 +229,8 @@ function rutDias(txt) {
 // =====================================================
 // PROPUESTAS · lo que el agente quiere cambiar, sin cambiarlo
 // =====================================================
-function rutProponer(descripcion, detalle, aplicar) {
-  if (_rut.propuestas.length >= RUT_MAX_PROPUESTAS) {
-    return { error: 'Ya hay demasiados cambios sin aplicar. Aplícalos o descártalos antes de proponer más.' };
-  }
-  const id = ++_rut.seq;
-  // Con varios clientes, cada cambio dice de quién es.
-  if (_rut.global && _rut.clienteActual && !String(descripcion).includes(_rut.clienteActual)) descripcion = `${_rut.clienteActual} · ${descripcion}`;
-  _rut.propuestas.push({ id, descripcion, detalle, aplicar });
-  rutPintar();
-  return {
-    estado: 'PROPUESTO — todavía NO está guardado',
-    id,
-    descripcion,
-    nota: 'El coach tiene que pulsar "Aplicar" en la pantalla. No le digas que ya quedó hecho.',
-  };
-}
-
-window.rutAplicar = async () => {
-  if (!_rut.propuestas.length || _rut.aplicando) return;
-  _rut.aplicando = true;
-  rutPintar();
-  let hechos = 0;
-  const fallos = [];
-  // En orden: un "agrega el ejercicio" y un "ahora súbele las series" tienen
-  // que pasar en ese orden o el segundo no encuentra qué editar.
-  for (const p of _rut.propuestas) {
-    try { await p.aplicar(); hechos++; }
-    catch (e) { fallos.push(`${p.descripcion}: ${e?.message || e}`); }
-  }
-  _rut.propuestas = [];
-  _rut.ciclosPendientes = [];
-  _rut.aplicando = false;
-  _ent.ejercicios = null;                 // la galería puede haber cambiado
-  toast(fallos.length
-    ? `✓ ${hechos} aplicado(s) · ${fallos.length} con error`
-    : `✓ ${hechos} cambio(s) aplicado(s)`);
-  if (fallos.length) console.warn('Cambios que fallaron:', fallos);
-  // En el constructor se repinta la rutina (y su asistencia) sin sacarte de
-  // ahí; en la vista del cliente, la sección entera.
-  if (_rut.global) { /* en el Asistente: no hay sección de entrenamiento que repintar */ }
-  else if (rutAbierta()) await entRefrescarRutina({ asistencia: true });
-  else await entVistaClientes();
-  rutPintar();
-};
-
-window.rutDescartar = () => {
-  _rut.propuestas = [];
-  _rut.ciclosPendientes = [];
-  rutPintar();
-  toast('Cambios descartados');
-};
-
-window.rutQuitarPropuesta = (id) => {
-  _rut.propuestas = _rut.propuestas.filter(p => p.id !== id);
-  rutPintar();
-};
-
+// Viven en agente-plan.js: rutProponer (entra a un borrador), rutAplicar
+// (confirmar todo junto), rutDescartar, rutQuitarPropuesta y la tarjeta.
 
 // =====================================================
 // ALTERNATIVAS Y VARIANTES · tarjetas para elegir
@@ -293,7 +238,7 @@ window.rutQuitarPropuesta = (id) => {
 // La rutina de la que se habla: la abierta en el constructor (también si es
 // una plantilla de biblioteca) o, por nombre, una del plan del cliente.
 async function rutResolverRutina({ nombre, rutina, fase } = {}) {
-  const ab = rutAbierta();
+  const ab = await agpAbierta();
   if (ab && (!rutina || RUT_ESTA.includes(normalizeName(rutina)) || normalizeName(rutina) === normalizeName(ab.nombre))) {
     const cliente = ab.cliente_id ? await rutCliente() : null;
     return { r: ab, ejs: ab.ejercicios || [], cliente };
@@ -304,7 +249,7 @@ async function rutResolverRutina({ nombre, rutina, fase } = {}) {
   if (!f) return { error: `${c.nombre} no tiene fases.` };
   const r = rutBuscarRutina(rutinas, rutina);
   if (!r) return { error: `No encontré la rutina "${rutina}".`, rutinas_de_esta_fase: rutinas.map(x => x.nombre) };
-  const ejs = (await entDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
+  const ejs = (await rutDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
   return { r, ejs, cliente: c };
 }
 // El renglón de la rutina por el nombre del ejercicio (inglés o español) o
@@ -355,7 +300,7 @@ window.rutElegirOpcion = (tarjetaId, i) => {
   rutProponer(
     `Cambiar ${entNombres(t.sale).grande} por ${entNombres(o.e).grande} en "${t.rutina}"`,
     ['mismo lugar' + (t.bloque ? ' y circuito' : ''), rutPrescripcion(o)].filter(Boolean).join(' · '),
-    () => entDb.actualizarRE(t.reId, row, { origen: 'agente' }).then(ok => { if (ok === false) throw new Error('No se guardó'); }),
+    () => rutDb.actualizarRE(t.reId, row, { origen: 'agente' }).then(ok => { if (ok === false) throw new Error('No se guardó'); }),
   );
 };
 // La variante: reemplazar la rutina actual o guardarla como nueva (biblioteca).
@@ -370,7 +315,7 @@ window.rutUsarVariante = (tarjetaId, modo) => {
       `Reemplazar "${t.rutina}" por su variante ${t.tipo}`,
       `${cambios.length} de ${t.filas.length} posiciones cambian · mismo orden y circuitos`,
       async () => {
-        for (const f of cambios) { const ok = await entDb.actualizarRE(f.reId, parche(f), { origen: 'agente-variante' }); if (ok === false) throw new Error('No se guardó'); }
+        for (const f of cambios) { const ok = await rutDb.actualizarRE(f.reId, parche(f), { origen: 'agente-variante' }); if (ok === false) throw new Error('No se guardó'); }
       },
     );
   } else {
@@ -378,16 +323,16 @@ window.rutUsarVariante = (tarjetaId, modo) => {
       `Guardar «${t.titulo}» como rutina nueva en tu biblioteca`,
       `Copia de "${t.rutina}" con ${cambios.length} cambio${cambios.length === 1 ? '' : 's'} · la original queda igual`,
       async () => {
-        const nueva = await entDb.copiarRutina(t.rutinaId, null, t.titulo);
+        const nueva = await rutDb.copiarRutina(t.rutinaId, null, t.titulo);
         if (!nueva) throw new Error('La copia no se creó');
         // La copia trae renglones nuevos: cada cambio va al renglón que ocupa
         // el mismo lugar (orden y ejercicio) que tenía en la original.
-        const porId = await entDb.ejerciciosDeRutinas([t.rutinaId, nueva]);
+        const porId = await rutDb.ejerciciosDeRutinas([t.rutinaId, nueva]);
         const enOrden = (l) => (l || []).slice().sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || String(a.ejercicio_id).localeCompare(String(b.ejercicio_id)));
         const orig = enOrden(porId[t.rutinaId]), ejs = enOrden(porId[nueva]);
         for (const f of cambios) {
           const re = ejs[orig.findIndex(x => x.id === f.reId)];
-          if (re) { const ok = await entDb.actualizarRE(re.id, parche(f), { origen: 'agente-variante' }); if (ok === false) throw new Error('No se guardó'); }
+          if (re) { const ok = await rutDb.actualizarRE(re.id, parche(f), { origen: 'agente-variante' }); if (ok === false) throw new Error('No se guardó'); }
         }
       },
     );
@@ -438,7 +383,7 @@ function rutTarjetasHTML(m) {
           </div>
           <button class="btn btn-sm ${t.elegida === i ? 'btn-secondary' : 'btn-primary'}" data-rut-elegir onclick="rutElegirOpcion(${t.id}, ${i})" ${t.elegida != null ? 'disabled' : ''}>${t.elegida === i ? 'Elegida ✓' : 'Elegir'}</button>
         </div>`).join('')}
-      ${t.elegida != null ? '<div class="rut-op-nota">Quedó en los cambios sin aplicar, arriba.</div>' : ''}
+      ${t.elegida != null ? '<div class="rut-op-nota">Quedó en los cambios por confirmar.</div>' : ''}
     </div>` : `
     <div class="rut-variante" data-rut-variante>
       <div class="rut-op-titulo">Variante <b>${escapeHtml(t.tipo)}</b> · ${escapeHtml(t.rutina)}</div>
@@ -457,7 +402,7 @@ function rutTarjetasHTML(m) {
         <button class="btn btn-primary btn-sm" data-rut-reemplazar onclick="rutUsarVariante(${t.id}, 'reemplazar')" ${t.usada ? 'disabled' : ''}>${t.usada === 'reemplazar' ? 'Reemplazar ✓' : 'Reemplazar la actual'}</button>
         <button class="btn btn-secondary btn-sm" data-rut-nueva onclick="rutUsarVariante(${t.id}, 'nueva')" ${t.usada ? 'disabled' : ''}>${t.usada === 'nueva' ? 'Guardar como nueva ✓' : 'Guardar como rutina nueva'}</button>
       </div>
-      ${t.usada ? '<div class="rut-op-nota">Quedó en los cambios sin aplicar, arriba.</div>' : ''}
+      ${t.usada ? '<div class="rut-op-nota">Quedó en los cambios por confirmar.</div>' : ''}
     </div>`).join('');
 }
 
@@ -469,7 +414,7 @@ const RUT_HERRAMIENTAS = {
   // La rutina del constructor TAL COMO ESTÁ AHORA (con lo que el coach haya
   // movido a mano después de empezar la conversación).
   async rutina_abierta() {
-    const r = rutAbierta();
+    const r = await agpAbierta();
     if (!r) return { error: 'El coach no tiene ninguna rutina abierta en el constructor. Pregúntale cuál, o usa ver_rutina.' };
     const cliente = r.cliente_id ? await rutCliente() : null;
     const bloques = Object.fromEntries((r.bloques || []).map(b => [b.id, b]));
@@ -510,13 +455,13 @@ const RUT_HERRAMIENTAS = {
   async plan_del_cliente({ nombre } = {}) {
     const c = await rutCliente(nombre);
     if (!c) return rutSinCliente(nombre);
-    const fases = await entDb.fases(c.id);
+    const fases = await rutDb.fases(c.id);
     if (!fases.length) return { cliente: c.nombre, fases: [], nota: 'Este cliente no tiene ninguna fase creada.' };
 
     const salida = [];
     for (const f of fases) {
-      const rutinas = await entDb.rutinasDeFase(f.id);
-      const ejs = await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
+      const rutinas = await rutDb.rutinasDeFase(f.id);
+      const ejs = await rutDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
       const { porDia, sinDia } = entRepartirRutinas(f, rutinas);
       salida.push({
         fase: f.nombre,
@@ -562,7 +507,7 @@ const RUT_HERRAMIENTAS = {
     if (!f) return { error: `${c.nombre} no tiene fases.` };
     const r = rutBuscarRutina(rutinas, rutina);
     if (!r) return { error: `No encontré la rutina "${rutina}" en la fase "${f.nombre}".`, rutinas_de_esta_fase: rutinas.map(x => x.nombre) };
-    const ejs = (await entDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
+    const ejs = (await rutDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
     return {
       cliente: c.nombre,
       fase: f.nombre,
@@ -591,7 +536,7 @@ const RUT_HERRAMIENTAS = {
   },
 
   async buscar_ejercicios({ q, patron, segmento, musculo, equipo, lugar, nivel, limite = 25 } = {}) {
-    let lista = await entDb.ejercicios();
+    let lista = await rutDb.ejercicios();
     const n = (v) => normalizeName(String(v || ''));
     if (q) lista = lista.filter(e => n(e.nombre).includes(n(q)) || n(e.alias).includes(n(q)) || n(e.busqueda).includes(n(q)));
     if (patron) lista = lista.filter(e => e.patron === patron);
@@ -628,7 +573,7 @@ const RUT_HERRAMIENTAS = {
     if (!c) return rutSinCliente(nombre);
     const { fase: f, rutinas } = await rutContexto(c, fase);
     if (!f) return { error: `${c.nombre} no tiene fases.` };
-    const ejsPorRutina = await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
+    const ejsPorRutina = await rutDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
 
     // Las series SEMANALES: una rutina que cae 2 días a la semana cuenta dos
     // veces (antes contaba una y el volumen salía a la mitad).
@@ -640,8 +585,8 @@ const RUT_HERRAMIENTAS = {
       });
     });
     const idsEnPlan = new Set(enPlan.map(e => e.id));
-    const galeria = await entDb.ejercicios();
-    const musculos = await entDb.musculos();
+    const galeria = await rutDb.ejercicios();
+    const musculos = await rutDb.musculos();
     const nombreMusculo = (slug) => (musculos.find(m => m.slug === slug) || {}).nombre || slug;
 
     const patrones = patron ? [patron] : ENT_PATRONES.map(([p]) => p);
@@ -693,8 +638,8 @@ const RUT_HERRAMIENTAS = {
     if (!c) return rutSinCliente(nombre);
     const { fase: f, rutinas } = await rutContexto(c, fase);
     if (!f) return { error: `${c.nombre} no tiene fases.` };
-    const ejsPorRutina = await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
-    const musculos = await entDb.musculos();
+    const ejsPorRutina = await rutDb.ejerciciosDeRutinas(rutinas.map(r => r.id));
+    const musculos = await rutDb.musculos();
     const nombreMusculo = (slug) => (musculos.find(m => m.slug === slug) || {}).nombre || slug;
     // Lo que más trabaja cada rutina: músculos primarios con 4 series o más.
     const fuertes = {};
@@ -706,7 +651,7 @@ const RUT_HERRAMIENTAS = {
     const esBloque = (r) => r.complementaria === true;
     const fuerza = rutinas.filter(r => !esBloque(r));
     let eventos = [];
-    try { eventos = ((await evtDb.lista(c.id)) || []).filter(ev => !ev.fecha && (!ev.fase_id || ev.fase_id === f.id)); } catch (e) { eventos = []; }
+    try { eventos = ((await rutEvt.lista(c.id)) || []).filter(ev => !ev.fecha && (!ev.fase_id || ev.fase_id === f.id)); } catch (e) { eventos = []; }
     const LET = ENT_DIAS.map(([d]) => d);
     const semana = LET.map(d => ({
       dia: entLabel(ENT_DIAS, d),
@@ -748,7 +693,7 @@ const RUT_HERRAMIENTAS = {
     const dias = Math.min(Math.max(Number(semanas) || 8, 1), 52) * 7;
     const desde = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
 
-    const sesiones = await entDb.sesiones(c.id, { desde });
+    const sesiones = await rutDb.sesiones(c.id, { desde });
     if (sesiones === null) {
       return { error: 'No pude leer el historial de entreno. Puede que falte correr el schema del módulo de entrenamiento en Supabase.' };
     }
@@ -756,7 +701,7 @@ const RUT_HERRAMIENTAS = {
       return { cliente: c.nombre, sesiones: 0, nota: `No hay sesiones registradas en las últimas ${semanas} semanas. Ojo: eso significa que no hay REGISTRO, no que no haya entrenado.` };
     }
 
-    const series = await entDb.seriesDeSesiones(sesiones.map(s => s.id));
+    const series = await rutDb.seriesDeSesiones(sesiones.map(s => s.id));
     const porFecha = Object.fromEntries(sesiones.map(s => [s.id, s]));
 
     // Un ejercicio concreto: la progresión sesión por sesión, que es como se
@@ -770,7 +715,7 @@ const RUT_HERRAMIENTAS = {
       }
       const porSesion = {};
       suyas.forEach(s => { (porSesion[s.sesion_id] ||= []).push(s); });
-      const record = await entDb.recordEjercicio(c.id, e.id);
+      const record = await rutDb.recordEjercicio(c.id, e.id);
       return {
         cliente: c.nombre,
         ejercicio: e.nombre,
@@ -833,7 +778,7 @@ const RUT_HERRAMIENTAS = {
     const e = await rutBuscarEjercicio(ejercicio);
     if (!e) return { error: `"${ejercicio}" no está en la galería. Solo puedo añadir ejercicios que ya existan; búscalos con buscar_ejercicios.` };
 
-    const ejs = (await entDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
+    const ejs = (await rutDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
     if (ejs.some(x => x.ejercicio_id === e.id)) {
       return { error: `${e.nombre} ya está en "${r.nombre}". Si quieres cambiarle series o reps, usa editar_ejercicio_de_rutina.` };
     }
@@ -842,7 +787,7 @@ const RUT_HERRAMIENTAS = {
     return rutProponer(
       `Añadir ${e.nombre} a "${r.nombre}" de ${c.nombre}`,
       detalle,
-      () => entDb.agregarEjercicio({
+      () => rutDb.agregarEjercicio({
         rutina_id: r.id, ejercicio_id: e.id, orden,
         series: Number(series) || 3,
         reps: String(reps || '10'),
@@ -860,7 +805,7 @@ const RUT_HERRAMIENTAS = {
     if (!f) return { error: `${c.nombre} no tiene fases.` };
     const r = rutBuscarRutina(rutinas, rutina);
     if (!r) return { error: `No encontré la rutina "${rutina}".`, rutinas_de_esta_fase: rutinas.map(x => x.nombre) };
-    const ejs = (await entDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
+    const ejs = (await rutDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
     const e = await rutBuscarEjercicio(ejercicio);
     const re = e ? ejs.find(x => x.ejercicio_id === e.id) : null;
     if (!re) return { error: `"${ejercicio}" no está en "${r.nombre}".`, ejercicios_de_la_rutina: ejs.map(x => x.ejercicios?.nombre).filter(Boolean) };
@@ -878,7 +823,7 @@ const RUT_HERRAMIENTAS = {
     return rutProponer(
       `Cambiar ${e.nombre} en "${r.nombre}" de ${c.nombre}`,
       cambios.join(' · '),
-      () => entDb.actualizarRE(re.id, row, { origen: 'agente' }),
+      () => rutDb.actualizarRE(re.id, row, { origen: 'agente' }),
     );
   },
 
@@ -889,14 +834,14 @@ const RUT_HERRAMIENTAS = {
     if (!f) return { error: `${c.nombre} no tiene fases.` };
     const r = rutBuscarRutina(rutinas, rutina);
     if (!r) return { error: `No encontré la rutina "${rutina}".` };
-    const ejs = (await entDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
+    const ejs = (await rutDb.ejerciciosDeRutinas([r.id]))[r.id] || [];
     const e = await rutBuscarEjercicio(ejercicio);
     const re = e ? ejs.find(x => x.ejercicio_id === e.id) : null;
     if (!re) return { error: `"${ejercicio}" no está en "${r.nombre}".`, ejercicios_de_la_rutina: ejs.map(x => x.ejercicios?.nombre).filter(Boolean) };
     return rutProponer(
       `Quitar ${e.nombre} de "${r.nombre}" de ${c.nombre}`,
       `Estaba en ${re.series}×${re.reps}`,
-      () => entDb.quitarRE(re.id),
+      () => rutDb.quitarRE(re.id),
     );
   },
 
@@ -950,7 +895,7 @@ const RUT_HERRAMIENTAS = {
           .map(d => ({ d, otra: ocupa(d) }))
           .find(x => x.otra);
         if (choque) {
-          return { error: `El ${entLabel(ENT_DIAS, choque.d)} ya lo ocupa "${choque.otra.nombre}". Quítaselo a esa primero, o elige otro día.` };
+          return { error: `El ${entLabel(ENT_DIAS, choque.d)} ya lo ocupa "${choque.otra.nombre}". Para intercambiarlas o mover, usa mover_en_calendario; para reacomodar varios días, organizar_semana.` };
         }
         row.dias_semana = ds.dias;
         const antes = rutDiasTexto(r) || 'libre';
@@ -986,7 +931,7 @@ const RUT_HERRAMIENTAS = {
           .map(d => ({ d, otra: ocupa(d) }))
           .find(x => x.otra);
         if (choque) {
-          return { error: `El ${entLabel(ENT_DIAS, choque.d)} ya lo ocupa "${choque.otra.nombre}". Quítaselo a esa primero, o elige otro día.` };
+          return { error: `El ${entLabel(ENT_DIAS, choque.d)} ya lo ocupa "${choque.otra.nombre}". Para intercambiarlas o mover, usa mover_en_calendario; para reacomodar varios días, organizar_semana.` };
         }
         const yaEsta = g.dias.filter(d => dias.includes(d));
         if (yaEsta.length === g.dias.length) {
@@ -1017,8 +962,8 @@ const RUT_HERRAMIENTAS = {
       ? `Ojo: la fase "${f.nombre}" no tiene ${fuera.map(d => entLabel(ENT_DIAS, d)).join(', ')} entre sus días. Quizá también quieras cambiar los días de la fase.`
       : null;
 
-    const res = rutProponer(`Cambiar la rutina "${r.nombre}" de ${c.nombre}`, cambios.join(' · '),
-      () => entDb.actualizarRutina(r.id, { ...row, updated_at: new Date().toISOString() }));
+    const res = await rutProponer(`Cambiar la rutina "${r.nombre}" de ${c.nombre}`, cambios.join(' · '),
+      () => rutDb.actualizarRutina(r.id, { ...row, updated_at: new Date().toISOString() }));
     return aviso ? { ...res, aviso } : res;
   },
 
@@ -1035,7 +980,7 @@ const RUT_HERRAMIENTAS = {
     return rutProponer(
       `Cambiar los días de la fase "${f.nombre}" de ${c.nombre}`,
       `${antes} → ${unicos.map(d => entLabel(ENT_DIAS, d)).join(', ')}`,
-      () => entDb.actualizarFase(f.id, { dias_semana: unicos, updated_at: new Date().toISOString() }),
+      () => rutDb.actualizarFase(f.id, { dias_semana: unicos, updated_at: new Date().toISOString() }),
     );
   },
 
@@ -1054,12 +999,12 @@ const RUT_HERRAMIENTAS = {
       `Duplicar "${r.nombre}" de ${c.nombre}`,
       `${nuevo_nombre ? `se llamará "${nuevo_nombre}"` : 'copia con los mismos ejercicios'}${d ? ` · ${d.map(x => entLabel(ENT_DIAS, x)).join(', ')}` : ''}`,
       async () => {
-        const nueva = await entDb.duplicarRutina(r.id);
+        const nueva = await rutDb.duplicarRutina(r.id);
         if (!nueva) throw new Error('La copia no se creó');
         const row = {};
         if (nuevo_nombre) row.nombre = String(nuevo_nombre);
         if (d) row.dias_semana = d;
-        if (Object.keys(row).length) await entDb.actualizarRutina(nueva, row);
+        if (Object.keys(row).length) await rutDb.actualizarRutina(nueva, row);
       },
     );
   },
@@ -1130,10 +1075,10 @@ const RUT_HERRAMIENTAS = {
       `Crear ${queEs} "${nombre_rutina}" para ${c.nombre} · ${destino} · ${diasTxt}`,
       [...lineas, ...pie].join('\n'),
       async () => {
-        const fid = pendiente ? (pendiente.faseId || (await entDb.fases(c.id)).find(f => normalizeName(f.nombre) === normalizeName(pendiente.nombre))?.id) : faseReal.id;
+        const fid = pendiente ? (pendiente.faseId || (await rutDb.fases(c.id)).find(f => normalizeName(f.nombre) === normalizeName(pendiente.nombre))?.id) : faseReal.id;
         if (!fid) throw new Error(`No encontré el ciclo "${destino}": aplica primero su creación.`);
-        const hermanas = await entDb.rutinasDeFase(fid);
-        const r = await entDb.crearRutina({
+        const hermanas = await rutDb.rutinasDeFase(fid);
+        const r = await rutDb.crearRutina({
           nombre: String(nombre_rutina).trim(), fase_id: fid, cliente_id: c.id, dia_orden: hermanas.length + 1,
           tipo_sesion: tipo_sesion || 'fuerza', notas_coach: notas_coach || null, dias_semana: dias, dia_semana: null,
           ...(descripcion ? { descripcion: String(descripcion).trim() } : {}),
@@ -1144,12 +1089,12 @@ const RUT_HERRAMIENTAS = {
         for (const [i, parte] of partes.entries()) {
           let bloqueId = null;
           if (parte.bloque && ['superserie', 'circuito'].includes(parte.bloque.tipo)) {
-            const b = await entDb.crearBloque({ rutina_id: r.id, tipo: parte.bloque.tipo, nombre: parte.titulo || null, orden: ++ordenBloque,
+            const b = await rutDb.crearBloque({ rutina_id: r.id, tipo: parte.bloque.tipo, nombre: parte.titulo || null, orden: ++ordenBloque,
               vueltas: Number(parte.bloque.vueltas) || 1, descanso_seg: parte.bloque.descanso_seg != null ? Number(parte.bloque.descanso_seg) : null });
             bloqueId = b?.id || null;
           }
           for (const f of filas.filter(x => x.parte === i)) {
-            const ok = await entDb.agregarEjercicio({ rutina_id: r.id, ejercicio_id: f.e.id, orden: ++orden, bloque_id: bloqueId,
+            const ok = await rutDb.agregarEjercicio({ rutina_id: r.id, ejercicio_id: f.e.id, orden: ++orden, bloque_id: bloqueId,
               series: f.series, reps: f.reps, descanso_seg: f.descanso_seg, peso_objetivo: f.peso_objetivo, rir: f.rir, notas: f.notas });
             if (!ok) throw new Error(`No se pudo añadir ${f.e.nombre}`);
           }
@@ -1164,7 +1109,7 @@ const RUT_HERRAMIENTAS = {
     if (!nombre_ciclo || !String(nombre_ciclo).trim()) return { error: 'Falta el nombre del ciclo (por ejemplo «Ciclo 20»).' };
     const n = Number(semanas);
     if (!Number.isInteger(n) || n < 1 || n > 16) return { error: 'Las semanas van de 1 a 16.' };
-    const fases = await entDb.fases(c.id);
+    const fases = await rutDb.fases(c.id);
     if (fases.some(f => normalizeName(f.nombre) === normalizeName(nombre_ciclo))) return { error: `${c.nombre} ya tiene un ciclo "${nombre_ciclo}".` };
     // Sin fecha: el día después de que termina el último ciclo (o el próximo lunes).
     let inicio = fecha_inicio ? String(fecha_inicio).slice(0, 10) : null;
@@ -1198,11 +1143,11 @@ const RUT_HERRAMIENTAS = {
       `${n} semana${n === 1 ? '' : 's'} · empieza el ${inicio} · ${diasTxt}${objetivo ? ` · ${objetivo}` : ''}${copiar.length ? `\nCopia las rutinas de ${origen.nombre}: ${copiar.map(r => r.nombre).join(', ')}` : ''}`,
       async () => {
         const dDias = dias || (fases.length ? (fases[fases.length - 1].dias_semana || []) : (diasFicha || []));
-        const f = await entDb.crearFase({ nombre: reg.nombre, semanas: n, fecha_inicio: inicio, dias_semana: dDias, objetivo: objetivo || null,
+        const f = await rutDb.crearFase({ nombre: reg.nombre, semanas: n, fecha_inicio: inicio, dias_semana: dDias, objetivo: objetivo || null,
           estado: 'borrador', cliente_id: c.id, orden: fases.length + 1, updated_at: new Date().toISOString() });
         if (!f) throw new Error('El ciclo no se creó');
         reg.faseId = f.id;
-        for (const r of copiar) await entDb.copiarRutina(r.id, f.id, null);
+        for (const r of copiar) await rutDb.copiarRutina(r.id, f.id, null);
       },
     );
   },
@@ -1213,7 +1158,7 @@ const RUT_HERRAMIENTAS = {
     if (x.error) return x;
     const re = rutBuscarRE(x.ejs, ejercicio);
     if (!re) return { error: `"${ejercicio}" no está en "${x.r.nombre}".`, ejercicios_de_la_rutina: x.ejs.map(e => entNombres(e.ejercicios || {}).grande) };
-    await entDb.ejercicios();
+    await rutDb.ejercicios();
     const src = (_ent.ejercicios || []).find(e => e.id === re.ejercicio_id) || re.ejercicios || {};
     let lista = altCandidatos(src, _ent.ejercicios || []);
     if (filtro) {
@@ -1280,7 +1225,7 @@ const RUT_HERRAMIENTAS = {
     return rutProponer(
       `Cambiar ${entNombres(re.ejercicios || {}).grande} por ${entNombres(e).grande} en "${x.r.nombre}"`,
       ['mismo lugar' + (re.bloque_id ? ' y circuito' : ''), rutPrescripcion(pres)].filter(Boolean).join(' · '),
-      () => entDb.actualizarRE(re.id, row, { origen: 'agente' }).then(ok => { if (ok === false) throw new Error('No se guardó'); }),
+      () => rutDb.actualizarRE(re.id, row, { origen: 'agente' }).then(ok => { if (ok === false) throw new Error('No se guardó'); }),
     );
   },
 
@@ -1319,9 +1264,9 @@ const RUT_HERRAMIENTAS = {
   async ver_eventos({ nombre, fase } = {}) {
     const c = await rutCliente(nombre);
     if (!c) return rutSinCliente(nombre);
-    const eventos = await evtDb.lista(c.id);
+    const eventos = await rutEvt.lista(c.id);
     if (eventos === null) return { error: 'La tabla de eventos no está instalada todavía (falta correr carga/migracion-eventos.sql).' };
-    const fases = await entDb.fases(c.id);
+    const fases = await rutDb.fases(c.id);
     const porId = Object.fromEntries(fases.map(f => [f.id, f]));
     // Lo del ciclo abierto en pantalla (o el que nombre), más lo de un solo
     // día sin ciclo. Los ciclos anteriores no se mezclan: confunden («hay dos
@@ -1379,7 +1324,7 @@ const RUT_HERRAMIENTAS = {
       `Añadir "${titulo}" al calendario de ${c.nombre}`,
       `${evtLabel(t)} · ${cuando}${hora ? ` · ${hora}` : ''}`,
       async () => {
-        const creado = await evtDb.crear({
+        const creado = await rutEvt.crear({
           cliente_id: c.id,
           fase_id: codigos.length ? f.id : (f?.id || null),
           tipo: t, titulo: String(titulo),
@@ -1403,7 +1348,7 @@ const RUT_HERRAMIENTAS = {
   async quitar_evento({ nombre, titulo, fase, dias, fecha } = {}) {
     const c = await rutCliente(nombre);
     if (!c) return rutSinCliente(nombre);
-    const eventos = await evtDb.lista(c.id);
+    const eventos = await rutEvt.lista(c.id);
     if (eventos === null) return { error: 'La tabla de eventos no está instalada todavía.' };
     const buscado = normalizeName(String(titulo || ''));
     if (!buscado) return { error: '¿Cuál evento?' };
@@ -1411,7 +1356,7 @@ const RUT_HERRAMIENTAS = {
     if (!encontrados.length) {
       return { error: `No encontré ningún evento que se llame "${titulo}".`, eventos_del_cliente: [...new Set(eventos.map(e => e.titulo))] };
     }
-    const fases = await entDb.fases(c.id);
+    const fases = await rutDb.fases(c.id);
     const nomFase = (id) => fases.find(f => f.id === id)?.nombre || 'sin ciclo';
     // 1. El ciclo: el nombrado, o el abierto en pantalla, o el activo.
     if (encontrados.some(e => e.fase_id) && new Set(encontrados.map(e => e.fase_id)).size > 1) {
@@ -1423,12 +1368,23 @@ const RUT_HERRAMIENTAS = {
     const codigos = dias ? [...new Set((Array.isArray(dias) ? dias : String(dias).split(/[,\s]+/)).map(rutDia).filter(Boolean))] : [];
     if (fecha) { const x = encontrados.filter(e => String(e.fecha || '').slice(0, 10) === String(fecha)); if (x.length) encontrados = x; }
     if (codigos.length) { const x = encontrados.filter(e => codigos.every(d => (e.dias_semana || []).includes(d))); if (x.length) encontrados = x; }
+    // De algo que se repite, «el viernes 2» es solo ese día, y «los viernes» solo los viernes.
+    const repetidos = encontrados.filter(e => !e.fecha);
+    if (fecha && encontrados.length === repetidos.length) {
+      const ev = repetidos.find(e => evtFechasDe(e, fases.find(f => f.id === e.fase_id)).includes(String(fecha)));
+      if (!ev) return { error: `"${encontrados[0].titulo}" no cae el ${fecha}.` };
+      return rutProponer(`Quitar ${ev.titulo} del ${agpFecha(String(fecha))}`, 'Solo ese día', () => rutEvt.quitarDias(ev, [String(fecha)]));
+    }
+    if (codigos.length && repetidos.length === 1 && encontrados.length === 1 && repetidos[0].dias_semana.some(d => !codigos.includes(d))) {
+      const ev = repetidos[0], quedan = ev.dias_semana.filter(d => !codigos.includes(d));
+      return rutProponer(`${ev.titulo}: ${agpDeA(ev.dias_semana, quedan)}`, `Todas las semanas de «${nomFase(ev.fase_id)}»`, () => rutEvt.actualizar(ev.id, { dias_semana: quedan }));
+    }
     const cuando = (ev) => ev.fecha ? `el ${ev.fecha}` : `${(ev.dias_semana || []).map(d => entLabel(ENT_DIAS, d)).join(', ')}`;
     const ciclos = [...new Set(encontrados.map(e => nomFase(e.fase_id)))].join(', ');
     return rutProponer(
       encontrados.length === 1 ? `Quitar "${encontrados[0].titulo}" del calendario de ${c.nombre}` : `Quitar ${encontrados.length} eventos "${encontrados[0].titulo}" del calendario de ${c.nombre}`,
       `${ciclos} · ${encontrados.map(cuando).join(' · ')}`,
-      async () => { for (const ev of encontrados) { if (!(await evtDb.borrar(ev.id))) throw new Error('No se pudo borrar'); } },
+      async () => { for (const ev of encontrados) { if (!(await rutEvt.borrar(ev.id))) throw new Error('No se pudo borrar'); } },
     );
   },
 };
@@ -1455,7 +1411,7 @@ const RUT_ETIQUETAS = {
   ver_eventos: 'Mirando su calendario',
   revisar_calendario: 'Revisando su semana',
   agregar_evento: 'Preparando un evento',
-  quitar_evento: 'Preparando quitar un evento',
+  quitar_evento: 'Preparando quitarlo del calendario',
 };
 
 // =====================================================
@@ -1524,36 +1480,6 @@ window.rutTeclado = (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); rutPreguntar(); }
 };
 
-function rutPropuestasHTML() {
-  if (!_rut.propuestas.length) return '';
-  return `
-    <div class="rut-propuestas">
-      <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
-        <div class="font-bold text-sm text-slate-900">
-          ✋ ${_rut.propuestas.length} cambio${_rut.propuestas.length === 1 ? '' : 's'} sin aplicar
-        </div>
-        <div class="flex gap-1">
-          <button class="btn btn-secondary btn-sm" onclick="rutDescartar()" ${_rut.aplicando ? 'disabled' : ''}>Descartar</button>
-          <button class="btn btn-primary btn-sm" onclick="rutAplicar()" ${_rut.aplicando ? 'disabled' : ''}>
-            ${_rut.aplicando ? 'Aplicando…' : 'Aplicar todo'}
-          </button>
-        </div>
-      </div>
-      <div class="flex flex-col gap-1">
-        ${_rut.propuestas.map(p => `
-          <div class="rut-propuesta">
-            <div class="min-w-0">
-              <div class="text-sm font-medium text-slate-800">${escapeHtml(p.descripcion)}</div>
-              ${p.detalle ? `<div class="text-xs text-slate-500" style="white-space:pre-line">${escapeHtml(p.detalle)}</div>` : ''}
-            </div>
-            <button class="btn btn-ghost btn-sm flex-shrink-0" onclick="rutQuitarPropuesta(${p.id})" title="Quitar de la lista">✕</button>
-          </div>`).join('')}
-      </div>
-      <div class="text-[11px] text-slate-500 mt-2">
-        Nada de esto está guardado todavía. Revísalo y pulsa <strong>Aplicar todo</strong>.
-      </div>
-    </div>`;
-}
 
 function rutHiloHTML() {
   const ch = _rut.chat;
@@ -1630,7 +1556,7 @@ function rutPanelHTML() {
       <button class="rut-abrir rut-escribir" data-rut-abrir onclick="rutToggle()" aria-label="Escribirle al agente de rutinas">
         <svg class="rut-escribir-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
         <span class="rut-escribir-txt">${escapeHtml(ejemplo)}</span>
-        ${pendientes ? `<span class="tag tag-yellow">${pendientes} sin aplicar</span>` : ''}
+        ${pendientes ? `<span class="tag tag-yellow">${pendientes} por confirmar</span>` : ''}
         <span class="rut-escribir-btn">Escribir</span>
       </button>`;
   }

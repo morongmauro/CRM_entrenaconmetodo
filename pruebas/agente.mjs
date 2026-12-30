@@ -147,7 +147,7 @@ async function abrir(ancho, alto) {
       const ultimo = cuerpo.messages[cuerpo.messages.length - 1];
       const conResultado = Array.isArray(ultimo.content) && ultimo.content.some(b => b.type === 'tool_result');
       const r = conResultado
-        ? { content: [{ type: 'text', text: 'Te dejé propuesta la meta nueva: 2.150 kcal con 150 g de proteína. Aplícala con «Aplicar todo».' }], stop_reason: 'end_turn' }
+        ? { content: [{ type: 'text', text: 'Te dejé propuesta la meta nueva: 2.150 kcal con 150 g de proteína. ' }], stop_reason: 'end_turn' }
         : { content: [{ type: 'tool_use', id: 'tu1', name: 'proponer_meta_nutricional', input: { kcal: 2140, proteina_g: 150, carbos_g: 220, grasas_g: 65, motivo: 'Subir la proteína a 150 g' } }], stop_reason: 'tool_use' };
       return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...r, usage: { input_tokens: 3000, output_tokens: 120, cache_read_input_tokens: 2500 }, model: 'claude-sonnet-5-5' }) });
     }
@@ -197,9 +197,9 @@ const prop = (await p.locator('[data-ag-panel]').innerText()).replace(/\s+/g, ' 
 ok('pregunta con el perfil «agente» y el alcance Aquí con Ana', ped.length >= 1 && ped[0].perfil === 'agente' && /Alcance AQUÍ/.test(ped[0].contexto.pantalla || '') && /Ana Pérez/.test(ped[0].contexto.pantalla || ''), JSON.stringify(ped[0] && ped[0].contexto));
 ok('deja la meta PROPUESTA (2.150 kcal · P150), sin guardar todavía', /Meta nutricional/.test(prop) && /2150 kcal · P150 C220 G65/.test(prop) && await p.evaluate(() => TABLAS_FALSAS.clientes.find(c => c.id === 'c0').meta_calorias !== 2150), prop.slice(0, 400));
 await p.screenshot({ path: path.join(CAPTURAS, 'agente-propuesta.png') });
-await p.locator('[data-ag-panel] button', { hasText: 'Aplicar todo' }).click();
+await p.locator('[data-ag-panel] [data-agp-confirmar]').click();
 await p.waitForTimeout(1500);
-ok('«Aplicar todo» guarda la meta y la deja en su historial', await p.evaluate(() => { const c = TABLAS_FALSAS.clientes.find(x => x.id === 'c0'); return c.meta_calorias === 2150 && c.meta_proteina_g === 150 && (TABLAS_FALSAS.metas_historial || []).some(m => m.kcal === 2150); }));
+ok('«Confirmar» guarda la meta y la deja en su historial', await p.evaluate(() => { const c = TABLAS_FALSAS.clientes.find(x => x.id === 'c0'); return c.meta_calorias === 2150 && c.meta_proteina_g === 150 && (TABLAS_FALSAS.metas_historial || []).some(m => m.kcal === 2150); }));
 await p.waitForTimeout(1800);
 const marcas = await p.evaluate(() => [...document.querySelectorAll('#view .ag-marca')].map(e => (e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80)));
 ok(`al aplicar, señala en la página lo que cambió (o, si aquí no se ve, al cliente) (${marcas.length}: ${JSON.stringify(marcas.slice(0, 3))})`, marcas.length >= 1 && marcas.some(t => /2150|2\.150|Ana Pérez/.test(t)), JSON.stringify(marcas));
@@ -207,7 +207,7 @@ if (process.env.FOTO) await p.screenshot({ path: path.join(CAPTURAS, 'agente-mar
 const dif = await p.evaluate(() => { const antes = agmFoto(); const td = [...document.querySelectorAll('#view td, #view li, #view .card')].find(e => e.offsetParent !== null && (e.textContent || '').trim()); if (!td) return 'sin celda'; td.insertAdjacentHTML('beforeend', '<span> cambio 777</span>'); const c = agmCambios(antes); return c.length >= 1 && c.every(e => /777/.test(e.textContent)) ? 'ok' : JSON.stringify(c.map(e => e.textContent.slice(0, 40))); });
 ok(`compara la pantalla antes y después y señala solo lo que cambió (${dif})`, dif === 'ok', dif);
 await p.locator('[data-ag-alcance="todo"]').click(); await p.waitForTimeout(300);
-ok('«Todo el CRM» empieza otra conversación', await p.locator('[data-ag-alcance="todo"].on').count() === 1 && await p.locator('.ag-yo').count() === 0);
+ok('«Todo el CRM» cambia el alcance sin borrar la conversación', await p.locator('[data-ag-alcance="todo"].on').count() === 1 && await p.locator('.ag-yo').count() === 1);
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 ok('Esc lo cierra', await p.locator('[data-ag-panel]').count() === 0);
 ok('sin errores', errores.length === 0, errores.join(' | '));

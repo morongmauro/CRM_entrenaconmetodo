@@ -74,6 +74,9 @@ export const MODELOS_RUTINAS = {
 // (y del calendario) piensa un escalón más en cada nivel. Así «Muy profundo»
 // sigue valiendo la diferencia sobre «Profundo».
 export const ESFUERZO_RUTINAS = { rapido: 'low', profundo: 'high', muy_profundo: 'xhigh' };
+// El agente (botón en todo el CRM) entiende el pedido entero y lo hace en un
+// solo cambio: incluso en «Rápido» piensa un poco antes de tocar el calendario.
+export const ESFUERZO_AGENTE = { rapido: 'medium', profundo: 'high', muy_profundo: 'xhigh' };
 // Y con más pensamiento, más techo de salida (el pensamiento cuenta como salida).
 export const MAX_TOKENS_RUTINAS = { rapido: 4000, profundo: 12000, muy_profundo: 16000 };
 

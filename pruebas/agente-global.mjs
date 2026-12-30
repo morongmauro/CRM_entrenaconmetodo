@@ -107,7 +107,7 @@ async function abrir(ancho, alto) {
   const antes = await p.evaluate(() => TABLAS_FALSAS.rutinas.filter(r => r.respaldo).length);
   ok('nada se guarda antes de «Aplicar»', antes === 0);
   if (process.env.FOTO) await p.screenshot({ path: path.join(CAPTURAS, 'agente-global.png'), fullPage: true });
-  await p.locator('#rut-panel button:has-text("Aplicar")').first().click();
+  await p.locator('#rut-panel [data-agp-confirmar]').click();
   await p.waitForTimeout(1500);
   const R = await p.evaluate(() => TABLAS_FALSAS.rutinas.map(r => ({ id: r.id, respaldo: r.respaldo, dias: r.dias_semana })));
   const de = (id) => R.find(x => x.id === id);

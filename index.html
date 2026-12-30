@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=20261212a" />
+  <link rel="stylesheet" href="/styles.css?v=20261230a" />
   <!-- Ajustes para el teléfono. DESPUÉS de styles.css: anula reglas suyas,
        y todo va dentro de media queries, así que en escritorio no cambia nada. -->
   <link rel="stylesheet" href="/movil.css?v=20261226a" />
@@ -290,10 +290,12 @@
   <!-- Asistente: responde preguntas leyendo tus propios datos. Va al final
        porque usa la capa db de app.js y los lectores del Mealtracker y del
        Centro de Recursos. -->
-  <script src="/asistente.js?v=20261204a"></script>
+  <script src="/asistente.js?v=20261230a"></script>
   <!-- Agente de rutinas. DESPUÉS de entrenamiento.js (usa su capa de datos y
        su calendario) y de asistente.js (usa su motor de conversación). -->
-  <script src="/asistente-rutinas.js?v=20261228k"></script>
+  <script src="/asistente-rutinas.js?v=20261230a"></script>
+  <!-- El borrador del agente: una confirmación, gris y amarillo en la página -->
+  <script src="/agente-plan.js?v=20261230a"></script>
   <!-- Mesa de trabajo en 4 columnas. DESPUÉS del agente, la asistencia y las alternativas. -->
   <script src="/entreno-mesa4.js?v=20261110c"></script>
   <!-- Íconos de línea en el menú y en el inicio (en vez de emojis). -->
@@ -302,9 +304,9 @@
   <!-- Seguimiento › Alimentación, Composición y Aprendizaje: sus tableros. DESPUÉS de seguimiento-entreno.js, tableros.js, composicion.js y capsulas-toques.js. -->
   <script src="/seguimiento-tres.js?v=20261228i"></script>
   <!-- El agente: botón flotante en todo el CRM (responde y hace cambios propuestos). DESPUÉS de asistente.js, asistente-rutinas.js y anotar.js. -->
-  <script src="/agente.js?v=20261223b"></script>
+  <script src="/agente.js?v=20261230a"></script>
   <!-- El agente señala en la página lo que cambió o el cliente que nombra. DESPUÉS de agente.js -->
-  <script src="/agente-marca.js?v=20261227c"></script>
+  <script src="/agente-marca.js?v=20261230a"></script>
   <script src="/legible.js?v=20261228a"></script>
   <!-- Nota de la semana (Seguimiento) y quién apagó avisos (Seguimiento y Toques). DESPUÉS de seguimiento-tabs.js, bandeja.js y toques.js. -->
   <script src="/nota-semana.js?v=20261228m"></script>

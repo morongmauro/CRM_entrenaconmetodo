@@ -3,16 +3,16 @@
 // =====================================================
 // Al lado de «+ Anotar». Abre un panel a la derecha sin sacarte de donde
 // estás. Es UN solo agente: responde con tus datos (lo del Asistente) y hace
-// cambios (rutinas, calendario, eventos, ciclos y la meta nutricional), que
-// siempre quedan PROPUESTOS con «Aplicar» o «Descartar».
+// cambios (rutinas, calendario, eventos, ciclos y la meta nutricional): dice qué
+// entendió, lo muestra en gris y espera UNA confirmación (agente-plan.js).
 //
 // Alcance, para no gastar de más:
 //   · «Aquí»: el cliente y la pantalla donde estás. Si no nombras a nadie,
 //     habla de ese cliente y no lee a los demás.
 //   · «Todo el CRM»: preguntas de todos, o cambios para varios clientes
 //     (con el nombre de cada uno).
-// El alcance se fija al empezar la conversación (cambiarlo empieza una
-// nueva): así el comienzo queda en caché y cada pregunta cuesta menos.
+// La conversación sigue aunque cambies de pantalla, de cliente o de alcance:
+// se le avisa dónde estás. Mientras trabaja puedes seguir escribiendo.
 //
 // Reusa el motor de asistente.js (asisMotor), las herramientas del Asistente
 // (ASIS_HERRAMIENTAS) y las del agente de rutinas (RUT_HERRAMIENTAS, con sus
@@ -47,7 +47,7 @@ function agPantalla(ctx, alcance) {
     : `Alcance AQUÍ. El coach está en ${ctx.vistaNombre}, sin un cliente abierto: si la pregunta es de un cliente, pídele el nombre o usa el que diga.`;
 }
 
-// La meta nutricional: propuesta con «Aplicar» (se guarda, queda en el
+// La meta nutricional: la confirma el coach (se guarda, queda en el
 // historial y se envía a su app).
 async function agProponerMeta({ nombre, kcal, proteina_g, carbos_g, grasas_g, motivo } = {}) {
   let c = null;
@@ -57,15 +57,8 @@ async function agProponerMeta({ nombre, kcal, proteina_g, carbos_g, grasas_g, mo
   const k = Math.round(Number(kcal) / 50) * 50, P = Math.round(Number(proteina_g)), C = Math.round(Number(carbos_g)), G = Math.round(Number(grasas_g));
   if (!(k > 600 && P > 0 && C >= 0 && G > 0)) return { error: 'Números de meta inválidos.' };
   const antes = c.meta_calorias ? `${c.meta_calorias} kcal · P${c.meta_proteina_g} C${c.meta_carbos_g} G${c.meta_grasas_g}` : 'sin meta';
-  const nom = c.nombre, id = c.id, por = String(motivo || '').slice(0, 300);
-  return rutProponer(`${nom} · Meta nutricional`, `${antes} → ${k} kcal · P${P} C${C} G${G}${por ? `\n${por}` : ''}`, async () => {
-    const { error } = await sb.from('clientes').update({ meta_calorias: k, meta_proteina_g: P, meta_carbos_g: C, meta_grasas_g: G,
-      meta_metodo: 'Agente', meta_argumento: por, meta_calculada_en: new Date().toISOString() }).eq('id', id);
-    if (error) throw error;
-    if (typeof invalidarCache === 'function') invalidarCache('clientes');
-    if (typeof registrarMetaHistorial === 'function') await registrarMetaHistorial(id, { kcal: k, proteina_g: P, carbos_g: C, grasas_g: G, metodo: 'Agente', argumento: por, origen: 'calculo', nota: 'Cambio pedido al agente', fecha: fmt.hoy() }).catch(() => {});
-    if (typeof enviarMetaMealtracker === 'function') await enviarMetaMealtracker(id, { kcal: k, p: P, c: C, g: G }).catch(() => {});
-  });
+  const nom = c.nombre, por = String(motivo || '').slice(0, 300);
+  return rutProponer(`${nom} · Meta nutricional`, `${antes} → ${k} kcal · P${P} C${C} G${G}${por ? `\n${por}` : ''}`, async () => agpMeta(c, { kcal: k, p: P, c: C, g: G }, por));
 }
 
 function agHerramientas() {
@@ -88,44 +81,69 @@ function agDevolver() {
 }
 
 // ── Panel ───────────────────────────────────────────────────────────────
+const agClave = (ctx) => `${ctx.vista}|${ctx.cliente ? ctx.cliente.id : ''}`;
 window.agAbrir = async (abrir = !_ag.abierto) => {
   _ag.abierto = abrir;
   if (!abrir) { agDevolver(); agPintar(); return; }
   const ctx = await agContexto();
-  // Otro cliente o pantalla con alcance «Aquí»: conversación nueva.
-  const clave = `${ctx.vista}|${ctx.cliente ? ctx.cliente.id : ''}`;
-  if (!_ag.chat || (_ag.alcance === 'aqui' && _ag.clave !== clave && !_ag.chat.trabajando)) agNueva(ctx, clave);
-  else _ag.ctx = _ag.ctx || ctx;
+  if (!_ag.chat) agNueva(ctx); else _ag.ctx = ctx;
   agPrestar();
   agPintar();
   setTimeout(() => document.getElementById('ag-input')?.focus(), 50);
 };
-function agNueva(ctx, clave) {
+function agNueva(ctx) {
   _ag.chat = asisEstadoNuevo('chat');
-  _ag.ctx = ctx; _ag.clave = clave;
+  _ag.ctx = ctx; _ag.clave = null;
   if (typeof _rut !== 'undefined') { _rut.propuestas = []; _rut.ciclosPendientes = []; }
+  if (typeof _agp !== 'undefined') _agp.nota = '';
 }
+// Cambiar el alcance o de pantalla NO borra la conversación: el próximo
+// mensaje le cuenta al agente dónde estás ahora.
 window.agAlcance = async (a) => {
   if (_ag.alcance === a) return;
-  _ag.alcance = a;
-  const ctx = await agContexto();
-  agNueva(ctx, `${ctx.vista}|${ctx.cliente ? ctx.cliente.id : ''}`);
-  agPrestar();
-  agPintar();
+  _ag.alcance = a; _ag.ctx = await agContexto();
+  agPrestar(); agPintar();
 };
-window.agLimpiar = async () => { const ctx = await agContexto(); agNueva(ctx, `${ctx.vista}|${ctx.cliente ? ctx.cliente.id : ''}`); agPrestar(); agPintar(); };
+window.agLimpiar = async () => { agNueva(await agContexto()); agPrestar(); agPintar(); };
 window.agNivel = (n) => { if (_ag.chat) _ag.chat.nivel = n; if (typeof guardarNivelIa === 'function') guardarNivelIa('chat', n); agPintar(); };
 window.agTeclado = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); agPreguntar(); } };
+// «Sí», «dale», «confirma»: con cambios esperando, es el botón.
+const AG_SI = /^(s[ií]+|dale|de una|ok(ay)?|listo|hazlo|conf[ií]rma(lo|los|r)?|confirmo|apl[ií]ca(lo|los|r)?|gu[aá]rdalo|perfecto|as[ií] est[aá] bien)[\s.!,]*(por favor)?[\s.!]*$/i;
+const AG_NO = /^(no|cancela(lo|r)?|descarta(lo|r)?|d[eé]jalo as[ií]|olv[ií]dalo)[\s.!]*$/i;
 
 window.agPreguntar = async (texto) => {
   const input = document.getElementById('ag-input');
   const pregunta = String(texto ?? (input ? input.value : '')).trim();
   const ch = _ag.chat;
-  if (!pregunta || !ch || ch.trabajando) return;
-  if (input) input.value = '';
-  ch.error = null; ch.trabajando = true; ch.paso = 'Pensando';
+  if (!pregunta || !ch) return;
+  if (input && texto == null) input.value = '';
+  // Sigue trabajando: lo que escribes ahora se suma a lo que está haciendo.
+  if (ch.trabajando) { (ch.cola ||= []).push(pregunta); ch.visible.splice(-1, 0, { rol: 'coach', texto: pregunta }); return agPintar(); }
+  if (typeof _agp !== 'undefined' && _agp.lineas.length && (AG_SI.test(pregunta) || AG_NO.test(pregunta))) {
+    ch.visible.push({ rol: 'coach', texto: pregunta });
+    if (AG_SI.test(pregunta)) await rutAplicar(); else rutDescartar();
+    ch.visible.push({ rol: 'asistente', texto: _agp.hecho ? 'Listo, ya quedó guardado.' : 'No cambié nada.', herramientas: [] });
+    return agPintar();
+  }
+  ch.error = null; ch.trabajando = true; ch.paso = 'Entendiendo lo que pides';
+  _ag.ctx = await agContexto();
+  const clave = `${agClave(_ag.ctx)}|${_ag.alcance}`, avisos = [];
   if (!ch.mensajes.length) ch.pantalla = agPantalla(_ag.ctx, _ag.alcance);
-  ch.mensajes.push({ role: 'user', content: pregunta });
+  else if (_ag.clave !== clave) avisos.push(agPantalla(_ag.ctx, _ag.alcance));
+  _ag.clave = clave;
+  if (typeof _agp !== 'undefined') {
+    if (_agp.nota) avisos.push(_agp.nota);
+    if (_agp.lineas.length) avisos.push(`Siguen SIN confirmar: ${_agp.lineas.map(l => l.descripcion).join('; ')}. Lo nuevo se suma a eso.`);
+    _agp.nota = '';
+  }
+  // Una conversación muy larga se recorta por el principio (en una pregunta
+  // del coach, para no partir una respuesta).
+  while (ch.mensajes.length > 24 || JSON.stringify(ch.mensajes).length > 170000) {
+    const k = ch.mensajes.findIndex((m, i) => i > 0 && m.role === 'user' && typeof m.content === 'string');
+    if (k < 0) { ch.mensajes = []; break; }
+    ch.mensajes.splice(0, k); ch.pantalla = agPantalla(_ag.ctx, _ag.alcance);
+  }
+  ch.mensajes.push({ role: 'user', content: avisos.length ? `(Del CRM: ${avisos.join(' ')})\n\n${pregunta}` : pregunta });
   ch.visible.push({ rol: 'coach', texto: pregunta });
   ch.visible.push({ rol: 'asistente', texto: '', herramientas: [] });
   agPrestar();
@@ -134,19 +152,27 @@ window.agPreguntar = async (texto) => {
   ch.secuencial = _ag.alcance === 'todo';
   try {
     await asisMotor(ch, { perfil: 'agente', herramientas: agHerramientas(), etiquetas: agEtiquetas(), alRepintar: agPintar });
-  } catch (e) { ch.error = (e && e.message) || String(e); turno.texto = turno.texto || ''; }
+  } catch (e) {
+    ch.error = (e && e.message) || String(e); turno.texto = turno.texto || '';
+    // Sin respuesta, la pregunta no se queda suelta en la conversación.
+    while (ch.mensajes.length && ch.mensajes[ch.mensajes.length - 1].role === 'user') ch.mensajes.pop();
+    const u = ch.mensajes[ch.mensajes.length - 1];
+    if (u && Array.isArray(u.content) && u.content.some(b => b.type === 'tool_use')) ch.mensajes.pop();
+    while (ch.mensajes.length && ch.mensajes[ch.mensajes.length - 1].role === 'user') ch.mensajes.pop();
+  }
   ch.trabajando = false; ch.paso = '';
   agPintar();
+  if (ch.cola && ch.cola.length) { const x = ch.cola.splice(0).join('\n'); const k = ch.visible.findIndex(m => m.rol === 'coach' && x.startsWith(m.texto)); if (k >= 0) ch.visible = ch.visible.filter(m => !(m.rol === 'coach' && x.split('\n').includes(m.texto))); return agPreguntar(x); }
 };
 
-const AG_EJEMPLOS_CLIENTE = ['¿Cómo va esta semana?', '¿Qué le debería decir hoy?', 'Pásale el Upper del lunes al martes', 'Súbele la proteína a 150 g'];
+const AG_EJEMPLOS_CLIENTE = ['Pásale el Upper del lunes al martes', 'Deja la semana así: lunes Push, miércoles Lower, viernes Pull', '¿Cómo va esta semana?', 'Súbele la proteína a 150 g'];
 const AG_EJEMPLOS_TODO = ['¿Quién no ha entrenado esta semana?', '¿Quién está pendiente de pago?', '¿Quién bajó más de peso este mes?', 'A Juan y a Ale ponles medición los viernes'];
 
 function agHiloHTML() {
   const ch = _ag.chat;
   if (!ch || !ch.visible.length) {
     const ej = _ag.alcance === 'aqui' && _ag.ctx && _ag.ctx.cliente ? AG_EJEMPLOS_CLIENTE : AG_EJEMPLOS_TODO;
-    return `<div class="ag-vacio">Pregúntale o pídele un cambio. Los cambios quedan <b>propuestos</b>: nada se guarda sin que tú lo apliques.
+    return `<div class="ag-vacio">Pídelo como lo dirías hablando. Te digo qué entendí, lo ves en gris en la página y confirmas una sola vez.
       <div class="ag-ejs">${ej.map(e => `<button type="button" class="ag-ej" onclick="agPreguntar(${JSON.stringify(e).replace(/"/g, '&quot;')})">${escapeHtml(e)}</button>`).join('')}</div></div>`;
   }
   return ch.visible.map(m => m.rol === 'coach'
@@ -160,6 +186,8 @@ function agHiloHTML() {
 
 function agPintar() {
   let panel = document.getElementById('ag-panel');
+  const caja = document.getElementById('ag-input'), escrito = caja ? caja.value : '', foco = caja && document.activeElement === caja ? [caja.selectionStart, caja.selectionEnd] : null;
+  const arriba = document.querySelector('.agp-l')?.scrollTop || 0;
   if (!_ag.abierto) { if (panel) panel.remove(); document.body.classList.remove('ag-on'); return; }
   if (!panel) { panel = document.createElement('aside'); panel.id = 'ag-panel'; panel.dataset.agPanel = ''; document.body.appendChild(panel); }
   document.body.classList.add('ag-on');
@@ -172,18 +200,22 @@ function agPintar() {
         <button type="button" class="${_ag.alcance === 'aqui' ? 'on' : ''}" data-ag-alcance="aqui" onclick="agAlcance('aqui')">Aquí: ${escapeHtml(aqui)}</button>
         <button type="button" class="${_ag.alcance === 'todo' ? 'on' : ''}" data-ag-alcance="todo" onclick="agAlcance('todo')">Todo el CRM</button>
       </div>
-      <div class="ag-sub">${_ag.alcance === 'aqui' ? (ctx.cliente ? `Solo lee lo de ${escapeHtml(String(ctx.cliente.nombre).split(' ')[0])}: gasta menos.` : 'Lo de esta pantalla.') : 'Puede leer a todos tus clientes.'} Cambiar el alcance empieza otra conversación.</div>
+      <div class="ag-sub">${_ag.alcance === 'aqui' ? (ctx.cliente ? `Solo lee lo de ${escapeHtml(String(ctx.cliente.nombre).split(' ')[0])}.` : 'Lo de esta pantalla.') : 'Puede leer a todos tus clientes.'}</div>
     </div>
-    ${typeof rutPropuestasHTML === 'function' ? `<div class="ag-prop">${rutPropuestasHTML()}</div>` : ''}
     <div class="ag-hilo" id="ag-hilo">${agHiloHTML()}</div>
+    ${typeof rutPropuestasHTML === 'function' ? `<div class="ag-prop">${rutPropuestasHTML()}</div>` : ''}
     <div class="ag-in">
-      <div class="ag-box"><textarea id="ag-input" rows="2" placeholder="Pregúntale o pídele un cambio…" onkeydown="agTeclado(event)" ${ch && ch.trabajando ? 'disabled' : ''}></textarea>
-        <button type="button" class="ag-env" data-ag-enviar onclick="agPreguntar()" ${ch && ch.trabajando ? 'disabled' : ''}>${ch && ch.trabajando ? '…' : 'Enviar'}</button></div>
+      <div class="ag-box"><textarea id="ag-input" rows="2" placeholder="${ch && ch.trabajando ? 'Puedes ir escribiendo lo siguiente…' : 'Pregúntale o pídele un cambio…'}" onkeydown="agTeclado(event)"></textarea>
+        <button type="button" class="ag-env" data-ag-enviar onclick="agPreguntar()">Enviar</button></div>
       <div class="ag-pie">${typeof selectorNivelHTML === 'function' ? selectorNivelHTML('chat', (ch && ch.nivel) || (typeof nivelIaGuardado === 'function' ? nivelIaGuardado('chat') : 'rapido'), 'agNivel') : ''}
         <div class="ag-costo">${ch && typeof asisGastoHTML === 'function' ? asisGastoHTML(ch) : ''}<button type="button" class="ag-nueva" onclick="agLimpiar()">Nueva conversación</button></div></div>
     </div>`;
   const hilo = document.getElementById('ag-hilo');
   if (hilo) hilo.scrollTop = hilo.scrollHeight;
+  const nueva = document.getElementById('ag-input');
+  if (nueva && escrito) nueva.value = escrito;
+  if (nueva && foco) { nueva.focus(); nueva.setSelectionRange(foco[0], foco[1]); }
+  const l = document.querySelector('.agp-l'); if (l) l.scrollTop = arriba;
 }
 
 // Cuando se aplican o descartan cambios, el panel se repinta también.
@@ -210,6 +242,8 @@ function agPintar() {
   /* «Volver a…» queda a la izquierda del Agente (estaban en el mismo lugar). */
   @media (min-width:761px){.crm-atras{right:258px!important}body.ag-on .crm-atras{display:none!important}}
   body.ag-on .ag-fab{display:none}body.ag-on .an-fab{right:478px}
+  /* Con el agente abierto la página se corre: su calendario queda entero a la vista. */
+  @media (min-width:1180px){body.ag-on #view{padding-right:452px;box-sizing:border-box}}
   #ag-panel{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:100vw;z-index:60;background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.14);display:flex;flex-direction:column;font-size:14px;color:#1F1F1F}
   .ag-h{padding:16px 18px 10px;border-bottom:1px solid #F1EEE8}
   .ag-t{display:flex;justify-content:space-between;align-items:center}.ag-t b{font-size:18px}
@@ -217,17 +251,17 @@ function agPintar() {
   .ag-alc{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
   .ag-alc button{border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;background:#F3F1EB;color:#55565B;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ag-alc button.on{background:#1F1F1F;color:#fff}
-  .ag-sub{font-size:12px;color:#8A8F98;margin-top:7px}
-  .ag-prop:empty{display:none}.ag-prop{padding:10px 14px 0}
+  .ag-sub{font-size:13.5px;color:#8A8F98;margin-top:7px}
+  .ag-prop:empty{display:none}.ag-prop{padding:0 14px 12px}
   .ag-hilo{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
   .ag-yo{align-self:flex-end;background:#1F1F1F;color:#fff;border-radius:16px 16px 4px 16px;padding:9px 13px;max-width:85%}
   .ag-ia{align-self:flex-start;background:#F7F6F2;border-radius:16px 16px 16px 4px;padding:9px 13px;max-width:95%;line-height:1.45}
-  .ag-pasos{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.ag-pasos span{font-size:11px;color:#8A8F98;background:#fff;border-radius:999px;padding:2px 8px}
-  .ag-gris{color:#8A8F98;font-size:12.5px}
+  .ag-pasos{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.ag-pasos span{font-size:12.5px;color:#8A8F98;background:#fff;border-radius:999px;padding:2px 8px}
+  .ag-gris{color:#6B6F76;font-size:14px}
   .ag-error{background:#FBE3DE;color:#B2402B;border-radius:12px;padding:10px 12px;font-size:13px}
-  .ag-vacio{color:#55565B;font-size:13.5px;line-height:1.5}
+  .ag-vacio{color:#55565B;font-size:14.5px;line-height:1.5}
   .ag-ejs{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-  .ag-ej{text-align:left;border:1px solid #ECE9E2;background:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .ag-ej{text-align:left;border:1px solid #ECE9E2;background:#fff;border-radius:12px;padding:9px 13px;font:inherit;font-size:14px;cursor:pointer}
   .ag-ej:hover{background:#FBFAF7}
   .ag-in{border-top:1px solid #F1EEE8;padding:10px 14px 12px}
   .ag-box{display:flex;gap:8px;align-items:flex-end;border:1px solid #E6E3DC;border-radius:14px;padding:8px}

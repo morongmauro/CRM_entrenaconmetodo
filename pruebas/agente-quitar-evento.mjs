@@ -111,7 +111,7 @@ ok2('ver el calendario: solo lo del ciclo abierto (un Pilates, no dos) y avisa q
 const r = await p.evaluate(() => RUT_HERRAMIENTAS.quitar_evento({ titulo: 'pilates' }));
 ok2('«quita pilates»: lo propone sin preguntar cuál', /PROPUESTO/.test(r.estado || '') && !r.error, JSON.stringify(r));
 ok2('…solo el del ciclo abierto (Ciclo 18)', /Quitar "Pilates"/.test(r.descripcion || ''), r.descripcion);
-await p.evaluate(() => _rut.propuestas[_rut.propuestas.length - 1].aplicar());
+await p.evaluate(() => rutAplicar());
 await p.waitForTimeout(400);
 const quedan = await p.evaluate(() => TABLAS_FALSAS.eventos.map(e => e.id));
 ok2('al aplicar: se va el Pilates del ciclo abierto y el del ciclo anterior queda', !quedan.includes('ev-pil-18') && quedan.includes('ev-pil-ant') && quedan.includes('ev-run-18'), JSON.stringify(quedan));

@@ -476,7 +476,9 @@ async function asisLlamar(mensajes, { perfil = 'general', nivel = 'rapido', pant
       // La guía que el coach escribió en Ajustes. Cada agente recibe la suya:
       // el de rutinas la de entrenamiento, el general la de alimentación
       // (que es de lo que más se le pregunta). Si está vacía no cambia nada.
-      guia: (perfil === 'rutinas' ? _settings.guia_entrenamiento : _settings.guia_alimentacion) || '',
+      // El agente hace las dos cosas: lleva las dos.
+      guia: (perfil === 'agente' ? [_settings.guia_entrenamiento && `ENTRENAMIENTO\n${String(_settings.guia_entrenamiento).slice(0, 1900)}`, _settings.guia_alimentacion && `ALIMENTACIÓN\n${String(_settings.guia_alimentacion).slice(0, 1900)}`].filter(Boolean).join('\n\n')
+        : perfil === 'rutinas' ? _settings.guia_entrenamiento : _settings.guia_alimentacion) || '',
     }),
   });
   const data = await r.json().catch(() => ({}));
@@ -503,6 +505,7 @@ async function asisEjecutar(bloque, herramientas) {
 // ellos es qué herramientas hay, cómo se llaman en pantalla y qué perfil pide
 // al servidor; el bucle de "pregunta → herramientas → respuesta" es el mismo,
 // y duplicarlo sería duplicar también cada arreglo que le hagamos.
+const ASIS_CAMBIA = /^(agregar|editar|quitar|mover|organizar|rutina_en|crear|duplicar|sustituir|proponer)_?/;
 async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }) {
   const pintar = () => { try { alRepintar(); } catch (e) {} };
   const turno = estado.visible[estado.visible.length - 1];
@@ -513,7 +516,7 @@ async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }
   if (typeof marcarTrabajo === 'function') marcarTrabajo(true);
   try {
 
-  for (let vuelta = 0; vuelta < ASIS_MAX_VUELTAS; vuelta++) {
+  for (let vuelta = 0; vuelta < (perfil === 'agente' ? 14 : ASIS_MAX_VUELTAS); vuelta++) {
     const resp = await asisLlamar(estado.mensajes, { perfil, nivel: estado.nivel, pantalla: estado.pantalla || '' });
     estado.gasto.vueltas++;
     estado.gasto.entrada += resp.usage?.input_tokens || 0;
@@ -550,8 +553,11 @@ async function asisMotor(estado, { perfil, herramientas, etiquetas, alRepintar }
     // Con varios clientes (Asistente → «Hacer cambios») van de a una: cada
     // cambio propuesto lleva el nombre de SU cliente.
     const resultados = [];
-    if (estado.secuencial) { for (const l of llamadas) resultados.push(await asisEjecutar(l, herramientas)); }
+    // Los cambios, de a uno y en orden: cada uno ya cuenta con el anterior.
+    if (estado.secuencial || llamadas.some(l => ASIS_CAMBIA.test(l.name))) { for (const l of llamadas) resultados.push(await asisEjecutar(l, herramientas)); }
     else resultados.push(...await Promise.all(llamadas.map(l => asisEjecutar(l, herramientas))));
+    // Lo que el coach escribió mientras trabajaba entra aquí mismo.
+    if (estado.cola && estado.cola.length) resultados.push({ type: 'text', text: `El coach añade: ${estado.cola.splice(0).join('\n')}` });
     estado.mensajes.push({ role: 'user', content: resultados });
     estado.paso = 'Armando la respuesta';
     pintar();

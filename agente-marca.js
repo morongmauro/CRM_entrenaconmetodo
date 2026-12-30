@@ -1,12 +1,10 @@
 // =====================================================
 // EL AGENTE SEÑALA EN LA PÁGINA
 // =====================================================
-// · Al aplicar sus cambios («Aplicar todo»): mira la pantalla antes y después
-//   y marca con borde y fondo amarillo lo que cambió. Si son varias cosas, la
-//   página se va moviendo a cada una. Si en esta pantalla no se ve el cambio,
-//   marca la fila o la tarjeta del cliente.
-// · Al responder: marca en la pantalla los clientes que nombra.
-// La marca dura unos segundos y se va sola.
+// · Al confirmar sus cambios (agente-plan.js): si en la página no está el lugar
+//   exacto (un día, un ejercicio), marca lo que cambió de texto o la fila del
+//   cliente. Se queda hasta que hagas clic encima.
+// · Al responder: marca unos segundos los clientes que nombra.
 // Va DESPUÉS de agente.js y asistente-rutinas.js.
 // =====================================================
 
@@ -32,7 +30,7 @@ function agmCambios(antes) {
   return cand.filter(el => !cand.some(o => o !== el && el.contains(o))).slice(0, AGM_MAX);
 }
 // Marca y recorre, uno por uno.
-function agmMarcar(els) {
+function agmMarcar(els, fija = false) {
   const lista = [...new Set(els.filter(Boolean))].slice(0, AGM_MAX);
   if (!lista.length) return 0;
   document.querySelectorAll('.ag-marca').forEach(x => x.classList.remove('ag-marca', 'ag-marca-ahora'));
@@ -42,7 +40,8 @@ function agmMarcar(els) {
     el.classList.add('ag-marca-ahora');
     setTimeout(() => el.classList.remove('ag-marca-ahora'), AGM_PASO - 200);
   }, k * AGM_PASO));
-  setTimeout(() => lista.forEach(el => el.classList.remove('ag-marca', 'ag-marca-ahora')), lista.length * AGM_PASO + AGM_DURA);
+  if (fija) lista.forEach(el => el.addEventListener('click', () => el.classList.remove('ag-marca', 'ag-marca-ahora'), { once: true }));
+  else setTimeout(() => lista.forEach(el => el.classList.remove('ag-marca', 'ag-marca-ahora')), lista.length * AGM_PASO + AGM_DURA);
   return lista.length;
 }
 // Dónde está un cliente en esta pantalla: su fila o lo más chico que lo nombra.
@@ -76,31 +75,6 @@ const agmQuieta = (ms = 700, max = 8000) => new Promise(r => {
   o.observe(v, { childList: true, subtree: true, characterData: true });
   function fin() { clearTimeout(t); clearTimeout(tope); o.disconnect(); r(); }
 });
-
-// Al aplicar: foto antes, aplicar, refrescar la pantalla, foto después.
-if (typeof window.rutAplicar === 'function') {
-  const aplicarBase = window.rutAplicar;
-  window.rutAplicar = async function () {
-    const antes = agmFoto();
-    const nombres = (typeof _rut !== 'undefined' ? _rut.propuestas : []).map(p => String(p.descripcion || '').split(' · ')[0]).filter(Boolean);
-    const vista = typeof _currentView !== 'undefined' ? _currentView : '';
-    const r = await aplicarBase.apply(this, arguments);
-    try {
-      // Fuera de Rutinas la pantalla no se repinta sola: se refresca.
-      if (vista && vista !== 'entrenamiento' && typeof rerenderView === 'function') {
-        if (vista === 'toques' && typeof _tq !== 'undefined') { _tq.datos = null; _tq.leido = 0; }
-        await rerenderView();
-      }
-      await agmQuieta();
-      let marcados = agmMarcar(agmCambios(antes));
-      if (!marcados && nombres.length) {
-        const cli = await agmClientesEn(nombres.join(' | '));
-        marcados = agmMarcar(cli.map(agmDeCliente));
-      }
-    } catch (e) { console.warn('marcar cambios', e); }
-    return r;
-  };
-}
 
 // Al responder: marca los clientes que nombra (si están en esta pantalla).
 if (typeof window.agPreguntar === 'function') {
