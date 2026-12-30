@@ -203,7 +203,7 @@ const item = async (p, id, tipo) => { const l = (await celda(p, id)).locator(`[d
   await p.evaluate(() => navigate('toques'));
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   await p.waitForTimeout(800);
-  ok('la tabla trae la columna «Pendiente» y el detalle, los pendientes por pedir y los videos', /Pendiente/.test(await p.locator('[data-tq-tabla] thead').innerText()) && (await p.locator('[data-tq-det] [data-tq="pendientes"]').count()) === 1 && (await p.locator('[data-tq-det] [data-tq="videos"]').count()) === 1);
+  ok('la tabla trae la columna «Pendientes», con lo que hay por pedir y los videos', /Pendientes/.test(await p.locator('[data-tq-tabla] thead').innerText()) && (await p.locator('tr[data-tq-det="c0"] [data-tq="pendientes"]').count()) === 1 && (await p.locator('tr[data-tq-det="c0"] [data-tq="videos"]').count()) === 1);
   let x = await item(p, 'c0', 'fotos');
   ok('Ana: su app le recordó las fotos hace 12 días y no las subió → toca pedir', x && x.estado === 'toca' && /hace 12 días|lleva 12 días/.test(x.texto) && /Pedir/.test(x.texto) && /Ya lo pedí/.test(x.texto), JSON.stringify(x));
   x = await item(p, 'c0', 'medidas');
@@ -232,7 +232,7 @@ const item = async (p, id, tipo) => { const l = (await celda(p, id)).locator(`[d
   ok('Sofía: nada pendiente (su video, al día)', (await (await celda(p, 'c5')).locator('[data-pp-estado="toca"], [data-pp-estado="pedido"], [data-pp-estado="recordar"]').count()) === 0 && /Al día/.test(await (await celda(p, 'c5')).innerText()), await (await celda(p, 'c5')).innerText());
   // La columna «Ciclo».
   const ciclo = async (id) => (await (await detalleDe(p, id)).locator('[data-tq="ciclo"]').innerText()).replace(/\s+/g, ' ');
-  ok('Ciclo: va dentro de Entrenamiento', (await p.locator('[data-tq-det] .se-dato', { has: p.locator('[data-tq="entreno"]') }).locator('[data-tq="ciclo"]').count()) === 1);
+  ok('Ciclo: va dentro de Entrenamiento', (await p.locator('tr[data-tq-det="c0"] td', { has: p.locator('[data-tq="entreno"]') }).locator('[data-tq="ciclo"]').count()) === 1);
   let ci = await ciclo('c2');
   ok(`Ciclo · Lucía: semana 3 de 5 y los días que faltan (${ci})`, /Sem 3 de 5/.test(ci) && /Ciclo 2/.test(ci) && /faltan \d+ días/.test(ci) && /El aviso de cambio le sale el/.test(ci), ci);
   ci = await ciclo('c0');
@@ -433,7 +433,7 @@ const item = async (p, id, tipo) => { const l = (await celda(p, id)).locator(`[d
   await p.locator('[data-tq-filtro="todos"]').first().click();
   await p.locator('[data-tq-sem-ant]').click();
   await p.waitForTimeout(800);
-  ok('en semanas pasadas la columna sale «—»', (await p.locator('tr[data-tq-cliente="c0"] [data-tm-barra="pendientes"]').innerText()).trim() === '—');
+  ok('en semanas pasadas la columna sale «—»', (await p.locator('tr[data-tq-cliente="c0"] [data-tq="pendientes"]').innerText()).trim() === '—');
   ok('sin errores', !errores.length, errores.join(' | '));
   await ctx.close();
 }

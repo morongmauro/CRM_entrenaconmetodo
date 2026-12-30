@@ -29,6 +29,7 @@ const _tq = { tel: null, hoyYa: new Set(), sinTabla: false, filtro: 'todos', dat
 const tqNorm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 window.tqBuscar = (texto) => {
   _tq.buscar = String(texto || '');
+  if (texto && _tq.completar) { const f = _tq.completar; _tq.completar = null; f(); }
   const q = tqNorm(_tq.buscar), filas = document.querySelectorAll('[data-tq-tabla] tr[data-tq-nombre]');
   let n = 0; filas.forEach(tr => { const si = !q || tr.dataset.tqNombre.includes(q); tr.style.display = si ? '' : 'none'; if (si) n++; });
   const aviso = document.querySelector('[data-tq-sin-coincidencia]'); if (aviso) aviso.hidden = !(q && filas.length && !n);
@@ -297,17 +298,6 @@ async function tqDatos(forzar = false) {
   return _tq.datos;
 }
 window.tqFiltro = (k) => { _tq.filtro = k; rerenderView(); };
-// Elegir un cliente cambia solo el detalle de la derecha: no vuelve a leer nada.
-window.tqElegir = (id) => {
-  _tq.sel = String(id);
-  if (typeof _tq.pintarDet === 'function') hjPintarDetalle('toques', _tq.pintarDet(id));
-  tqMarcarElegido();
-  hjAbrir('toques');
-  if (typeof tpPintarFila === 'function') tpPintarFila(String(id));
-};
-function tqMarcarElegido() {
-  document.querySelectorAll('[data-tq-tabla] tr[data-tq-cliente]').forEach(tr => { const si = tr.dataset.tqCliente === String(_tq.sel); tr.classList.toggle('on', si); tr.setAttribute('aria-selected', si); });
-}
 // El contacto se gestiona aquí. En las demás pantallas (Equipo, Seguimiento)
 // queda solo «Último toque: hace N días», que trae esto mismo y lleva a Toques.
 window.tqUltimo = async (id) => {
@@ -578,57 +568,45 @@ routes.toques = async () => {
     : x.sinResponder ? `<span class="tq-rojo tq-nw">${tqCuando(x.f, D.hoy).replace(/^h/, 'H')} · sin responder</span>`
     : `${tqCuando(x.f, D.hoy).replace(/^h/, 'H')}<div class="tq-sub">respondido</div>`;
   const appTxt = (f) => f.app === undefined ? '' : `<div class="tq-sub">Abrió su app: ${f.app === null ? 'nunca' : f.app === 0 ? 'hoy' : f.app === 1 ? 'ayer' : `hace ${f.app} días`}</div>`;
-  const tmBarra = (f, area, corta) => (typeof tmBarraHTML === 'function' ? tmBarraHTML(f, area, D, corta) : '');
+  const tmBarra = (f, area) => (typeof tmBarraHTML === 'function' ? tmBarraHTML(f, area, D) : '');
   const uno = (f) => escapeHtml(String(f.c.nombre).split(' ')[0]);
-  // Por qué está donde está, en una línea debajo del nombre.
-  const porque = (f) => f.nuevoSin ? `<small class="hj-n" data-tq-nuevo>Cliente nuevo: ${f.nuevoSin.nunca ? 'no ha abierto su app' : `${f.nuevoSin.dias} días sin entrar`}</small>`
-    : f.grupo === 'responder' ? `<small class="hj-n">Responder: te escribió ${tqCuando(f.ultSuyo, D.hoy)}</small>`
-    : f.grupo === 'toca' ? `<small class="hj-n">Te toca: ${f.sinToque === null ? 'nunca lo has tocado' : f.sinToque === 1 ? '1 día' : `${f.sinToque} días`}</small>`
-    : f.grupo === 'pausa' ? '<small>En pausa</small>'
-    : `<small>Al día${f.dias7 >= 4 ? ': puedes esperar' : ''}</small>`;
-  // Una fila corta: quién es, tus toques de la semana y, por área, la casilla
-  // para marcar el toque con su dato. Lo demás va en el detalle de la derecha.
-  const fila = (f) => `<tr data-tq-cliente="${f.c.id}" data-tq-estado="${f.estado}" data-tq-grupo="${f.grupo}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}" onclick="tqElegir('${f.c.id}')">
-      <td class="tq-nom-cel"><div class="hj-c">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<button type="button" class="tq-nom" title="Ver a ${uno(f)}"><b>${escapeHtml(f.c.nombre)}</b>${porque(f)}</button></div></td>
-      <td data-tq="semana-corta">${tira(f)}</td>
-      <td data-tq="entreno-corto">${tmBarra(f, 'entreno', true)}</td>
-      <td data-tq="comida-corto">${tmBarra(f, 'comida', true)}</td>
-      <td data-tq="aprende-corto">${tmBarra(f, 'aprende', true)}</td>
-      <td data-tq="pendientes-corto">${tmBarra(f, 'pendientes', true)}</td>
-      <td data-tq="comentario">${cmCelda(f.c.id, 'toques')}</td>
-    </tr>`;
-  // Todo lo del cliente elegido, a la derecha.
-  const detalle = (f) => {
-    if (!f) return '<p class="hj-nada">Nadie en este filtro.</p>';
-    const id = f.c.id, { msj, sub } = tqBandeja(id, D.lunes, evtSumarDias(D.lunes, 6));
+  // Los primeros salen ya; el resto se dibuja enseguida, de a pocos, para que
+  // el clic responda al instante aunque sean 40 clientes.
+  const TANDA = 8;
+  // La tabla completa: un cliente por fila y TODO a la vista, columna por
+  // columna. En cada celda, primero el dato que manda (en negro) y debajo lo
+  // que lo explica; las acciones, al final.
+  const fila = (f) => {
+    const id = f.c.id, { msj, sub } = tqBandeja(id, D.lunes, evtSumarDias(D.lunes, 6)), pausa = f.grupo === 'pausa';
     const marca = (a) => (D.actual && f.estado !== 'pausa' ? tmBarra(f, a) : '');
-    const app = (id && f.escApp) || msj.length ? `<div data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${id}')" title="Leer sus mensajes completos">${msj.slice(0, 2).map(x => `<div data-tq-msj>«${escapeHtml(tqCorto(x.detalle, 120))}» <span class="se-g">${tqDiaCorto(x.fecha)}</span></div>`).join('')}${f.escApp ? `<div>En su app: ${celdaCanal(f.escApp)}</div>` : ''}<button type="button" class="se-lk">Leer sus mensajes${msj.length > 2 ? ` (${msj.length})` : ''} ›</button></div>` : '';
-    const wa = D.actual ? `<div data-tq="escribio-wa" class="tq-wa-cel" onclick="tqWaCelda('${id}')" title="Registrar que te escribió por WhatsApp">${f.escWa ? `Por WhatsApp: ${celdaCanal(f.escWa)} ` : ''}<button type="button" class="se-lk">+ Me escribió por WhatsApp</button></div>` : f.escWa ? `<div data-tq="escribio-wa">Por WhatsApp: ${celdaCanal(f.escWa)}</div>` : '';
-    return `<div data-tq-det="${id}" data-tq-det-grupo="${f.grupo}">
-      <div class="hj-t-h"><b>${escapeHtml(f.c.nombre)}</b><span data-tq="estado">${estadoCel(f)}</span></div>
-      <div class="hj-ac">
-        ${f.debe ? `<button type="button" class="hj-b n" data-tq-responder onclick="tqResponder('${id}')">Responder</button>` : ''}
-        <a class="hj-b${f.debe ? '' : ' n'}" data-tq-seg-pestana href="?seg=${encodeURIComponent(id)}" target="_blank" rel="noopener" title="Abre su seguimiento en otra pestaña">Seguimiento</a>
-        ${D.actual && f.grupo !== 'pausa' ? `<button type="button" class="hj-b" data-tq-ya onclick="tqYaToque('${id}')" title="Le escribiste por fuera del CRM (tu WhatsApp, en persona): cuenta como toque de hoy">Ya lo toqué</button>` : ''}
-        <button type="button" class="hj-b" onclick="tqPedirVideo('${id}')">Pedir video</button>
-      </div>
-      ${f.nuevoSin ? hjDato('<span class="hj-n">Ojo</span>', `Acaba de empezar y ${f.nuevoSin.nunca ? `no ha abierto su app desde que empezó, hace ${f.nuevoSin.dias} días` : `lleva ${f.nuevoSin.dias} días sin entrar a su app`}. Escríbele: los primeros días son los que más cuentan.`, 'data-tq-nuevo-det') : ''}
-      ${hjDato('Te escribió', app + wa)}
-      ${sub.length ? hjDato('Subió', `<div data-tq="subio"><div data-tq-ir-comp="${id}" role="button" tabindex="0" title="Ver en Composición" onclick="bdjVerComp('${id}')">${sub.slice(0, 3).map(x => `<div data-tq-subido>${tqSubido(x)} <span class="se-g">${tqDiaCorto(x.fecha)}</span></div>`).join('')}<button type="button" class="se-lk">Ver en Composición ›</button></div></div>`) : ''}
-      ${D.actual && typeof qtCeldaToques === 'function' ? hjDato('Qué tocar', `<div data-tq="dicho">${qtCeldaToques(f)}</div>`) : ''}
-      ${hjDato('Entreno', `<div data-tq="entreno" class="tq-zona" onclick="if(!event.target.closest('[data-tq-ir-rutinas],button,a'))tpAbrir('${id}','entreno')" title="Ver y gestionar su entrenamiento">${marca('entreno')}${typeof tpCelda === 'function' ? tpCelda(f, 'entreno', D) : `${f.entrenos} entreno${f.entrenos === 1 ? '' : 's'}`}
-        <div data-tq="su-semana">${appTxt(f)}</div></div>
-        ${D.actual && typeof ppCiclo === 'function' ? `<div data-tq="ciclo"><div data-tq-ir-rutinas="${id}" role="button" tabindex="0" title="Ver sus rutinas" onclick="_ent.subtab='rutinas';verEntrenamientoCliente('${id}')" onkeydown="if(event.key==='Enter'){_ent.subtab='rutinas';verEntrenamientoCliente('${id}')}">${ppCiclo(f.c)}<button type="button" class="se-lk">Ver rutinas ›</button></div></div>` : ''}`)}
-      ${typeof tpCelda === 'function' ? hjDato('Comida', `<div data-tq="comida" class="tq-zona" onclick="if(!event.target.closest('button,a'))tpAbrir('${id}','comida')" title="Ver y gestionar su alimentación">${marca('comida')}${tpCelda(f, 'comida', D)}</div>`) : ''}
-      ${hjDato('Aprende', `<div data-tq="capsulas" class="tq-zona" onclick="if(!event.target.closest('button,a,input,select')&&typeof tpAbrir==='function')tpAbrir('${id}','aprende')" title="Ver y gestionar su aprendizaje">${marca('aprende')}${D.actual && typeof tpCeldaAprendizaje === 'function' ? tpCeldaAprendizaje(f, D) : '<span class="tq-cero">—</span>'}</div>`)}
-      ${hjDato('Pendiente', `${marca('pendientes')}<div data-tq="pendientes">${D.actual && typeof ppCelda === 'function' ? ppCelda(f) : ''}</div>
-        <div data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${id}')" title="Revisar sus videos">${celdaVid(f)} <button type="button" class="se-lk">Sus videos ›</button></div>`)}
-      ${hjDato('Seguimiento', `<div data-tq="seguimiento">${celdaSeg(f)}</div>`)}
-      ${hjDato('Tus toques', `<div data-tq="semana"><div data-tq-dias>${f.diasToque ? `<b>${f.diasToque}</b> de 7 días · <b data-tq-ntipos>${f.tipos.length}</b> tipo${f.tipos.length === 1 ? '' : 's'}` : `Sin tocarlo ${deSemana}`}</div>${f.tipos.length ? `<div data-tq-tipos>${f.tipos.map(([k, n]) => `<span class="tq-ch" data-tq-tipo="${k}">${TQ_TIPO[k]}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`).join('')}</div>` : ''}</div>
-        <div><span data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</span>${f.grupo !== 'pausa' && D.actual ? `. <span data-tq-proximo>Próximo: ${f.prox <= D.hoy ? '<b class="hj-n">hoy</b>' : tqDiaCorto(f.prox)}</span>` : ''}</div>
+    return `<tr data-tq-cliente="${id}" data-tq-det="${id}" data-tq-det-grupo="${f.grupo}" data-tq-estado="${f.estado}" data-tq-grupo="${f.grupo}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
+      <td class="tq-c1"><button type="button" class="tq-nom" data-tq-ver-hist onclick="tqHistorial('${id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></button>
+        ${f.nuevoSin ? `<p class="hj-n" data-tq-nuevo>Cliente nuevo: ${f.nuevoSin.nunca ? `no ha abierto su app en ${f.nuevoSin.dias} días` : `${f.nuevoSin.dias} días sin entrar a su app`}</p>` : ''}
+        <p class="tq-2"><span data-tq-ultimo>Tu último toque: ${tqCuando(f.ultTuyo, D.hoy)}</span>${!pausa && D.actual ? `<br><span data-tq-proximo>Próximo: ${f.prox <= D.hoy ? '<b class="hj-n">hoy</b>' : tqDiaCorto(f.prox)}</span>` : ''}</p>
+        <div class="tq-acc">
+          ${f.debe ? `<button type="button" class="hj-b n" data-tq-responder onclick="tqResponder('${id}')">Responder</button>` : ''}
+          <a class="hj-b${f.debe ? '' : ' n'}" data-tq-seg-pestana href="?seg=${encodeURIComponent(id)}" target="_blank" rel="noopener" title="Abre su seguimiento en otra pestaña">Seguimiento</a>
+          ${D.actual && !pausa ? `<button type="button" class="hj-b" data-tq-ya onclick="tqYaToque('${id}')" title="Le escribiste por fuera del CRM (tu WhatsApp, en persona): cuenta como toque de hoy">Ya lo toqué</button>` : ''}
+          <button type="button" class="hj-b" onclick="tqPedirVideo('${id}')">Pedir video</button>
+        </div></td>
+      <td><div data-tq="estado">${estadoCel(f)}${f.grupo === 'aldia' && f.dias7 >= 4 ? `<p class="tq-2">${f.dias7} toques en 7 días: puedes esperar</p>` : ''}</div></td>
+      <td data-tq-col="escribio">
+        <div data-tq="escribio-app" class="tq-wa-cel" onclick="tqMensajes('${id}')" title="Leer sus mensajes completos">${f.escApp ? `<div class="tq-1">${celdaCanal(f.escApp)}</div>` : '<span class="tq-2">No te ha escrito</span>'}${msj.slice(0, 2).map(x => `<p data-tq-msj>«${escapeHtml(tqCorto(x.detalle, 80))}» <span class="tq-2">${tqDiaCorto(x.fecha)}</span></p>`).join('')}${f.escApp || msj.length ? `<button type="button" class="se-lk">Leer${msj.length > 2 ? ` los ${msj.length}` : ''} ›</button>` : ''}</div>
+        ${D.actual || f.escWa ? `<div data-tq="escribio-wa" class="tq-wa-cel"${D.actual ? ` onclick="tqWaCelda('${id}')" title="Registrar que te escribió por WhatsApp"` : ''}>${f.escWa ? `<span class="tq-2">Por WhatsApp</span><div class="tq-1">${celdaCanal(f.escWa)}</div>` : ''}${D.actual ? '<button type="button" class="se-lk">+ Me escribió por WhatsApp</button>' : ''}</div>` : ''}
+        ${sub.length ? `<div data-tq="subio"><div data-tq-ir-comp="${id}" role="button" tabindex="0" title="Ver en Composición" onclick="bdjVerComp('${id}')"><span class="tq-2">Subió en su app</span>${sub.slice(0, 3).map(x => `<p data-tq-subido>${tqSubido(x)} <span class="tq-2">${tqDiaCorto(x.fecha)}</span></p>`).join('')}<button type="button" class="se-lk">Ver en Composición ›</button></div></div>` : ''}</td>
+      <td data-tq-col="toques"><div data-tq="semana">${tira(f)}<p class="tq-1" data-tq-dias>${f.diasToque ? `<b>${f.diasToque}</b> de 7 días · <b data-tq-ntipos>${f.tipos.length}</b> tipo${f.tipos.length === 1 ? '' : 's'}` : `Sin tocarlo ${deSemana}`}</p>${f.tipos.length ? `<div data-tq-tipos>${f.tipos.map(([k, n]) => `<span class="tq-ch" data-tq-tipo="${k}">${TQ_TIPO[k]}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`).join('')}</div>` : ''}</div>
         ${D.actual && typeof tmHoyHTML === 'function' ? tmHoyHTML(f, D) : ''}
-        <button type="button" class="se-lk" data-tq-ver-hist onclick="tqHistorial('${id}')">Historial de 6 semanas ›</button>`)}
-    </div>`;
+        <div class="tq-seg"><span class="tq-2">Seguimiento de la semana</span><div data-tq="seguimiento">${celdaSeg(f)}</div></div></td>
+      <td><div data-tq="entreno" class="tq-zona" onclick="if(!event.target.closest('[data-tq-ir-rutinas],button,a'))tpAbrir('${id}','entreno')" title="Ver y gestionar su entrenamiento">${marca('entreno')}${typeof tpCelda === 'function' ? tpCelda(f, 'entreno', D) : `${f.entrenos} entreno${f.entrenos === 1 ? '' : 's'}`}
+        <div data-tq="su-semana">${appTxt(f)}</div></div>
+        ${D.actual && typeof ppCiclo === 'function' ? `<div data-tq="ciclo"><div data-tq-ir-rutinas="${id}" role="button" tabindex="0" title="Ver sus rutinas" onclick="_ent.subtab='rutinas';verEntrenamientoCliente('${id}')" onkeydown="if(event.key==='Enter'){_ent.subtab='rutinas';verEntrenamientoCliente('${id}')}">${ppCiclo(f.c)}<button type="button" class="se-lk">Ver rutinas ›</button></div></div>` : ''}</td>
+      <td>${typeof tpCelda === 'function' ? `<div data-tq="comida" class="tq-zona" onclick="if(!event.target.closest('button,a'))tpAbrir('${id}','comida')" title="Ver y gestionar su alimentación">${marca('comida')}${tpCelda(f, 'comida', D)}</div>` : ''}</td>
+      <td><div data-tq="capsulas" class="tq-zona" onclick="if(!event.target.closest('button,a,input,select')&&typeof tpAbrir==='function')tpAbrir('${id}','aprende')" title="Ver y gestionar su aprendizaje">${marca('aprende')}${D.actual && typeof tpCeldaAprendizaje === 'function' ? tpCeldaAprendizaje(f, D) : '<span class="tq-cero">—</span>'}</div></td>
+      <td data-tq-col="pendientes">${marca('pendientes')}<div data-tq="pendientes">${D.actual && typeof ppCelda === 'function' ? ppCelda(f) : '<span class="tq-cero">—</span>'}</div>
+        <div data-tq="videos" class="tq-vid-cel" onclick="vtAbrir('${id}')" title="Revisar sus videos">${celdaVid(f)} <button type="button" class="se-lk">Sus videos ›</button></div></td>
+      <td><div data-tq="dicho">${D.actual && typeof qtCeldaToques === 'function' ? qtCeldaToques(f) : '<span class="tq-cero">—</span>'}</div></td>
+      <td data-tq="comentario">${cmCelda(id, 'toques')}</td>
+    </tr>`;
   };
   // Por dónde empezar, con lo que hay: a quién respondes, quién es nuevo y no
   // entra, y a quién le toca.
@@ -652,8 +630,6 @@ routes.toques = async () => {
   const conPp = typeof ppDe === 'function';
   const its = D.actual && conPp ? activos.flatMap(f => ppDe(f.c.id)) : [];
   const espera = its.filter(x => x.estado === 'pedido' || x.estado === 'recordar').length, recordar = its.filter(x => x.estado === 'recordar').length;
-  if (!lista.some(f => String(f.c.id) === String(_tq.sel))) _tq.sel = lista[0] ? String(lista[0].c.id) : null;
-  _tq.pintarDet = (id) => detalle(D.filas.find(f => String(f.c.id) === String(id)));
   view.innerHTML = `<div class="hj" data-tq-vista>
     <div class="hj-h"><h2>Toques de la semana</h2>
       <span class="hj-nav" data-tq-semanas><button type="button" data-tq-sem-ant onclick="tqSemana(${_tq.atras + 1})" ${_tq.atras >= tqMaxAtras() ? 'disabled' : ''} title="Semana anterior" aria-label="Semana anterior">‹</button>
@@ -677,8 +653,8 @@ routes.toques = async () => {
     ], 'data-tq-chips')}
     <div class="se"><section class="se-s">
       ${hjCab('A quién le toca', `<span data-tq-resumen>${conSeg} de ${activos.length} con seguimiento ${deSemana}${espera ? ` · ${espera} pedido${espera === 1 ? '' : 's'} sin llegar` : ''}${recordar ? `, ${recordar} por recordar` : ''}</span>`, frase())}
-      ${hjDos('toques', `<div data-tq-tabla><table class="hj-tab tq-t"><thead><tr><th>Cliente</th><th>Tus toques</th><th>Entreno</th><th>Comida</th><th>Aprende</th><th>Pendiente</th><th>Comentario</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table>
-        ${lista.length ? '' : '<p class="hj-nada">Nadie en este filtro.</p>'}<p class="hj-nada" data-tq-sin-coincidencia hidden>Nadie con ese nombre en este filtro.</p></div>`, _tq.sel ? _tq.pintarDet(_tq.sel) : '', 'tabla')}
+      <div class="tq-caja" data-tq-tabla data-lg-no><table class="hj-tab tq-t"><thead><tr><th>Cliente</th><th>Estado</th><th>Te escribió</th><th>Tus toques ${deSemana}</th><th>Entrenamiento</th><th>Alimentación</th><th>Aprendizaje</th><th>Pendientes</th><th>Qué tocar</th><th>Comentario</th></tr></thead><tbody>${lista.slice(0, TANDA).map(fila).join('')}</tbody></table></div>
+      ${lista.length ? '' : '<p class="hj-nada">Nadie en este filtro.</p>'}<p class="hj-nada" data-tq-sin-coincidencia hidden>Nadie con ese nombre en este filtro.</p>
     </section></div>
     <details class="hj-ver tq-que" data-tq-leyenda><summary>Qué cuenta en cada columna</summary>
       <div class="tq-que-g">
@@ -694,9 +670,20 @@ routes.toques = async () => {
         <div><b>Estado</b><b class="tq-r">Responder</b>: te escribió y no le has contestado. <b class="tq-a">Te toca</b>: pasó su tiempo sin un toque tuyo (las primeras 4 semanas, cada 3 días; después, cada 7). <b class="tq-v">Al día</b>: lo tocaste a tiempo (si lo tocaste 4 días o más esta semana, dice que puedes esperar). <b>Pausa</b>: está de viaje o vacaciones. «Próximo» es cuándo le toca. <b>Nuevo</b>: empezó hace menos de 4 semanas y lleva 4 días o más sin entrar a su app (solo si hay dato de su app).</div>
       </div>
     </details></div>`;
-  tqMarcarElegido();
-  if (_tq.buscar) tqBuscar(_tq.buscar);
-  if (typeof tpDespuesDePintar === 'function') tpDespuesDePintar();
+  // En el teléfono cada celda lleva el nombre de su columna.
+  const cuerpo = view.querySelector('.tq-t tbody'), cols = [...view.querySelectorAll('.tq-t th')].map(x => x.textContent);
+  const titular = (desde) => [...cuerpo.rows].slice(desde).forEach(tr => [...tr.cells].forEach((td, i) => { td.dataset.t = cols[i]; }));
+  titular(0);
+  const llenar = () => { if (_tq.buscar) tqBuscar(_tq.buscar); if (typeof tpDespuesDePintar === 'function') tpDespuesDePintar(); };
+  let i = TANDA;
+  const seguir = (n) => {
+    if (!cuerpo.isConnected || i >= lista.length) return;
+    const desde = i; i += n;
+    cuerpo.insertAdjacentHTML('beforeend', lista.slice(desde, i).map(fila).join('')); titular(desde);
+    if (i < lista.length) setTimeout(() => seguir(4), 0); else llenar();
+  };
+  _tq.completar = () => { if (i < lista.length) seguir(lista.length); };
+  if (i < lista.length) setTimeout(() => seguir(4), 30); else llenar();
 };
 
 (function () {
@@ -746,20 +733,30 @@ routes.toques = async () => {
   .tq-hi-ev i{color:#9A978F}
   .tq-wa-cel:hover,.tq-vid-cel:hover,.tq-zona:hover,[data-tq-ir-comp]:hover,[data-tq-ir-rutinas]:hover{background:#F7F5F0;border-radius:8px}
   .tq-zona,[data-tq-ir-comp],[data-tq-ir-rutinas]{cursor:pointer}
-  .tq-t td{white-space:nowrap}
-  .tq-nom{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0;display:block}
-  .tq-nom b{display:block;font-size:16px;font-weight:700;line-height:1.25}.tq-nom small{display:block;margin-top:1px}
-  .tq-t .tq-dia{width:24px;height:24px}.tq-nom small{max-width:200px;white-space:normal;line-height:1.25}
-  @media (min-width:1001px) and (max-width:1600px){html body.estilo-p #view .hj .tq-t td,html body.estilo-p #view .hj .tq-t th{padding-left:5px;padding-right:5px}.tq-t .tq-dia{width:20px;height:20px}.tq-t .tq-tira{gap:2px}.tq-t .hj-c{gap:7px}.tq-nom small{max-width:170px}}
-  @media (min-width:1001px) and (max-width:1500px){.tq-nom-cel .hj-c>:first-child:not(button){display:none}}
-  [data-tq-det] .tq-sub{font-size:14.5px;color:#55534E}
-  [data-tq-det] [data-tq]+[data-tq],[data-tq-det] .se-dato>div>div+div{margin-top:4px}
-  [data-tq-det] .se-lk{padding:3px 0!important}
+  .tq-caja{overflow-x:auto;margin:0 -12px;scrollbar-width:thin}
+  .tq-t{table-layout:fixed;min-width:1590px}
+  .tq-t th:nth-child(1){width:226px}.tq-t th:nth-child(2){width:122px}.tq-t th:nth-child(3){width:158px}.tq-t th:nth-child(4){width:186px}.tq-t th:nth-child(5){width:172px}
+  .tq-t th:nth-child(6){width:172px}.tq-t th:nth-child(7){width:172px}.tq-t th:nth-child(8){width:150px}.tq-t th:nth-child(9){width:140px}.tq-t th:nth-child(10){width:112px}
+  html body.estilo-p #view .hj .tq-t td{vertical-align:top;padding:16px 9px 18px;overflow-wrap:break-word;line-height:1.4}html body.estilo-p #view .hj .tq-t th{padding:6px 9px 10px;white-space:normal;vertical-align:bottom}
+  html body.estilo-p #view .hj .tq-t :is(th,td):first-child{position:sticky;left:0;z-index:2;background:#fff!important;box-shadow:1px 0 0 rgba(31,31,31,.1)}
+  .tq-t p{margin:0}.tq-t [style*="min-width"]{min-width:0!important}.tq-t .tm-wrap{min-width:0}
+  html body.estilo-p #view .hj .tq-t .tq-1,html body.estilo-p #view .hj .tq-t .tq-1 *{font-size:15px!important;color:#1F1F1F;font-weight:650}html body.estilo-p #view .hj .tq-t .tq-1 .tq-rojo{color:#B2402B!important}
+  html body.estilo-p #view .hj .tq-t :is(.tq-2,.tq-sub){font-size:14px!important;color:#55534E;font-weight:500;margin-top:3px}
+  .tq-t td>div+div,.tq-t td>[data-tq]+[data-tq]{margin-top:14px}
+  .tq-nom{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px}
+  .tq-nom b{font-size:16.5px;font-weight:750;line-height:1.2}.tq-nom:hover b{text-decoration:underline;text-underline-offset:3px}
+  .tq-c1>p{margin-top:8px!important}.tq-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}html body.estilo-p #view .hj .tq-acc .hj-b{padding:6px 11px!important;font-size:14px!important;min-height:0;white-space:nowrap}html body.estilo-p #view .hj .tq-t .se-lk{text-align:left;justify-content:flex-start}
+  .tq-t .tq-dia{width:22px;height:22px}.tq-t .tq-tira{gap:3px;margin-bottom:6px}
+  html body.estilo-p #view .hj .tq-t :is(.tm-barra,.tm-hoy-f,.tm-hoy-nada,.tm-por,.pp-l,.pp-d,.pp-e,.tp-tema,.qt-nunca,.tq-ch,.tq-hecho,.cp-btn,.pp-b,.tp-ver,small,p){font-size:14px!important}
+  html body.estilo-p #view .hj .tq-t td :is(span,b,small,div,p,i,a):not(.tq-dia,.hj-b,.tq-ent,.tq-dia *){white-space:normal!important;max-width:100%}
+  html body.estilo-p #view .hj .tq-t :is(.tm-tag,.qt-ch,.cp-porque,.cp-tag,.qt-sug,.tp-cel span:not([class]),.tp-cel b:not([class]),.pp-e,[class*="tq-et"]){font-size:13.5px!important}
+  .tq-t [onclick]:not(tr){cursor:pointer}.tq-t .se-lk{padding:3px 0!important}
   @media (max-width:1000px){
-    .tq-t thead{display:none}.tq-t,.tq-t tbody{display:block}
-    .tq-t tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;padding:13px 0;border-bottom:1px solid rgba(31,31,31,.1)}
-    html body.estilo-p #view .hj .tq-t td{display:block;padding:0;border:0!important;background:none!important;white-space:normal}
-    .tq-t td:nth-child(1),.tq-t td:nth-child(2){grid-column:1/-1}
+    .tq-caja{margin:0;overflow:visible}.tq-t thead{display:none}.tq-t,.tq-t tbody{display:block;min-width:0}
+    .tq-t tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;padding:18px 0;border-bottom:1px solid rgba(31,31,31,.14)}
+    html body.estilo-p #view .hj .tq-t td{display:block;padding:0;border:0!important;background:none!important;position:static;box-shadow:none}
+    .tq-t td:nth-child(1){grid-column:1/-1}
+    .tq-t td:nth-child(n+2)::before{content:attr(data-t);display:block;font-weight:750;font-size:14.5px;margin-bottom:5px;color:#1F1F1F}
   }
   @media (max-width:760px){.tq-que-g{grid-template-columns:1fr}}`;
   document.head.appendChild(s);

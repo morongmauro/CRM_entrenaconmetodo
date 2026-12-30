@@ -121,36 +121,9 @@ function tmFalta(f, area, D) {
   return null;
 }
 
-// El dato corto que va al lado de la casilla en la tabla de Toques.
-function tmDatoCorto(f, area, D) {
-  const id = f.c.id, S = typeof _tp !== 'undefined' && _tp.S ? _tp.S[`${id}|${D.lunes}`] : undefined;
-  if (f.estado === 'pausa') return '—';
-  if (area === 'entreno' || area === 'comida') {
-    if (S === undefined) return '…';
-    if (area === 'entreno') { const F = S && S.F; return F && (F.plan || F.hechas) ? F.plan ? `${F.hechas || 0} de ${F.plan}` : `${F.hechas} hecho${F.hechas === 1 ? '' : 's'}` : 'Sin plan'; }
-    const K = S && S.K;
-    if (!K) return 'Sin datos';
-    const mp = K.macros && K.macros.p, dias = `${K.dias} de ${K.base || 7} días`;
-    if (!mp || mp.reg == null || (mp.reg >= 0.8 && K.base >= 3 && K.dias / K.base < 0.6)) return dias;
-    return `${Math.round(mp.reg * 100)} % prot.`;
-  }
-  if (!D.actual) return '—';
-  if (area === 'aprende') {
-    if (tmFalta(f, area, D)) return 'Una duda';
-    const x = typeof capDe === 'function' ? capDe(id) : null;
-    return !x ? '—' : { sugerida: 'Sugerida 1', enviada: 'Sin leer', recordar: 'Recordar', leida: 'La leyó', respondio: 'Respondió', todas: 'Leyó todas' }[x.estado] || '—';
-  }
-  if (f.videos && f.videos.porRevisar) return `Revisar ${f.videos.porRevisar === 1 ? 'video' : `${f.videos.porRevisar} videos`}`;
-  const its = typeof ppDe === 'function' ? ppDe(id) : [], nom = (x) => String((typeof PP_NOMBRE !== 'undefined' && PP_NOMBRE[x.tipo]) || x.tipo).toLowerCase();
-  const de = (e) => its.find(i => i.estado === e);
-  return de('recordar') ? `Recordar ${nom(de('recordar'))}` : de('toca') ? `Pedir ${nom(de('toca'))}` : de('pedido') ? `Espera ${nom(de('pedido'))}` : 'Nada';
-}
-
-// La marca de una celda (esta semana). `corta`: solo la casilla y el dato,
-// para la tabla; la completa (qué le dijiste y por qué toca) va en el detalle.
-function tmBarraHTML(f, area, D, corta = false) {
+// La marca de una celda (esta semana): qué le dijiste y por qué toca.
+function tmBarraHTML(f, area, D) {
   const id = f.c.id;
-  if (corta && (!D.actual || f.estado === 'pausa')) return `<div class="hj-c" data-tm-barra="${area}" data-tm-id="${id}" data-tm-corta><span class="tm-dato">${escapeHtml(tmDatoCorto(f, area, D))}</span></div>`;
   const evs = tmEventos(id, D.lunes, D.hoy).filter(e => e.area === area);
   const falta = evs.length ? null : tmFalta(f, area, D);
   const click = `event.stopPropagation();tmAbrir('${id}','${area}')`;
@@ -163,7 +136,6 @@ function tmBarraHTML(f, area, D, corta = false) {
   } else if (falta) { cls = 'tm-falta'; cuad = ''; txt = 'Tocar'; tag = 'Falta'; }
   else { cls = 'tm-no'; cuad = ''; txt = 'Tocar'; tag = ''; }
   const titulo = evs.length ? evs.map(e => `${tqDiaCorto(e.fecha)}: ${e.label} (${e.fuente === 'tu' ? 'tú' : 'auto'})`).join('\n') : (falta || 'Nada urgente. Márcalo si le hablaste de esto.');
-  if (corta) return `<div class="hj-c" data-tm-barra="${area}" data-tm-id="${id}" data-tm-corta><button type="button" class="tm-k1 k-${cls.slice(3)}" data-tm-estado="${cls.slice(3)}" onclick="${click}" title="${escapeHtml(titulo)}" aria-label="${TM_AREAS[area]} de ${escapeHtml(f.c.nombre)}: ${evs.length ? 'ya lo tocaste' : falta ? `falta, ${escapeHtml(falta)}` : 'marcar que lo tocaste'}">${cuad}</button><span class="tm-dato">${escapeHtml(tmDatoCorto(f, area, D))}</span></div>`;
   return `<div class="tm-wrap" data-tm-barra="${area}" data-tm-id="${id}"><button type="button" class="tm-barra ${cls}" data-tm-estado="${cls.slice(3)}" onclick="${click}" title="${escapeHtml(titulo)}"><span class="tm-cuad">${cuad}</span><span class="tm-txt">${txt}</span>${tag ? `<span class="tm-tag">${tag}</span>` : ''}</button>${falta && !(area === 'entreno' && /^Faltó/.test(falta)) ? `<div class="tm-por" data-tm-por>${escapeHtml(falta)}</div>` : ''}</div>`;
 }
 
@@ -191,7 +163,7 @@ function tmRepintar(id) {
   if (!D) return;
   const f = D.filas.find(x => String(x.c.id) === String(id));
   if (!f) return;
-  document.querySelectorAll(`[data-tm-barra][data-tm-id="${id}"]`).forEach(el => { el.outerHTML = tmBarraHTML(f, el.dataset.tmBarra, D, 'tmCorta' in el.dataset); });
+  document.querySelectorAll(`[data-tm-barra][data-tm-id="${id}"]`).forEach(el => { el.outerHTML = tmBarraHTML(f, el.dataset.tmBarra, D); });
   if (!D.actual) return;
   const h = document.querySelector(`[data-tm-hoy="${id}"]`);
   if (h) h.outerHTML = tmHoyHTML(f, D);
@@ -270,10 +242,6 @@ window.tmQuitar = async (filaId) => {
 (function () {
   const s = document.createElement('style');
   s.textContent = `
-  html body.estilo-p #view .hj .tm-k1{width:24px;height:24px;border-radius:7px;border:2px solid #A9A59B!important;background:#fff;flex:none;display:grid;place-items:center;color:#fff!important;font:inherit;font-size:14px!important;font-weight:800;line-height:1;min-height:0;padding:0;box-shadow:none!important;cursor:pointer;position:relative}
-  .tm-k1::after{content:'';position:absolute;inset:-10px -6px}
-  html body.estilo-p #view .hj .tm-k1.k-tu{background:#1F1F1F;border-color:#1F1F1F!important}html body.estilo-p #view .hj .tm-k1.k-auto{background:#2F7A45;border-color:#2F7A45!important}html body.estilo-p #view .hj .tm-k1.k-falta{border-color:#C2571A!important}html body.estilo-p #view .hj .tm-k1:hover{box-shadow:0 0 0 3px rgba(31,31,31,.12)!important}
-  .tm-dato{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tm-wrap{margin-bottom:10px;min-width:180px}
   .tm-barra{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;padding:6px 8px;border-radius:9px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-align:left;line-height:1.25}
   .tm-barra .tm-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

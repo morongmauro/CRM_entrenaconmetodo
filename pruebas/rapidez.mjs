@@ -140,7 +140,7 @@ const movs = () => p.evaluate(async () => { let n = 0; const o = new MutationObs
 await quieta();
 let [n, q] = await contar(() => { navigate('toques'); }, 15000);
 ok('Toques: carga y se queda quieto', q && n <= 90, n + ' consultas');
-ok('Toques: llenó las celdas de los clientes', await p.evaluate(() => { const c = [...document.querySelectorAll('tr[data-tq-cliente] [data-tm-barra="entreno"] .tm-dato')]; return c.length >= 35 && c.every(x => x.innerText && x.innerText !== '…'); }));
+ok('Toques: llenó las celdas de los clientes', await p.evaluate(() => { const c = [...document.querySelectorAll('tr[data-tq-cliente] [data-tp-cel]')]; return c.length >= 35 && c.every(x => x.innerText && x.innerText !== '…'); }));
 [n] = await contar(() => { tqFiltro('g:toca'); }); ok('Toques: un filtro no vuelve a leer', n === 0, n + ' consultas'); await p.evaluate(() => { tqFiltro('todos'); });
 [n, q] = await contar(() => { navigate('seguimiento'); }); ok('Seguimiento: abre en Entrenamiento, con Resumen al final', await p.evaluate(() => { const b = [...document.querySelectorAll('[data-st-tab-btn]')].map(x => x.dataset.stTabBtn); return b[0] === 'entreno' && b[b.length - 1] === 'resumen' && document.querySelector('[data-st-tab-btn].on').dataset.stTabBtn === 'entreno'; }));
 [n, q] = await contar(() => { segIr('c5'); }); ok('Seguimiento: un cliente, menos de 130 consultas', q && n < 130, n + ' consultas');

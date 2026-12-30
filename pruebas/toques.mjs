@@ -124,7 +124,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   const est = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => `${e.dataset.tqCliente}:${e.dataset.tqGrupo}`));
   ok(`${tag} · por urgencia: responder, te toca (más días primero), al día (${est})`, JSON.stringify(est) === JSON.stringify(['c1:responder', 'c2:toca', 'c4:toca', 'c0:aldia', 'c5:aldia']), JSON.stringify(est));
-  ok(`${tag} · 7 columnas cortas y el detalle al lado`, (await p.locator('[data-tq-tabla] thead th').count()) === 7 && await p.locator('[data-tq-det]').count() === 1);
+  ok(`${tag} · la tabla completa: 10 columnas y todo lo de cada cliente en su fila`, (await p.locator('[data-tq-tabla] thead th').count()) === 10 && await p.locator('tr[data-tq-det] [data-tq="seguimiento"]').count() === 5 && await p.locator('tr[data-tq-det] [data-tq="dicho"]').count() === 5);
   ok(`${tag} · sin el inactivo`, !/Pedro/.test(await p.locator('[data-tq-tabla]').innerText()));
   // Buscar por nombre: sin tildes ni mayúsculas, filtra al escribir y se borra con la ×.
   await p.locator('[data-tq-buscar]').fill('lucia');
@@ -135,7 +135,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`${tag} · sin coincidencias lo dice`, (await vis()).length === 0 && await p.locator('[data-tq-sin-coincidencia]').isVisible());
   await p.locator('[data-tq-buscar-borrar]').click();
   ok(`${tag} · la × borra la búsqueda y vuelven todos`, (await vis()).length > 3 && (await p.locator('[data-tq-buscar]').inputValue()) === '');
-  // El detalle de un cliente: se abre tocando su fila (en el teléfono, encima de la lista).
+  // Todo lo de un cliente está en su fila.
   const det = (c) => detalleDe(p, c);
   const celda = async (c, k) => (await (await det(c)).locator(`[data-tq="${k}"]`).innerText()).trim();
   ok(`${tag} · Sofía: seguimiento semanal hecho`, /^Hecho/.test(await celda('c5', 'seguimiento')));
@@ -202,7 +202,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   if (await (await det('c4')).locator('[data-tq-ya]').count()) { await (await det('c4')).locator('[data-tq-ya]').click(); await p.waitForTimeout(1200); }
   ok(`${tag} · «Ya lo toqué» está en su detalle`, (await (await det('c4')).locator('[data-tq-ya]').count()) === 1);
   // Pedir video abre el pedido para ese cliente.
-  await (await det('c1')).locator('.hj-ac button', { hasText: 'Pedir video' }).click(); await p.waitForTimeout(800);
+  await (await det('c1')).locator('.tq-acc button', { hasText: 'Pedir video' }).click(); await p.waitForTimeout(800);
   ok(`${tag} · «Pedir video» abre el pedido`, await p.evaluate(() => _vt.clienteId === 'c1') && await p.evaluate(() => !modal.classList.contains('hidden') && modalContent.innerText.length > 0));
   await p.keyboard.press('Escape'); await p.evaluate(() => typeof closeModal === 'function' && closeModal());
   await p.screenshot({ path: path.join(CAPTURAS, `toques-${tag}.png`), fullPage: tag === 'telefono' });
@@ -340,7 +340,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   ok(`la fila lo dice (${fila.slice(0, 60)})`, /Cliente nuevo: 6 días sin entrar/.test(fila), fila);
   ok('la frase de arriba también, y sale antes que los que están al día', /Sofía acaba de empezar y lleva 6 días sin entrar/.test(await p.locator('[data-hj-frase]').innerText()) && await p.evaluate(() => { const o = [...document.querySelectorAll('tr[data-tq-cliente]')].map(x => x.dataset.tqCliente); return o.indexOf('c5') < o.indexOf('c0'); }));
   await p.locator('[data-tq-filtro="nuevos"]').click(); await p.waitForTimeout(400);
-  ok('la pestaña deja solo a quien no entra, y el detalle dice qué hacer', (await p.locator('tr[data-tq-cliente]').count()) === 1 && /lleva 6 días sin entrar a su app\. Escríbele/.test(await p.locator('[data-tq-det="c5"]').innerText()));
+  ok('la pestaña deja solo a quien no entra, y su fila lo dice', (await p.locator('tr[data-tq-cliente]').count()) === 1 && /6 días sin entrar a su app/.test(await p.locator('[data-tq-det="c5"]').innerText()));
   ok('sin errores (cliente nuevo)', errores.length === 0, errores.join(' | '));
   await ctx.close();
 }

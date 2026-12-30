@@ -45,6 +45,14 @@
   };
   const ciclos = async () => { await entDb.musculos(); await entResumenCiclos(Object.fromEntries((await cicDatos()).map(f => [f.cliente.id, f]))); };
 
+  // El puntero sobre una sección del menú: se lee ya lo que va a pedir.
+  const SECCION = {
+    toques: () => tqDatos(), bandeja: () => bdjCargar(), journey: () => jnCargar(), pagos, entrenamiento: ciclos,
+    seguimiento: () => cliente(_selectedClienteId), clientes: () => db.clientes.list(),
+  };
+  const deMenu = (e) => { const b = e.target && e.target.closest && e.target.closest('[data-view]'), f = b && b.dataset.view !== _currentView && SECCION[b.dataset.view]; if (f) si(f); };
+  document.addEventListener('pointerover', deMenu, { passive: true });
+
   const idDe = (el) => {
     const x = el && el.closest && el.closest('[data-tq-cliente],[data-cli],[data-seg-cli],[data-cliente],[onclick*="segIr("],[onclick*="entVerCliente("]');
     if (!x) return null;
