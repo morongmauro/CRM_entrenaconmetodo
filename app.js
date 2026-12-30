@@ -2858,14 +2858,19 @@ async function checkSession() {
 // de Entrenamiento (pestaña, cliente, rutina abierta…) lo recuerda
 // entrenamiento.js.
 const VISTA_KEY = 'crm:vista';
+let _yaNavego = false;
 function recordarVista() {
   try {
-    sessionStorage.setItem(VISTA_KEY, JSON.stringify({ vista: _currentView, y: Math.round(window.scrollY || 0) }));
+    // Antes de abrir la primera sección no hay nada que anotar: recargar a
+    // mitad de la carga dejaba anotada la pantalla vieja de Inicio.
+    if (_yaNavego) sessionStorage.setItem(VISTA_KEY, JSON.stringify({ vista: _currentView, y: Math.round(window.scrollY || 0) }));
   } catch (e) {}
 }
 window.addEventListener('pagehide', recordarVista);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') recordarVista(); });
 
+// ¿Esa sección se ve en el menú?
+const enMenu = (v) => { const b = document.querySelector(`.nav-item[data-view="${v}"]`); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; };
 async function volverDondeEstaba() {
   let g = null, cliente = null;
   try { g = JSON.parse(sessionStorage.getItem(VISTA_KEY) || 'null'); } catch (e) {}
@@ -2892,7 +2897,8 @@ async function volverDondeEstaba() {
   }
   // El CRM abre en Toques (dic 2026: es donde se entra cada día).
   // «Hoy» ya no está en el menú: si quedó anotada, fue por un archivo que faltó.
-  const vista = g && routes[g.vista] && !(g.vista === 'hoy' && routes.toques) ? g.vista : (routes.toques ? 'toques' : routes.hoy ? 'hoy' : (enMovil() ? 'seguimiento' : 'dashboard'));
+  const vieja = g && (g.vista === 'hoy' || g.vista === 'dashboard') && !enMenu(g.vista);
+  const vista = g && routes[g.vista] && !vieja ? g.vista : (routes.toques || enMenu('toques') ? 'toques' : routes.hoy ? 'hoy' : (enMovil() ? 'seguimiento' : 'dashboard'));
   await navigate(vista);
   // La página se pinta en dos pasadas (lo que tarda llega después): se
   // vuelve a la misma altura cuando ya hay dónde.
@@ -3374,7 +3380,7 @@ async function correrVista(gen = _renderGen) {
     // Tope global: una consulta a Supabase que no vuelve (proyecto dormido,
     // red de datos con paquetes perdidos) dejaba la vista colgada sin fin.
     await conTiempoLimite(
-      Promise.resolve((routes[_currentView] || routes.dashboard)()),
+      Promise.resolve((routes[_currentView] || (document.querySelector(`.nav-item[data-view="${_currentView}"]`) ? pintarFaltaSeccion : routes.dashboard))()),
       25000, 'Esta sección');
   } catch (e) {
     if (gen === _renderGen) pintarErrorVista(e);
@@ -3387,13 +3393,17 @@ async function correrVista(gen = _renderGen) {
   if (gen === _renderGen) _renderHecho = gen;
 }
 
+function pintarFaltaSeccion() {
+  view.innerHTML = '<div class="card p-6 max-w-lg" data-falta-seccion><p class="font-bold mb-1">Esta sección no terminó de cargar</p><p class="text-sm mb-4">Se cortó la conexión mientras abría. Tus datos están bien.</p><button class="btn btn-primary" onclick="location.reload()">Cargar de nuevo</button></div>';
+}
 async function navigate(name) {
+  _yaNavego = true;
   // Una sección sin su archivo no se cambia por otra en silencio: se dice, y se
   // ofrece cargar de nuevo (la página ya lo intentó sola, ver index.html).
   if (!routes[name] && document.querySelector(`.nav-item[data-view="${name}"]`)) {
     _currentView = name;
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
-    view.innerHTML = '<div class="card p-6 max-w-lg" data-falta-seccion><p class="font-bold mb-1">Esta sección no terminó de cargar</p><p class="text-sm mb-4">Se cortó la conexión mientras abría. Tus datos están bien.</p><button class="btn btn-primary" onclick="location.reload()">Cargar de nuevo</button></div>';
+    pintarFaltaSeccion();
     return;
   }
   _currentView = routes[name] ? name : (routes.toques ? 'toques' : routes.hoy ? 'hoy' : 'dashboard');

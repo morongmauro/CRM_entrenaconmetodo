@@ -63,7 +63,7 @@ async function abrir(fallas = 0, ancho = 1280) {
 }
 const chips = (p) => p.locator('#cli-relojes [data-reloj-filtro]').allInnerTexts();
 const fila = (p, id) => p.locator(`[data-reloj-cliente="${id}"]`);
-const ir = async (p) => { await p.evaluate(() => navigate('clientes')); await p.locator('#cli-relojes').waitFor({ timeout: 15000 }); await p.waitForTimeout(500); };
+const ir = async (p) => { await p.evaluate(() => { _cliAbierto.relojes = true; return navigate('clientes'); }); await p.locator('#cli-relojes').waitFor({ timeout: 15000 }); await p.waitForTimeout(500); };
 {
   const { ctx, p, errores } = await abrir(); await ir(p);
   const c = await chips(p);
