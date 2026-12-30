@@ -114,6 +114,9 @@ for (const [tag, w, h] of [['ancho', 1720, 1050], ['telefono', 390, 844]].filter
   let t = await limpio(p.locator('[data-se-1]'));
   ok(`${tag} · cumplimiento: %, rutinas, por rutina y contra el ciclo anterior`, /\d+ % \d+ de \d+ rutinas/.test(t) && /contra Ciclo 18/.test(t) && /Push/.test(t) && /Pull/.test(t), t);
   ok(`${tag} · lectura: el día que falla y qué proponerle`, /falla los viernes \(\d de \d\)\. Propónle/.test(t) || /Pull es la que más se salta/.test(t), t);
+  ok(`${tag} · primero la conclusión, en grande, y lo que hay que mirar`, await p.evaluate(() => { const [a, b] = document.querySelectorAll('[data-se-1] .se-tit'); return !!a && !!b && parseFloat(getComputedStyle(a).fontSize) >= 25 && /^Se le caen|^Lleva|^La que más/.test(b.textContent); }));
+  ok(`${tag} · el cumplimiento va en un aro, con su número`, await p.evaluate(() => { const a = document.querySelector('[data-se-1] .se-aro'); return !!a && Number(a.style.getPropertyValue('--p')) === parseInt(a.innerText, 10); }));
+  ok(`${tag} · lo que hay que hacer trae su botón (máximo 3)`, await p.locator('[data-se-puntos] [data-se-hacer]').count() >= 1 && await p.locator('[data-se-puntos] [data-se-hacer]').count() <= 3);
   const cel = await p.locator('[data-se-dia]').first().boundingBox();
   ok(`${tag} · cada día es compacto (≤ 88 × 84 px)`, cel.width <= 88 && cel.height <= 84, JSON.stringify(cel));
   const dd = async () => limpio(p.locator('[data-se-dia-det]'));

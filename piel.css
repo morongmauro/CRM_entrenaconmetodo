@@ -1,0 +1,87 @@
+/* =====================================================
+   LA PIEL · el CRM con la misma cara de la app.
+   Solo aspecto: ningún dato, botón, orden ni sección cambia aquí.
+   ===================================================== */
+
+/* ── El fondo y la cabecera ── */
+html body.estilo-p { background: #F3F1EB !important; }
+html body.estilo-p header.glass { background: rgba(243,241,235,.86) !important; border: 0 !important; box-shadow: none !important; }
+
+/* ── El menú: claro; donde estás, en grafito ── */
+@media (min-width: 769px) {
+  html body.estilo-p.crm-orden .em-side { background: #fff !important; border-radius: 24px !important; box-shadow: 0 1px 2px rgba(31,31,31,.04), 0 8px 26px rgba(31,31,31,.06) !important; padding: 14px 12px !important; }
+  html body.estilo-p.crm-orden .em-side .em-nav .nav-item { color: #3D3B37 !important; font-size: 16px !important; font-weight: 600 !important; border-radius: 999px !important; padding-left: 14px !important; min-height: 42px; transition: background .16s ease, color .16s ease; }
+  html body.estilo-p.crm-orden .em-side .em-nav .nav-item:hover { background: #F3F1EB !important; color: #1F1F1F !important; }
+  html body.estilo-p.crm-orden .em-side .em-nav .nav-item.active { background: #1F1F1F !important; color: #fff !important; font-weight: 700 !important; }
+  html body.estilo-p .em-side .nav-item.active::before { display: none !important; }
+  html body.estilo-p .em-side .em-nav .nav-item svg { color: #6E6A63 !important; stroke: currentColor !important; }
+  html body.estilo-p .em-side .em-nav .nav-item.active svg { color: #F2C94C !important; }
+  html body.estilo-p.crm-orden .em-side .em-nav-grupo, html body.estilo-p.crm-orden .em-side .em-nav .em-nav-grupo[data-grupo], html body.estilo-p.crm-orden .em-side .em-nav .em-nav-grupo, html body.estilo-p.crm-orden .em-side .em-nav .em-nav-grupo * { color: #6E6A63 !important; font-size: 14px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+}
+
+/* ── Seguimiento: cada parte es su tarjeta (antes, una hoja partida con líneas) ── */
+html body.estilo-p #view .se { background: none; border: 0; border-radius: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+html body.estilo-p #view .se-s { background: #fff; border: 0; border-radius: 24px; padding: 24px 28px; box-shadow: 0 1px 2px rgba(31,31,31,.03), 0 8px 26px rgba(31,31,31,.045); }
+html body.estilo-p #view .se-s.se-no { display: none !important; }
+html body.estilo-p #view .se-ver { padding: 16px 28px; }
+
+html body.estilo-p #view #seg-semana.es-sem:has(> .se:not(.se-no)) { background: none !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; }
+
+/* La conclusión manda; el nombre de la parte la acompaña */
+.se-frase { border-left: 0; padding-left: 0; }
+.se-tit { display: block; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; color: #1F1F1F; max-width: 24ch; max-width: min(100%, 34ch); }
+.se-tit b { font-weight: 800; }
+.se-tit:has(> .se-oc)::after { content: '.'; }
+.se-tit2 { color: #7D5F00; }
+.se-oc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.se-resto { display: block; margin-top: 8px; font-size: 16.5px; color: #55534E; }
+.se-resto::first-letter { text-transform: uppercase; }
+html body.estilo-p #view .se-cab:has(+ .se-frase > .se-tit) h4 { font-size: 16px !important; font-weight: 700 !important; letter-spacing: 0; color: #55534E; }
+
+/* El aro de la app, con el mismo color que ya decía si va bien o no */
+.se-aro { --n: calc(var(--p) * 1%); width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center; font-size: 28px !important; letter-spacing: -.045em; position: relative; }
+.se-aro::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(currentColor var(--n), #E9E6DF 0); -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 11px), #000 calc(100% - 10.4px)); mask: radial-gradient(farthest-side, #0000 calc(100% - 11px), #000 calc(100% - 10.4px)); }
+.se-aro > span { color: #1F1F1F; }
+.se-cum > div:has(> .se-aro) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-content: center; }
+.se-cum > div > .se-aro { grid-row: 1 / span 3; }
+.se-cum > div > .se-aro + .se-big-t { align-self: end; margin-top: 0; }
+.se-cum > div:has(> .se-aro) > .se-big-c:nth-child(3) { align-self: start; }
+.se-cum > div:has(> .se-aro) > .se-big-t:nth-last-child(1) { align-self: center; grid-row: 1 / span 3; }
+
+/* El calendario: casillas con aire, como en la app */
+.se-c { border-radius: 14px; }
+button.se-c.se-nada { background: #F8F7F3; }
+.se-sem { gap: 6px; margin-bottom: 6px; }
+.se-hoy { outline-offset: 2px; }
+.se-c .se-a { border-radius: 7px; }
+
+/* Lo que hay que hacer: con su botón, sin buscarlo */
+.se-pts li { padding: 10px 0; } .se-pts li:has(> .se-hacer) { grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; }
+.se-hacer { display: inline-flex; align-items: center; min-height: 34px; margin: 0; padding: 5px 14px; border: 0; border-radius: 999px; background: #F0EDE6; color: #1F1F1F; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; vertical-align: middle; transition: background .16s ease, transform .16s ease; }
+.se-hacer:hover { background: #E4E0D6; } .se-hacer:active { transform: scale(.97); }
+.se-p-ojo .se-hacer { background: #1F1F1F; color: #fff; } .se-p-ojo .se-hacer:hover { background: #3A3A3A; }
+
+/* ── Tarjetas y ventanas del resto del CRM ── */
+html body.estilo-p .card { border-radius: 24px !important; border: 0 !important; box-shadow: 0 1px 2px rgba(31,31,31,.03), 0 8px 26px rgba(31,31,31,.045) !important; }
+html body.estilo-p #view .hj .hj-h h2, html body.estilo-p #view h2.text-2xl { font-size: 32px !important; letter-spacing: -.035em !important; }
+html body.estilo-p #view .hj-tb button, html body.estilo-p #view .st-tab { transition: color .16s ease, border-color .16s ease; }
+html body.estilo-p #view .hj .hj-row { border-radius: 16px; transition: background .16s ease; }
+html body.estilo-p #view .hj .hj-row.on { background: #F3F1EB; }
+html body.estilo-p #view .hj .hj-b, html body.estilo-p #view .btn { transition: background .16s ease, transform .16s ease, border-color .16s ease; }
+html body.estilo-p #view .hj .hj-b:active, html body.estilo-p #view .btn:active { transform: scale(.98); }
+html body.estilo-p #view .hj .hj-b:not(.n) { border-color: transparent !important; background: #F0EDE6; }
+html body.estilo-p #view .hj .hj-b:not(.n):hover { border-color: transparent !important; background: #E4E0D6; }
+
+/* Foco visible con el teclado, y quieto para quien lo pide */
+html body.estilo-p #view :is(button, a, select, input, textarea):focus-visible, html body.estilo-p .em-side .nav-item:focus-visible { outline: 3px solid #2F6CC4 !important; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html body.estilo-p #view *, html body.estilo-p .em-side * { transition: none !important; } }
+
+@media (max-width: 768px) {
+  html body.estilo-p #view .se-s { padding: 18px 16px; border-radius: 20px; }
+  html body.estilo-p #view .se-ver { padding: 14px 16px; }
+  .se-tit { font-size: 25px; }
+  .se-aro { width: 96px; height: 96px; font-size: 24px !important; }
+  .se-sem { gap: 3px; margin-bottom: 3px; } .se-c { border-radius: 10px; }
+  .se-pts li:has(> .se-hacer) { grid-template-columns: minmax(0, 1fr); } .se-hacer {  margin-top: 6px; width: fit-content; min-height: 40px; }
+  html body.estilo-p #view .st-tabs-r { flex-wrap: wrap; }
+}

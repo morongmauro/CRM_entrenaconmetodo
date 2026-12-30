@@ -84,7 +84,10 @@
       : x >= 0.7 ? `${n} ${M.cerrado ? 'cumplió bien' : 'va bien'}, con algunas faltas: ${M.F.hechas} de ${M.F.plan} rutinas${comp}.`
       : x >= 0.5 ? `${n} ${M.cerrado ? 'cumplió' : 'va'} a medias: ${M.F.hechas} de ${M.F.plan} rutinas${comp}.`
       : `${n} ${M.cerrado ? 'se quedó corto' : 'se está quedando'}: ${M.F.hechas} de ${M.F.plan} rutinas${comp}. Antes de cambiarle el plan, pregúntale qué se le atraviesa.`.replace('se quedó corto', 'se quedó por debajo');
-    return { frase, puntos: p };
+    // La segunda línea del titular: lo primero que hay que mirar, dicho corto.
+    const sin = !M.cerrado && !(d0 && d0.aus) && ult ? entre(ult.f, hoy) : 0;
+    const ojo = f ? `Se le caen los ${DIA[f.cod]}.` : sin >= 5 ? `Lleva ${sin} días sin entrenar.` : rut ? `La que más se salta es ${esc(rut.nombre)}.` : '';
+    return { frase, puntos: p, ojo };
   }
   // Un día en palabras: la rutina, qué pasó con ella y qué más hizo.
   const DC = { L: 'lun', M: 'mar', X: 'mié', J: 'jue', V: 'vie', S: 'sáb', D: 'dom' };
@@ -152,7 +155,7 @@
     const cmp = (x, a) => { if (x == null || a == null) return ''; const d = Math.round(x * 100) - Math.round(a * 100); return `<span class="se-cmp ${d > 0 ? 'se-v' : d < 0 ? 'se-r' : ''}">${d > 0 ? `▲ +${d}` : d < 0 ? `▼ −${-d}` : '= igual'}${d ? ' puntos' : ''}</span> <span class="se-g">contra ${esc(smNombre(A.fase))} (${pct(a)})</span>`; };
     const e = esfuerzo(M);
     return `<div class="se-cum" data-se-cum><div>
-      <div class="se-big" style="color:${colorDe(M.F.pct)}">${pct(M.F.pct)}</div>
+      <div class="se-big${M.F.pct == null ? '' : ' se-aro'}" style="color:${colorDe(M.F.pct)};--p:${Math.round((M.F.pct || 0) * 100)}"><span>${pct(M.F.pct)}</span></div>
       <div class="se-big-t"><b>${M.F.hechas} de ${M.F.plan} rutinas</b>${M.F.quedan ? ` · le quedan ${M.F.quedan}` : ''}</div>
       <div class="se-big-c">${cmp(M.F.pct, A && A.F.pct)}</div>
       </div><div class="se-ruts">${porRutina(M).map(r => `<div class="se-rut"><span>${esc(r.nombre)}</span>${barra(r.si / r.de, colorDe(r.si / r.de))}<b>${r.si}/${r.de}</b></div>`).join('')}
@@ -167,10 +170,19 @@
     if (M.fase._mes) return pintarMes(caja, M, n);
     const L = lecturaCiclo(M, A, n), i = _t.ciclo, u = ciclos.length - 1;
     const tog = _t.mes ? mesTog(u) : u > 0 ? `<span class="se-tog"><button type="button" class="${i === u ? 'on' : ''}" data-se-ciclo="actual" onclick="seCiclo(${u})">Ciclo actual</button><button type="button" class="${i === u - 1 ? 'on' : ''}" data-se-ciclo="anterior" onclick="seCiclo(${u - 1})">Anterior</button></span>` : '';
-    caja.innerHTML = `${cab('Cómo viene', L.frase, `<span class="se-g">${esc(smNombre(M.fase))}${M.semanas ? ` · ${M.cerrado ? `${M.semanas} semanas` : `semana ${M.semana} de ${M.semanas}`}` : ''} · ${corta(M.ini)} al ${corta(M.fin)}</span>${tog}`)}
+    caja.innerHTML = `${cab('Cómo viene', titular(L.frase, L.ojo), `<span class="se-g">${esc(smNombre(M.fase))}${M.semanas ? ` · ${M.cerrado ? `${M.semanas} semanas` : `semana ${M.semana} de ${M.semanas}`}` : ''} · ${corta(M.ini)} al ${corta(M.fin)}</span>${tog}`)}
       <div class="se-g1">${calHTML(M)}<div class="se-der">${cumplHTML(M, A)}
-        <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span></li>`).join('')}</ul></div></div>${diaHTML(M)}`;
+        <ul class="se-pts" data-se-puntos>${L.puntos.map(([k, t]) => `<li class="se-p-${k === 'Ojo' ? 'ojo' : k === 'Idea' || k === 'Prepara' ? 'idea' : 'dato'}"><b>${k}</b><span>${t}</span>${accion(k, t)}</li>`).join('')}</ul></div></div>${diaHTML(M)}`;
   }
+  // Lo que hay que hacer lleva su botón al lado: abre lo que ya existe.
+  function accion(k, t) {
+    if (!/Ojo|Idea|Prepara/.test(k)) return '';
+    const id = esc(_t.c.id), b = (txt, fn) => ` <button type="button" class="se-hacer" data-se-hacer onclick="${fn}">${txt}</button>`;
+    if (/Escríbele/.test(t) || /Pregúntale/.test(t)) return typeof window.msjAbrir === 'function' ? b('Escribirle', `msjAbrir('${id}')`) : '';
+    if (/otro día/.test(t)) return b('Mover el día', "_t_seMover()");
+    return b('Ver sus rutinas', `_ent.subtab='rutinas';verEntrenamientoCliente('${id}')`);
+  }
+  window._t_seMover = () => { if (_t.mas !== 'mover') seMas('mover'); };
   // Sin un ciclo corriendo: el calendario del mes, igual de completo, y qué falta.
   const mesTog = (u) => (u >= 0 ? `<span class="se-tog"><button type="button" class="${_t.ciclo === 'mes' ? 'on' : ''}" data-se-ciclo="mes" onclick="seCiclo('mes')">Este mes</button><button type="button" class="${_t.ciclo === 'mes' ? '' : 'on'}" data-se-ciclo="ultimo" onclick="seCiclo(${u})">Último ciclo</button></span>` : '');
   function pintarMes(caja, M, n) {
@@ -400,6 +412,12 @@
   }
 
   // ── Armazón ─────────────────────────────────────────────────────────────
+  // La conclusión en grande y el resto debajo. Es la misma frase, con las mismas palabras.
+  function titular(frase, ojo = '') {
+    const m = /^([\s\S]+?)([:.])(?:\s+([\s\S]*))?$/.exec(String(frase)); if (!m) return `<b class="se-tit">${frase}</b>`;
+    if (m[1].replace(/<[^>]+>/g, '').length > 74) return frase;
+    return `<b class="se-tit">${m[1]}<i class="se-oc">${m[2]} </i></b>${ojo ? `<b class="se-tit se-tit2">${ojo} </b>` : ''}${m[3] ? `<span class="se-resto">${m[3]}</span>` : ''}`;
+  }
   function cab(t, frase, der = '') { return `<div class="se-cab"><h4>${t}</h4>${der ? `<div class="se-cab-d">${der}</div>` : ''}</div><p class="se-frase">${frase}</p>`; }
   const MAS = { mover: ['Calendario grande: mover días', ['[data-st-entcal]']], pedidos: ['Videos y pedidos', ['#sa-pedi']], graficas: ['Gráficas de fuerza', ['[data-seg-progreso]', '#sa-fuerza']], semana: ['Semana en detalle', ['.sr-top', '[data-op-mejora]', '[data-seg-adherencia]']],
     sesiones: ['Entrenos uno por uno', ['[data-se-ses]']], lecturas: ['Tiempos y esfuerzo', ['[data-se-lec]']] };
@@ -517,5 +535,5 @@
     const de = (a) => { const v = a.puntos.slice(-6); return v[0].valor ? v[v.length - 1].valor / v[0].valor - 1 : 0; };
     return { con: xs.length, suben: xs.filter(a => de(a) > 0.02).length, bajan: xs.filter(a => de(a) < -0.03).length };
   };
-  window._seH = { esc, num, lista, dia10, entre, corta, cab, colorDe, barra, motivo, fuerza };
+  window._seH = { esc, num, lista, dia10, entre, corta, cab, titular, colorDe, barra, motivo, fuerza };
 })();

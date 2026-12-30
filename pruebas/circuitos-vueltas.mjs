@@ -10,7 +10,7 @@ import { readFileSync } from 'fs';
 import vm from 'vm';
 
 const RAIZ = new URL('../..', import.meta.url).pathname;
-const src = readFileSync(`${RAIZ}mealtracker/src/Entrenamiento.jsx`, 'utf8');
+const src = readFileSync(`${RAIZ}mealtracker/src/momentos.js`, 'utf8');
 
 const i = src.indexOf('export function agruparEnTramos(');
 if (i < 0) throw new Error('No encontré agruparEnTramos — ¿se renombró?');
