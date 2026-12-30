@@ -74,6 +74,7 @@ await p.waitForTimeout(1500);
 await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 });
 ok('cobros automáticos: el de Carla se creó solo (50 USD, sin pagar) y el pagado de Ana no se tocó',
   await p.evaluate(() => { const c = TABLAS_FALSAS.pagos.find(x => x.cliente_id === 'c'); const a = TABLAS_FALSAS.pagos.find(x => x.cliente_id === 'a'); return !!c && c.pagado === false && Number(c.monto) === 50 && a.pagado === true; }));
+ok('la tira suma a todos los clientes que pagan, y el aro dice el mismo % que el dinero', await p.evaluate(() => { const t = [...document.querySelectorAll('[data-pagos-totales] [data-tira] b')].reduce((x, b) => x + Number(b.textContent), 0), de = Number(document.querySelector('[data-tira="pagaron"]').textContent.match(/de (\d+)/)[1]), D = _pg.d; return t === de && de > 0 && document.querySelector('[data-pagos-totales] .hj-aro text').textContent === `${Math.round(D.cobradoMes / D.totalMes * 100)} %`; }));
 ok('cobros automáticos: ya no sale la tarjeta «Faltan los cobros»', (await p.locator('.card', { hasText: 'Faltan los cobros' }).count()) === 0 && (await p.locator('[data-pagos-sin-generar]').count()) === 0);
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''));
 const r = await p.evaluate(() => ({

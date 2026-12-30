@@ -43,7 +43,7 @@
     if (!s) return;
     const n = nombreDe(s.vista);
     const dentro = s.vista === ult?.vista;
-    btn.innerHTML = `<span aria-hidden="true">‹</span> ${dentro ? 'Atrás' : n ? `Volver a ${n}` : 'Atrás'}`;
+    btn.innerHTML = `<span aria-hidden="true">‹</span> ${dentro ? 'Atrás' : n ? `<span class="at-largo">Volver a ${n}</span><span class="at-corto">Atrás</span>` : 'Atrás'}`;
   };
   const montar = () => { if (!document.querySelector('[data-crm-atras]')) document.body.appendChild(btn); pintar(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();

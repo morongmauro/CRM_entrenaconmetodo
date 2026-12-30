@@ -11,7 +11,7 @@ await p.setContent(`<style>${process.env.FIGTREE ? `@font-face{font-family:Figtr
 await p.evaluate(`window.normalizeName = s => s.toLowerCase().trim(); window.escapeHtml = s => String(s).replace(/</g, '&lt;'); ${src}`);
 const pinta = (eq) => p.evaluate((eq) => {
   const cl = Object.keys(eq).map((nombre, i) => ({ id: 'c' + i, nombre })), m = new Map(cl.map(c => [normalizeName(c.nombre), { equipo: eq[c.nombre] }]));
-  document.querySelector('#x').innerHTML = telefonosHTML(cl, m); return document.querySelector('#x').innerText;
+  document.querySelector('#x').innerHTML = telefonosHTML(cl, m); document.querySelectorAll('details').forEach(d => { d.open = true; }); return document.querySelector('#x').innerText;
 }, eq);
 const V = Date.UTC(2026, 11, 28, 15);
 let t = await pinta({ 'Cliente A': { marca: 'iPhone', navegador: 'Safari', oscuro: true, version: V }, 'Cliente B': { marca: 'Samsung', navegador: 'Chrome', version: V }, 'Cliente C': { marca: 'Samsung', navegador: 'Samsung', oscuro: true, version: V }, 'Cliente D': { marca: 'Samsung', navegador: 'Samsung', version: V }, 'Cliente E': null, 'Cliente F': { marca: 'Xiaomi', navegador: 'Chrome', repinta: true, version: V } });

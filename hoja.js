@@ -5,6 +5,7 @@
 //   hjTabs   pestañas con línea amarilla y su cantidad
 //   hjCab    el título de una parte de la hoja, con su frase que orienta
 //   hjDato   una fila «nombre · dato» del detalle
+//   hjAro    un aro con su dato adentro
 //   hjDos    la lista a la izquierda y el detalle a la derecha
 // En el teléfono el detalle abre encima de la lista (hjAbrir / hjCerrar).
 // =====================================================
@@ -15,6 +16,11 @@ const hjCab = (titulo, sub = '', frase = '', der = '') => `<div class="se-cab"><
 const hjDato = (nombre, html, attrs = '') => (html ? `<div class="se-dato" ${attrs}><b>${nombre}</b><div>${html}</div></div>` : '');
 const hjTag = (t, tono, attrs = '') => `<span class="se-tag se-t-${tono}" ${attrs}>${t}</span>`;
 const hjBarra = (nombre, pct, valor, color = '#1F1F1F') => `<div class="se-rut"><span>${nombre}</span><span class="se-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct || 0)))}%;background:${color}"></i></span><b>${valor}</b></div>`;
+// Un aro que se llena, con el dato en el centro. `p` de 0 a 1.
+const hjAro = (p, color, texto, lado = 68, grueso = 7, letra = 16) => {
+  const r = (lado - grueso) / 2, L = 2 * Math.PI * r, m = lado / 2, x = Math.max(0, Math.min(1, p || 0));
+  return `<svg class="hj-aro" width="${lado}" height="${lado}" viewBox="0 0 ${lado} ${lado}"><circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="#E9E6DF" stroke-width="${grueso}"/>${x > 0 ? `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${color}" stroke-width="${grueso}" stroke-linecap="round" stroke-dasharray="${(L * x).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${m} ${m})"/>` : ''}<text x="50%" y="50%" dy=".36em" text-anchor="middle" style="font-size:${letra}px" font-weight="800" fill="#1F1F1F">${texto}</text></svg>`;
+};
 // `clave` es la sección: en el teléfono recuerda si el detalle está abierto.
 const hjDos = (clave, lista, detalle, clase = '') => `<div class="hj-dos ${clase}${_hj.abierto === clave ? ' hj-abierto' : ''}" data-hj-dos="${clave}"><div class="hj-lista">${lista}</div><div class="hj-det" data-hj-det><button type="button" class="hj-b c hj-volver" data-hj-volver onclick="hjCerrar()">‹ Volver a la lista</button><div data-hj-cuerpo>${detalle}</div></div></div>`;
 window.hjAbrir = (clave) => { _hj.abierto = clave; const d = document.querySelector(`[data-hj-dos="${clave}"]`); if (d) { d.classList.add('hj-abierto'); d.querySelector('.hj-det').scrollTop = 0; } };

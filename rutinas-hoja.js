@@ -95,7 +95,7 @@ function rhListaHTML(clientes, estado, resumen) {
     const e = estado[c.id], r = resumen[c.id], [t, tono] = rhPide(e, r), [s, n] = r ? rhSemana(r) : [];
     const sub = r ? `${escapeHtml(r.fase.nombre || 'Ciclo')}, semana ${s}${n ? ` de ${n}` : ''}` : escapeHtml(e ? e.texto : 'Sin ciclos todavía');
     return `<button type="button" class="hj-row ${c.id === _rh.sel ? 'on' : ''}" data-cliente-ent="${c.id}" data-nombre-buscar="${escapeHtml(entNormBuscar(c.nombre))}" onclick="rhElegir('${c.id}')" ondblclick="entVerCliente('${c.id}')" title="Doble clic abre sus rutinas">
-      ${entAvatar(c.nombre)}<span class="m"><b>${escapeHtml(c.nombre)}</b><small>${sub}</small></span>${hjTag(t, tono, e ? `data-ciclo-tono="${e.tono}"` : '')}</button>`;
+      ${entAvatar(c.nombre)}<span class="m"><b>${escapeHtml(c.nombre)}</b><small>${sub}</small></span>${r ? rhSemanas(s, n) : ''}${hjTag(t, tono, e ? `data-ciclo-tono="${e.tono}"` : '')}</button>`;
   };
   return `<div class="hj" data-ent-lista><div class="se"><section class="se-s">
     ${hjCab('Quién necesita algo', `${lista.length} ${lista.length === 1 ? 'cliente' : 'clientes'}`, rhFrase(lista, estado, resumen))}
@@ -122,10 +122,14 @@ function rhAccion(e) {
   return base ? ['armar', base.id, 'Armar el siguiente ciclo'] : null;
 }
 
-function rhBarras(r) {
-  const [s, n] = rhSemana(r), total = r.lleva + r.quedan;
-  return `<div class="se-ruts rh-bar">${hjBarra('Tiempo', total > 0 ? (r.lleva / total) * 100 : 0, n ? `${s}/${n}` : `${s}`)}
-    ${r.planeadas ? hjBarra('Entrenos', r.pct, `${r.hechas}/${r.planeadas}`, r.pct >= 80 ? '#2F7A45' : r.pct >= 50 ? '#B4632A' : '#B4442F') : ''}</div>`;
+// Las semanas del ciclo en rayitas: las que pasaron, la que va y las que faltan.
+const rhSemanas = (s, n) => (n ? `<span class="rh-sem" title="Semana ${s} de ${n}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i + 1 < s ? 'x' : i + 1 === s ? 'y' : ''}"></i>`).join('')}</span>` : '');
+// Los dos aros del detalle: cuánto cumple y en qué semana va.
+function rhAros(r) {
+  const [s, n] = rhSemana(r), f = r.fase, dato = (aro, b, sub, attrs = '') => `<div ${attrs}>${aro}<div><b>${b}</b><span>${sub}</span></div></div>`;
+  return `<div class="rh-aros">
+    ${dato(hjAro((r.planeadas ? r.pct : 0) / 100, r.pct >= 80 ? '#46965A' : r.pct >= 50 ? '#EE8434' : '#C5503A', r.planeadas ? `${r.pct} %` : '0'), r.planeadas ? `${r.hechas} de ${r.planeadas} entrenos` : 'Sin entrenos aún', 'de los que tocaban hasta hoy', 'data-cumplimiento')}
+    ${dato(hjAro(n ? s / n : 0, '#454B54', n ? `${s}/${n}` : `${s}`), n && s === n ? `Última semana, ${s} de ${n}` : `Semana ${s}${n ? ` de ${n}` : ''}`, `${escapeHtml(f.nombre || 'Ciclo')}. Lleva ${rhDias(r.lleva)}. ${r.quedan === 0 ? 'Termina hoy.' : `${r.quedan === 1 ? 'Falta' : 'Faltan'} ${rhDias(r.quedan)}.`}`)}</div>`;
 }
 // Los días que más se le pasan: solo si faltó 3 veces o más al mismo día.
 const rhOjo = (r) => {
@@ -145,11 +149,9 @@ function rhDetalleHTML(id) {
   const ficha = [c.objetivo ? escapeHtml(c.objetivo) : 'Sin objetivo definido', (c.dias_entreno || []).length ? `Entrena ${c.dias_entreno.join(', ')}` : ''].filter(Boolean).join('. ');
   const cab = `<div data-ent-det="${id}"><div class="hj-t-h"><b>${escapeHtml(c.nombre)}</b>${hjTag(t, tono)}</div>${acc}`;
   if (!r) return `${cab}${hjDato('Su ciclo', escapeHtml(e ? e.texto : 'Sin ciclos todavía'))}${hjDato('Su ficha', ficha)}</div>`;
-  const f = r.fase, sig = e && e.siguiente, [s, n] = rhSemana(r);
+  const f = r.fase, sig = e && e.siguiente;
   const ig = ((e && e.rutinas) || []).filter(x => x.n && x.igual).map(x => escapeHtml(x.nombre)), vac = ((e && e.rutinas) || []).filter(x => !x.n).map(x => escapeHtml(x.nombre));
-  return `${cab}<div data-resumen-ciclo>${rhBarras(r)}
-    ${hjDato('Su ciclo', `<b>${escapeHtml(f.nombre || 'Ciclo')}</b>. Semana ${s}${n ? ` de ${n}` : ''}. Lleva ${rhDias(r.lleva)}. ${r.quedan === 0 ? 'Termina hoy.' : `Faltan ${rhDias(r.quedan)}.`}`)}
-    ${hjDato('Cumple', r.planeadas ? `<b>${r.pct} %</b>, ${r.hechas} de ${r.planeadas} entrenos` : 'Sin entrenos aún', 'data-cumplimiento title="Entrenos hechos de los que tocaban hasta hoy"')}
+  return `${cab}<div data-resumen-ciclo>${rhAros(r)}
     ${hjDato('Sus rutinas', r.rutinas.length ? r.rutinas.map(x => `<span>${escapeHtml(x.nombre)}${(x.dias_semana || []).length ? ` (${x.dias_semana.map(d => rhDia[d] || d).join(', ')})` : ''}</span>`).join(', ') : '<span class="hj-n">Este ciclo no tiene rutinas.</span>', 'data-rutinas-ciclo')}
     ${hjDato('Cambios', e && e.previo && (ig.length || vac.length) ? [ig.length ? `${ig.length === e.rutinas.length ? 'Todas siguen' : `${rhLista(ig)} ${ig.length > 1 ? 'siguen' : 'sigue'}`} igual que en ${escapeHtml(cicNombre(e.previo))}.` : '', vac.length ? `<span class="hj-n">${rhLista(vac)} sin ejercicios.</span>` : ''].filter(Boolean).join(' ') : '')}
     ${hjDato('En su app', rhEnviado(f, r))}

@@ -6856,77 +6856,7 @@ async function cargarPanelInstalaciones(clientes) {
     el2.innerHTML = '<div class="text-xs text-amber-600">No se pudo consultar el Mealtracker (revisa la conexión en Ajustes).</div>';
     return;
   }
-  const conApp = [], sinApp = [], enNueva = [], sinMudar = [];
-  // La cuenta de la APP NUEVA (entrenaconmetodoapp): instalada en la pantalla
-  // de inicio desde ahí / la abrió pero no la instaló / sigue en la vieja.
-  const nuevaInstalada = [], nuevaSinInstalar = [];
-  // El recorrido guiado de la app: quién ya lo vio (lo reporta la app al terminarlo).
-  const conRecorrido = [], sinRecorrido = [];
-  // La abren en el NAVEGADOR (su última apertura no fue desde el ícono): a
-  // estos hay que recordarles instalarla; en su Dash ya les sale la tarjeta.
-  const enNavegador = [];
-  for (const c of clientes) {
-    const d = mapa.get(normalizeName(c.nombre || ''));
-    if (d && d.abreEn === 'navegador') enNavegador.push({ c, f: d.abreEnAt });
-    if (d && d.pwa) conApp.push({ c, pwa: d.pwa, push: d.push, nueva: d.nueva, pwaNueva: d.pwaNueva });
-    else sinApp.push(c);
-    if (d && d.nueva) enNueva.push(c); else sinMudar.push(c);
-    if (d && d.recorrido) conRecorrido.push({ c, f: /^\d{4}-/.test(String(d.recorrido)) ? d.recorrido : null }); else sinRecorrido.push(c);
-    if (d && d.pwaNueva) nuevaInstalada.push({ c, f: d.pwaNueva, push: d.push });
-    else if (d && d.nueva) nuevaSinInstalar.push({ c, f: d.nueva });
-  }
-  conApp.sort((a, b) => String(b.pwa).localeCompare(String(a.pwa)));
-  nuevaInstalada.sort((a, b) => String(b.f).localeCompare(String(a.f)));
-  const nombres = (l) => l.map(x => `<span class="cursor-pointer hover:underline" onclick="verCliente('${(x.c || x).id}')">${escapeHtml((x.c || x).nombre)}</span>`).join(' · ');
-  // La CUENTA de la app (correo + contraseña, clientes.app_clave_hash): quién
-  // ya la activó, quién no, y a quién le falta el correo en su ficha (sin
-  // correo no puede activarla).
-  const conClave = clientes.filter(c => c.app_clave_hash);
-  const sinClave = clientes.filter(c => !c.app_clave_hash && (c.email || '').trim());
-  const sinCorreo = clientes.filter(c => !c.app_clave_hash && !(c.email || '').trim());
-  el2.innerHTML = `${window.telefonosHTML ? telefonosHTML(clientes, mapa) : ''}
-    <div data-cuenta-app-panel class="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3 mb-3">
-      <div class="text-sm font-bold text-slate-800">🔐 Cuenta de la app (correo + contraseña):
-        <span data-cuenta-con-clave class="text-emerald-700">${conClave.length} de ${clientes.length}</span></div>
-      ${conClave.length ? `<div class="text-xs text-slate-600 mt-1"><span class="font-semibold">Ya la activaron (${conClave.length}):</span> ${nombres(conClave)}</div>` : ''}
-      ${sinClave.length ? `<div data-cuenta-sin-clave class="text-xs text-slate-600 mt-1"><span class="font-semibold">Aún sin contraseña (${sinClave.length}):</span> ${nombres(sinClave)}<div class="opacity-80">Les sale al abrir la app; si la saltan, vuelve a salir la próxima vez.</div></div>` : ''}
-      ${sinCorreo.length ? `<div data-cuenta-sin-correo class="text-xs rounded-lg px-2 py-1.5 mt-1" style="background:#fef3c7;color:#92400e"><span class="font-semibold">Sin correo en su ficha (${sinCorreo.length}), no pueden activarla:</span> ${nombres(sinCorreo)}</div>` : ''}
-    </div>
-    <div data-app-nueva-panel class="rounded-xl border border-blue-100 bg-blue-50/50 p-3 mb-3">
-      <div class="text-sm font-bold text-slate-800">✨ App nueva (entrenaconmetodoapp) en su pantalla de inicio:
-        <span data-cuenta-app-nueva class="text-blue-700">${nuevaInstalada.length} de ${clientes.length}</span></div>
-      ${nuevaInstalada.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 mt-2">
-        ${nuevaInstalada.map(({ c, f, push }) => `
-          <div class="flex items-center gap-2 text-xs bg-white border border-blue-100 rounded-lg px-2 py-1.5 cursor-pointer" onclick="verCliente('${c.id}')" title="La abrió instalada desde la dirección nueva el ${fmt.fecha(String(f).slice(0, 10))}">
-            <span class="flex-1 min-w-0 font-medium text-slate-700 truncate">📲 ${escapeHtml(c.nombre)}</span>
-            <span class="text-slate-400 flex-shrink-0">${fmt.fechaCorta(String(f).slice(0, 10))}</span>
-            ${push ? '<span class="flex-shrink-0" title="Recordatorios push activados">🔔</span>' : '<span class="flex-shrink-0 opacity-40" title="Sin recordatorios push">🔕</span>'}
-          </div>`).join('')}
-      </div>` : ''}
-      ${enNavegador.length ? `<div data-app-en-navegador class="text-xs rounded-lg px-2 py-1.5 mt-2" style="background:#fef3c7;color:#92400e"><span class="font-semibold">🌐 La abren en el navegador, no desde su ícono (${enNavegador.length}):</span> ${enNavegador.sort((a, b) => String(b.f).localeCompare(String(a.f))).map(({ c, f }) => `<span class="cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</span> <span class="opacity-70">(${f ? fmt.fechaCorta(String(f).slice(0, 10)) : '—'})</span>`).join(' · ')}<div class="mt-1 opacity-80">A ellos les sale «Instala la app» en su Dash. Si siguen aquí, escríbeles: menú del navegador → Instalar.</div></div>` : ''}
-      ${nuevaSinInstalar.length ? `<div data-app-nueva-sin-instalar class="text-xs text-slate-600 mt-2"><span class="font-semibold">Abrieron la app nueva pero aún no la instalan (${nuevaSinInstalar.length}):</span> ${nombres(nuevaSinInstalar)}</div>` : ''}
-      ${sinMudar.length ? `<div data-app-vieja class="text-xs text-slate-500 mt-1"><span class="font-semibold">Siguen en la app vieja (${sinMudar.length}):</span> ${nombres(sinMudar)}</div>` : ''}
-      <div class="text-[11px] text-slate-400 mt-2">Se actualiza solo: cada cliente cuenta en cuanto abre la app nueva desde su pantalla de inicio (quien ya la tenía instalada, al abrirla la próxima vez).</div>
-    </div>
-    <div data-recorrido-panel class="rounded-xl border border-violet-100 bg-violet-50/40 p-3 mb-3">
-      <div class="text-sm font-bold text-slate-800">🧭 Recorrido guiado de la app:
-        <span data-recorrido-visto class="text-violet-700">${conRecorrido.length} de ${clientes.length}</span> lo vieron</div>
-      ${conRecorrido.length ? `<div class="text-xs text-slate-600 mt-1"><span class="font-semibold">Lo vieron (${conRecorrido.length}):</span> ${conRecorrido.map(({ c, f }) => `<span class="cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}${f ? ` <span class="text-slate-400">${fmt.fechaCorta(String(f).slice(0, 10))}</span>` : ''}</span>`).join(' · ')}</div>` : ''}
-      ${sinRecorrido.length ? `<div data-recorrido-sin class="text-xs text-slate-500 mt-1"><span class="font-semibold">Aún no (${sinRecorrido.length}):</span> ${nombres(sinRecorrido)}</div>` : ''}
-      <div class="text-[11px] text-slate-400 mt-2">Cuenta en cuanto el cliente termina el recorrido en su app (y la app sincroniza). Puede volver a verlo desde Configuración → Recorrido de la app.</div>
-    </div>
-    <div class="text-xs text-slate-500 mb-2">${conApp.length} de ${clientes.length} clientes han abierto alguna vez la app desde su pantalla de inicio (vieja o nueva).</div>
-    ${conApp.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-      ${conApp.map(({ c, pwa, push, nueva }) => `
-        <div class="flex items-center gap-2 text-xs bg-emerald-50/60 border border-emerald-100 rounded-lg px-2 py-1.5 cursor-pointer" onclick="verCliente('${c.id}')" title="Abrió la app instalada por primera vez el ${fmt.fecha(String(pwa).slice(0, 10))}">
-          <span class="flex-1 min-w-0 font-medium text-slate-700 truncate">📲 ${escapeHtml(c.nombre)}${c.estado !== 'activo' ? ` <span class="text-slate-400 font-normal">(${c.estado})</span>` : ''}</span>
-          ${nueva ? '<span class="flex-shrink-0" title="Ya se pasó a la app nueva">✨</span>' : ''}
-          <span class="text-slate-400 flex-shrink-0">${fmt.fechaCorta(String(pwa).slice(0, 10))}</span>
-          ${push ? '<span class="flex-shrink-0" title="También tiene los recordatorios push activados">🔔</span>' : '<span class="flex-shrink-0 opacity-40" title="Aún sin activar los recordatorios push">🔕</span>'}
-        </div>`).join('')}
-    </div>` : '<div class="text-xs text-slate-400">Ningún cliente ha abierto la app desde la pantalla de inicio todavía.</div>'}
-    ${sinApp.length ? `<div class="text-xs text-slate-400 mt-2"><span class="font-semibold text-slate-500">Sin instalar aún:</span> ${sinApp.map(c => escapeHtml(c.nombre)).join(' · ')}</div>` : ''}
-  `;
+  el2.innerHTML = clientesAppHTML(clientes, mapa);   // clientes-app.js
 }
 
 // Subsección abierta en Clientes. Arranca en Activos: es con quien se
@@ -6985,12 +6915,12 @@ routes.clientes = async () => {
     </div>
 
     <div class="card mb-5">
-      <div class="font-bold text-slate-900 text-sm mb-2" title="La app del cliente lo reporta sola la primera vez que la abre instalada (Agregar a pantalla de inicio)">📲 App en pantalla de inicio</div>
-      <div id="cli-pwa-panel" class="text-xs text-slate-400">Cargando…</div>
+      <h3 class="ca-t" title="La app del cliente lo reporta sola la primera vez que la abre instalada (Agregar a pantalla de inicio)">App en pantalla de inicio</h3>
+      <div id="cli-pwa-panel" class="ca">Cargando…</div>
     </div>
 
     <div class="card mb-5">
-      <div class="font-bold text-slate-900 text-sm mb-2">Qué reloj usa cada quien</div>
+      <h3 class="ca-t ca-t2">Qué reloj usa cada quien</h3>
       <div id="cli-relojes"></div>
     </div>
 

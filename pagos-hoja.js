@@ -52,19 +52,31 @@ function pgCabecera() {
 function pgFrase() {
   const D = _pg.d, deben = D.todos.filter(c => c.estado === 'activo' && !c.sin_cobro && pgEstado(c).grupo <= 2);
   if (!D.porCobrarMes) return D.cobradoMes ? '<b>Ya te pagaron todos</b> los de este mes.' : '';
-  const c = D.cobrar[0], falta = `Te faltan <b>${fmt.moneyCop(D.porCobrarMes)}</b> de ${deben.length} ${deben.length === 1 ? 'cliente' : 'clientes'}.`;
+  const c = D.cobrar[0], falta = `Te faltan <b data-pagos-falta>${fmt.moneyCop(D.porCobrarMes)}</b> de ${deben.length} ${deben.length === 1 ? 'cliente' : 'clientes'}.`;
   if (!c) { const s = deben.filter(x => x.dia_pago).sort(pgOrden)[0]; return `${falta} Hoy no hay nadie vencido${s ? `: sigue <b>${pgNombre1(s)}</b>, el ${s.dia_pago}` : ''}.`; }
   const e = pgEstado(c), v = pgAviso(c);
   const visto = !v ? '' : v.bloqueo ? ' y su app ya está bloqueada' : v.visto ? ' y ya vio el aviso' : ' y no ha visto el aviso';
   return `${falta} Empieza por <b>${pgNombre1(c)}</b>: ${e.dias ? `venció hace ${pgDias(e.dias)}` : 'vence hoy'}${visto}.`;
 }
 
+const pgDatoFila = (n, v) => `<div><span class="se-g">${n}</span><div>${v}</div></div>`;
+// Solo el primer nombre, salvo que se repita entre los que se muestran.
+const pgCorto = (c, entre) => { const n = pgNombre1(c); return entre.filter(x => pgNombre1(x) === n).length > 1 ? escapeHtml(c.nombre) : n; };
+// Tus clientes del mes en una tira: quién pagó, quién vence y quién debe.
+function pgTiraHTML(cuentan) {
+  const hoy = new Date().getDate(), en = { pagaron: 0, semana: 0, gracia: 0, luego: 0, sinFecha: 0, vencidos: 0 };
+  cuentan.forEach(c => { const e = pgEstado(c); en[e.grupo === 3 ? 'pagaron' : e.grupo === 0 ? 'vencidos' : e.grupo === 1 ? 'semana' : !c.dia_pago ? 'sinFecha' : c.dia_pago < hoy ? 'gracia' : c.dia_pago - hoy <= 7 ? 'semana' : 'luego'] += 1; });
+  const partes = [['pagaron', '#46965A', `de ${cuentan.length} pagaron`, `de ${cuentan.length} pagó`], ['semana', '#F2C94C', 'vencen en 7 días o menos', 'vence en 7 días o menos'], ['gracia', '#EE8434', 'en días de gracia'], ['luego', '#CFCBC0', 'más adelante'], ['sinFecha', '#8E8A82', 'sin fecha de corte'], ['vencidos', '#C5503A', 'vencidos', 'vencido']].filter(([k]) => en[k] || k === 'pagaron');
+  return `<div class="pg-tira" data-pagos-tira aria-hidden="true">${partes.filter(([k]) => en[k]).map(([k, c]) => `<i style="flex:${en[k]};background:${c}"></i>`).join('') || '<i style="flex:1;background:#E9E6DF"></i>'}</div>
+      <div class="pg-tira-l">${partes.map(([k, c, t, uno]) => `<span data-tira="${k}"><i style="background:${c}"></i><b>${en[k]}</b> ${en[k] === 1 && uno ? uno : t}</span>`).join('')}</div>`;
+}
+
 function pgResumenHTML() {
   const D = _pg.d, pct = D.totalMes > 0 ? Math.round((D.cobradoMes / D.totalMes) * 100) : 0;
   const cuentan = D.todos.filter(c => c.estado === 'activo' && !c.sin_cobro && pgEstado(c).grupo !== 4);
   const pagaron = cuentan.filter(c => pgEstado(c).grupo === 3).length;
-  const quien = (g) => D.cobrar.filter(c => pgEstado(c).grupo === g).map(c => `${escapeHtml(c.nombre)}, ${pgMonto(c)}`);
-  const lista = (g, nada) => { const q = quien(g); return q.length ? `${q.slice(0, 4).join('. ')}${q.length > 4 ? ` y ${q.length - 4} más` : ''}.` : nada; };
+  // Los nombres van cortos aquí; el monto sale al pasar el puntero y en la lista.
+  const lista = (g, nada) => { const q = D.cobrar.filter(c => pgEstado(c).grupo === g); return q.length ? `${q.slice(0, 6).map(c => `<span title="${escapeHtml(c.nombre)}, ${pgMonto(c)}">${pgCorto(c, cuentan)}</span>`).join(', ')}${q.length > 6 ? ` y ${q.length - 6} más` : ''}` : nada; };
   // El próximo corte: este mes si queda alguno; si no, el primero del siguiente.
   const hoy = new Date().getDate(), con = cuentan.filter(c => c.dia_pago).sort((a, b) => a.dia_pago - b.dia_pago);
   const px = con.find(c => c.dia_pago > hoy && pgEstado(c).grupo !== 3) || con[0];
@@ -73,18 +85,16 @@ function pgResumenHTML() {
     ${hjCab(`Cómo va ${pgMesNombre(D.mesActual)}`, '', pgFrase())}
     ${D.sinCobro.length ? `<p class="hj-n pg-sin" data-pagos-sin-generar>${D.sinCobro.length === 1 ? 'Falta el cobro' : 'Faltan los cobros'} de ${D.sinCobro.slice(0, 6).map(c => escapeHtml(c.nombre)).join(', ')}${D.sinCobro.length > 6 ? ` y ${D.sinCobro.length - 6} más` : ''}. Mientras no exista, no le${D.sinCobro.length === 1 ? '' : 's'} llega ningún aviso de pago.
       <button type="button" class="hj-b c" onclick="generarMesActual()">Generarlos ahora</button></p>` : ''}
-    <div class="pg-res"><div>
-      <div class="se-big ${pct >= 50 ? 'se-v' : ''}">${pct} %</div>
-      <div class="se-big-t"><b data-pagos-cobrado>${fmt.moneyCop(D.cobradoMes)}</b> de <b data-pagos-total-mes>${fmt.moneyCop(D.totalMes)}</b></div>
-      <div class="se-big-c se-g">pagaron ${pagaron} de ${cuentan.length} clientes</div>
-      <span class="se-bar pg-bar"><i style="width:${pct}%;background:#2F7A45"></i></span></div>
-    <div>
-      ${hjDato('Falta', `<span data-pagos-falta>${fmt.moneyCop(D.porCobrarMes)}</span>${D.sinCobroMonto > 0 ? `<span class="se-g">, incluye ${fmt.moneyCop(D.sinCobroMonto)} de cobros aún sin generar</span>` : ''}`)}
-      ${hjDato('<span class="se-r">Vencido</span>', lista(0, 'Nadie.'))}
-      ${hjDato('Hoy', lista(1, 'Nadie vence hoy.'))}
-      ${px ? hjDato('Próximo', `${escapeHtml(px.nombre)}, el ${px.dia_pago} de ${pgMesNombre(pxMes)}.`) : ''}
-      ${hjDato('12 meses', `${fmt.moneyCop(D.totalAnio)}, recibidos y por recibir. <span class="se-g">USD a ${(_settings.usd_cop_rate || 0).toLocaleString('es-CO')} COP.</span>`)}
-    </div></div></section>`;
+    <div class="pg-res">${hjAro(pct / 100, '#46965A', `${pct} %`, 132, 13, 30)}<div>
+      <div class="pg-monto"><b data-pagos-cobrado>${fmt.moneyCop(D.cobradoMes)}</b> <span class="se-g">de <span data-pagos-total-mes>${fmt.moneyCop(D.totalMes)}</span> recibidos</span></div>
+      ${pgTiraHTML(cuentan)}</div></div>
+    ${D.sinCobroMonto > 0 ? `<p class="se-g pg-incluye">Lo que falta incluye ${fmt.moneyCop(D.sinCobroMonto)} de cobros aún sin generar.</p>` : ''}
+    <div class="pg-datos">
+      ${pgDatoFila('Vencidos', lista(0, 'Nadie'))}
+      ${px ? pgDatoFila('Próximo', `<span title="${escapeHtml(px.nombre)}">${pgCorto(px, cuentan)}</span>, el ${px.dia_pago} de ${pgMesNombre(pxMes)}`) : ''}
+      ${pgDatoFila('Hoy', lista(1, 'Nadie vence'))}
+      ${pgDatoFila('12 meses', `${fmt.moneyCop(D.totalAnio)}, recibidos y por recibir <span class="se-g">(USD a ${(_settings.usd_cop_rate || 0).toLocaleString('es-CO')})</span>`)}
+    </div></section>`;
 }
 
 function pgFilaHTML(c) {

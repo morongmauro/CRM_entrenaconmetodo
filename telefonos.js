@@ -9,20 +9,23 @@
   const riesgo = (e) => !/iPhone|Computador/.test(e.marca) && (!!NAV[e.navegador] || e.repinta);
   const nota = (e) => (!riesgo(e) ? '' : e.oscuro || e.repinta ? 'Teléfono en modo oscuro: revisa cómo la ve' : 'Le puede salir oscura');
   const dia = (v) => { const d = new Date(v < 1e12 ? v * 1000 : v); return v > 1e9 && !isNaN(d) ? `App del ${d.getDate()} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()]}` : ''; };
+  const leer = (clientes, mapa) => { const con = clientes.map(c => ({ c, e: (mapa.get(normalizeName(c.nombre || '')) || {}).equipo })).filter(x => x.e && x.e.marca); return { con, faltan: clientes.filter(c => !con.some(x => x.c === c)) }; };
+  window.telefonosDatos = (clientes, mapa) => ({ con: leer(clientes, mapa).con.length });
+  // El detalle de la fila «Con qué teléfono la abren» (clientes-app.js).
   window.telefonosHTML = (clientes, mapa) => {
-    const con = clientes.map(c => ({ c, e: (mapa.get(normalizeName(c.nombre || '')) || {}).equipo })).filter(x => x.e && x.e.marca), faltan = clientes.filter(c => !con.some(x => x.c === c));
+    const { con, faltan } = leer(clientes, mapa);
     const orden = ({ e }) => (riesgo(e) ? (e.oscuro || e.repinta ? 0 : 1) : e.marca === 'Samsung' ? 2 : 3);
     con.sort((a, b) => orden(a) - orden(b) || a.c.nombre.localeCompare(b.c.nombre, 'es'));
     const and = con.filter(x => !/iPhone|Computador/.test(x.e.marca)), sam = and.filter(x => x.e.marca === 'Samsung'), otros = con.filter(x => !and.includes(x)), enSam = sam.filter(x => x.e.navegador === 'Samsung').length;
     const fila = ({ c, e }) => `<div data-telefono="${escapeHtml(e.marca)}-${escapeHtml(e.navegador)}" style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.5fr);gap:12px;align-items:center;padding:9px 0;border-top:1px solid #EFECE4;font-size:15px">
       <button type="button" onclick="verCliente('${c.id}')" style="text-align:left;background:none;border:0;padding:0;font:inherit;font-weight:600;color:#2F6CC4;cursor:pointer;overflow-wrap:anywhere">${escapeHtml(c.nombre)}</button>
       <span>${escapeHtml(e.marca)}${dia(e.version) ? `<span style="display:block;font-size:14px;color:#5F5F64">${dia(e.version)}</span>` : ''}</span><span>${escapeHtml(NAV[e.navegador] || e.navegador)}${nota(e) ? `<span style="display:block;font-size:14px;color:#A8460B">${nota(e)}</span>` : ''}</span></div>`;
-    return `<div data-telefonos style="background:#fff;border-radius:18px;padding:16px 18px;margin-bottom:12px;color:#1F1F1F">
-      <div style="font-size:17px;font-weight:800">Con qué teléfono abren la app</div>
-      <div data-telefonos-resumen style="font-size:15px;color:#5F5F64;margin:3px 0 ${and.length ? 10 : 0}px">${!con.length ? 'Se llena solo: cada cliente aparece la próxima vez que abra su app.' : `${and.length} con Android${sam.length ? `, ${sam.length} con Samsung (${enSam} en el navegador de Samsung y ${sam.length - enSam} en otro)` : ''}. En iPhone la app siempre sale clara.`}</div>
-      ${and.map(fila).join('')}
-      ${otros.length ? `<details style="border-top:1px solid #EFECE4;margin-top:${and.length ? 0 : 10}px"><summary style="cursor:pointer;padding:11px 0;font-size:15px;font-weight:600">iPhone y computador (${otros.length})</summary>${otros.map(fila).join('')}</details>` : ''}
-      ${con.length && faltan.length ? `<div data-telefonos-faltan style="font-size:14px;color:#5F5F64;border-top:1px solid #EFECE4;padding-top:10px">${faltan.length === 1 ? 'Falta 1, sale cuando vuelva' : `Faltan ${faltan.length}, salen cuando vuelvan`} a abrir su app: ${faltan.map(c => escapeHtml(c.nombre)).join(', ')}.</div>` : ''}
+    const avisar = and.filter(x => nota(x.e)), lk = ({ c }) => `<button type="button" class="ca-l" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</button>`;
+    return `<div data-telefonos>
+      <p data-telefonos-resumen>${!con.length ? '<span class="ca-g">Se llena solo: cada cliente aparece la próxima vez que abra su app.</span>' : `${and.length} con Android${sam.length ? `, ${sam.length} con Samsung (${enSam} en el navegador de Samsung y ${sam.length - enSam} en otro)` : ''}. En iPhone la app siempre sale clara.`}</p>
+      ${avisar.length ? `<p data-telefonos-oscura><span class="ca-n">Les puede salir oscura:</span> ${avisar.map(lk).join(', ')}</p>` : ''}
+      ${con.length && faltan.length ? `<p data-telefonos-faltan class="ca-g">${faltan.length === 1 ? 'Falta 1, sale cuando vuelva' : `Faltan ${faltan.length}, salen cuando vuelvan`} a abrir su app: ${faltan.map(c => escapeHtml(c.nombre)).join(', ')}.</p>` : ''}
+      ${con.length ? `<details class="ca-ver"><summary>Ver el teléfono de cada uno (${con.length})</summary>${and.map(fila).join('')}${otros.map(fila).join('')}</details>` : ''}
     </div>`;
   };
 })();

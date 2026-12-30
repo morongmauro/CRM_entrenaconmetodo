@@ -106,6 +106,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   await t.waitFor({ timeout: 10000 }).catch(() => {});
   const txt = await t.innerText().catch(() => '');
   ok(`${tag} · dice el ciclo vigente y la semana`, /Ciclo 18/.test(txt) && /Semana 3 de 5/.test(txt), txt);
+  ok(`${tag} · su fila trae las semanas del ciclo en rayitas: 2 hechas, la que va y 2 por venir`, await p.locator('[data-cliente-ent="c0"] .rh-sem i').evaluateAll(x => x.map(i => i.className || '-').join('')) === 'xxy--');
   ok(`${tag} · cumplimiento: hechos frente a los que tocaban hasta hoy`, /71 %/.test(txt) && /10 de 14 entrenos/.test(txt), txt);
   ok(`${tag} · vigente, qué sigue y si está enviado`, /Después\s+Ciclo 19.*\(sin enviar\)/.test(txt) && /Sin enviar/.test(txt), txt);
   ok(`${tag} · días que lleva y los que faltan`, /Lleva 18 días/.test(txt) && /Faltan 17 días/.test(txt), txt);

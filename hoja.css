@@ -159,7 +159,18 @@ html body.estilo-p #view .hj .bdj-caja:focus{border-color:#1F1F1F!important;outl
 
 /* ── Rutinas ── */
 .rh-chip{display:inline-flex;align-items:center;gap:10px;background:#fff;border-radius:99px;padding:3px 5px 3px 4px}.rh-chip>b{font-size:17px;font-weight:800;letter-spacing:-.01em}
-.hj .rh-bar{max-width:520px;margin:4px 0 14px}.rh-bar .se-rut{grid-template-columns:78px minmax(60px,1fr) 52px}
+.rh-aros{display:flex;flex-wrap:wrap;gap:16px 34px;margin:6px 0 16px}.rh-aros>div{display:flex;align-items:center;gap:13px;min-width:0}.rh-aros b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.25}.rh-aros span{display:block;font-size:15px;color:#55534E;line-height:1.35}
+.rh-sem{flex:none;display:flex;gap:3px;width:150px}.rh-sem i{flex:1;height:7px;border-radius:9px;background:#E9E6DF}.rh-sem .x{background:#1F1F1F}.rh-sem .y{background:#F2C94C}
+[data-hj-dos="ent-lista"]>.hj-lista{container-type:inline-size}
+@container (max-width:600px){.rh-sem{width:112px}}
+@container (max-width:470px){.hj-row:has(.rh-sem){flex-wrap:wrap}.rh-sem{order:4;width:auto;flex:1 0 100%;padding-left:52px;margin-top:-4px;box-sizing:border-box;max-width:250px}}
+/* Pagos y Rutinas: el estado va en texto de color, sin caja; filas con línea. */
+.hj-aro{flex:none;display:block}
+:is([data-hj-dos="pagos"],[data-hj-dos="ent-lista"],[data-hj-dos="ent-rut"]) .se-tag{background:none!important;padding:0;border-radius:0;font-size:14.5px}
+:is([data-hj-dos="pagos"],[data-hj-dos="ent-lista"]) .hj-row>.se-tag{min-width:104px;text-align:right}
+:is([data-hj-dos="pagos"],[data-hj-dos="ent-lista"]) .hj-row{padding-top:11px;padding-bottom:11px;position:relative}
+:is([data-hj-dos="pagos"],[data-hj-dos="ent-lista"]) .hj-row:not(.on)::after{content:"";position:absolute;left:9px;right:12px;bottom:0;height:1px;background:rgba(31,31,31,.1)}
+:is([data-hj-dos="pagos"],[data-hj-dos="ent-lista"],[data-hj-dos="ent-rut"]) .hj-det .se-dato{border-top:0;padding:6px 0}:is([data-hj-dos="pagos"],[data-hj-dos="ent-lista"],[data-hj-dos="ent-rut"]) .hj-det .se-dato>b{font-weight:500;color:#55534E}
 .rh-av{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:8px 0 4px}.rh-av .se-frase{margin:0}
 .rh-cic{max-width:760px;margin-top:10px}
 html body.estilo-p .hj .es-franja{border:0!important;padding:10px 0 0!important;margin:0!important}
@@ -205,8 +216,13 @@ html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31
 @media (max-width:640px){ #view{ padding-bottom:130px !important } }
 
 /* ── Pagos ── */
-.pg-res{display:grid;grid-template-columns:minmax(260px,400px) minmax(0,760px);gap:20px 56px;align-items:start}
-.pg-bar{margin-top:12px}.pg-res .se-dato{grid-template-columns:104px 1fr}
+.pg-res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 34px;align-items:center;max-width:1120px}
+.pg-monto{font-size:17px}.pg-monto>b{font-size:25px;font-weight:800;letter-spacing:-.02em;margin-right:4px;font-variant-numeric:tabular-nums}.pg-monto .se-g{font-size:17px!important}
+.pg-tira{display:flex;gap:3px;height:16px;border-radius:99px;overflow:hidden;margin-top:14px}.pg-tira i{display:block;min-width:4px}
+.pg-tira-l{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:10px;font-size:15px;line-height:1.3}.pg-tira-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.pg-incluye{margin:14px 0 0}
+.pg-datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 34px;margin-top:20px;padding-top:16px;border-top:1px solid rgba(31,31,31,.12);max-width:1120px;font-size:15.5px;line-height:1.4}
+.pg-datos>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px}
 .pg-sin{margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 [data-pagos-det] .se-dato{align-items:center}[data-pagos-det] .se-dato .se-lk{padding:0 0 0 4px}
 #pagos-cobrar .hj-dos{margin-top:14px}.pg-rango{display:inline-flex;gap:12px;align-items:center}
@@ -244,7 +260,8 @@ html body.estilo-p #view .hj .pay-table .pg-pie{text-align:left;font-weight:700;
 html body.estilo-p #view .hj .pay-table [data-pagos-fila="pagado"] td{color:#24663A!important;border-top:2px solid rgba(31,31,31,.3)!important}
 html body.estilo-p #view .hj .pay-table [data-pagos-fila="falta"] td{color:#8A3F0B!important}
 html body.estilo-p #view .hj .pay-table [data-pagos-fila="total"] td{font-weight:800}
-@media (max-width:900px){ .pg-res{grid-template-columns:1fr} }
+@media (max-width:760px){ .pg-datos{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:640px){ .pg-res{grid-template-columns:minmax(0,1fr);justify-items:start;gap:14px}.pg-res>div{width:100%} }
 .hj-t-h .hj-nom b{font-size:20px;font-weight:800;letter-spacing:-.01em}
 @media (max-width:640px){ #view .hj .hj-row .m small{white-space:normal} }
 /* Teléfono: el calendario usa todo el ancho de la hoja. */
@@ -262,3 +279,18 @@ html body.estilo-p #view .hj .pay-table [data-pagos-fila="total"] td{font-weight
 [data-se-ses],[data-se-lec]{scroll-margin-top:76px}
 [data-se-ses] .card,[data-se-lec] .card{border:0!important;border-top:1px solid rgba(31,31,31,.08)!important;border-radius:0!important;box-shadow:none!important;background:none!important;padding:12px 0!important;margin:0!important}
 [data-se-ses] .space-y-2>*{margin:0!important}
+
+/* ── Clientes · la app de tus clientes (clientes-app.js) ── */
+html body.estilo-p #view .ca-t{font-size:21px!important;font-weight:800!important;letter-spacing:-.02em;color:#1F1F1F;margin:0 0 4px}html body.estilo-p #view .ca-t2{margin-bottom:12px}
+.ca{font-size:15.5px;line-height:1.5;color:#1F1F1F}.ca p{margin:0}.ca-frase{font-size:16.5px}
+.ca-f{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:10px 34px;padding:17px 0;border-bottom:1px solid rgba(31,31,31,.1)}
+.ca-i>b{font-size:16.5px;font-weight:700}.ca-b{display:flex;align-items:center;gap:10px;margin-top:7px}.ca-b>span{flex:1;height:9px;border-radius:9px;background:#E9E6DF;overflow:hidden}.ca-b i{display:block;height:100%;border-radius:9px}.ca-b>b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ca-d,.ca-d [data-telefonos]{display:grid;gap:9px;align-content:start;min-width:0}
+.ca-g{color:#55534E}.ca-n{color:#A8460B;font-weight:600}.ca-nota{display:block;color:#55534E;font-size:14.5px}
+.ca-l{border:0;background:none;padding:1px 0;font:inherit;font-weight:600;color:#2F6CC4;cursor:pointer;text-align:left}.ca-l:hover{text-decoration:underline}
+html body.estilo-p #view .ca .ca-ver>summary{color:#2F6CC4!important}.ca-ver>summary{cursor:pointer;font-weight:600;list-style:none;width:fit-content}.ca-ver>summary::-webkit-details-marker{display:none}.ca-ver>summary:hover{text-decoration:underline}.ca-ver[open]>summary{margin-bottom:8px}
+.ca-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 26px}.ca-p{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;min-width:0}.ca-p .ca-g{font-size:14.5px}
+.ca .ca-pie{margin-top:13px;color:#55534E;font-size:14.5px}
+@media (max-width:760px){.ca-f{grid-template-columns:minmax(0,1fr)}}
+/* En el teléfono «Volver a…» se tapaba con «Agente»: ahí dice solo «Atrás». */
+.at-corto{display:none}@media (max-width:760px){.at-largo{display:none}.at-corto{display:inline}}
