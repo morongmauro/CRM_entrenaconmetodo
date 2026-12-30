@@ -31,6 +31,8 @@ button.se-c{cursor:pointer}button.se-c:hover{box-shadow:0 0 0 2px rgba(31,31,31,
 .se-hecho{background:#1F1F1F!important;color:#fff!important}.se-hecho .se-n{color:#D6D3CB}.se-hecho .se-n b{color:#F2C94C}.se-hecho .se-x{color:#F2C94C}
 .se-cubierto,.se-movida{background:#ECEAE4!important;color:#55534E!important}
 .se-falto{background:#FBE9E5!important;color:#A03A27!important}.se-aus{background:#DFEAF9!important;color:#23528F!important}
+.se-media{display:block;width:11px;height:11px;border-radius:50%;border:1.5px solid #F2C94C;background:linear-gradient(90deg,#F2C94C 50%,transparent 50%);margin-top:2px}
+.se-medias{background:#55534E!important;color:#fff!important}.se-medias .se-n{color:#E4E1DA}.se-medias .se-n b{color:#F2C94C}
 .se-act .se-a{margin-top:0}
 .se-c .se-a-ap,.se-c .se-a-an{background:none;color:#24663A;padding:0;margin:2px 0 0}.se-c .se-a-an{color:#B4442F}
 .se-c .se-a-r,.se-c .se-a-rp,.se-c .se-a-rn{background:#ECE6F7;color:#573A97}.se-c .se-a-rp{background:none;padding:0;margin:2px 0 0}.se-c .se-a-rn{background:none;padding:0;margin:2px 0 0;color:#B4442F}

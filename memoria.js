@@ -27,6 +27,8 @@
   const base = window.fetch.bind(window);
   const M = new Map();            // clave → { en, r, p, url }
   let usuario = '', epoca = 0;
+  // Las tablas de trabajo las contesta la copia de este navegador (copia.js).
+  const copia = window.copiaLocal || null;
 
   const metodo = (u, o) => String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
   const dir = (u) => (typeof u === 'string' ? u : (u && u.url) || String(u));
@@ -38,6 +40,7 @@
     if (INOCUA.test(url)) return;
     epoca++;
     const t = (url.match(/\/rest\/v1\/(?!rpc\/)([a-z_0-9]+)/) || [])[1];
+    if (copia) copia.ensuciar(t);
     for (const [k, x] of M) {
       if (!t || x.url.includes(t)) { M.delete(k); borrar(k); } else x.en = 0;
     }
@@ -49,8 +52,10 @@
     alEscribir(url);
     return base(u, o).finally(() => alEscribir(url));
   };
-  window.lecturasFrescas = (...tablas) => { epoca++; for (const [k, x] of M) if (tablas.some(t => x.url.includes(`/rest/v1/${t}?`))) { M.delete(k); borrar(k); } };
-  window.olvidarLecturas = () => { epoca++; M.clear(); vaciar(); };
+  window.lecturasFrescas = (...tablas) => { epoca++; if (copia) tablas.forEach(t => copia.ensuciar(t)); for (const [k, x] of M) if (tablas.some(t => x.url.includes(`/rest/v1/${t}?`))) { M.delete(k); borrar(k); } };
+  window.olvidarLecturas = () => { epoca++; M.clear(); vaciar(); if (copia) copia.olvidar(); try { localStorage.removeItem('crm:primeras'); } catch (e) { /* sin guardado */ } };
+
+  if (copia) copia.iniciar({ base, novedad: () => novedad() });
 
   // ── Una lectura: lo que haya, ya; y si no es de ahora, se comprueba ──
   // `pedir` devuelve { ok, … , cuerpo } (cuerpo = texto, para comparar).
@@ -96,12 +101,37 @@
     const h = new Headers((o && o.headers) || (u && u.headers) || {});
     const quien = deQuien(h.get('authorization') || '');
     if (quien !== usuario) { if (usuario) window.olvidarLecturas(); usuario = quien; }
+    if (copia) { const r = await copia.responder(url, h, quien); if (r) return new Response(r.cuerpo, { status: 200, statusText: 'OK', headers: r.headers }); }
+    if (DECIDE.test(url)) primera(url, h);
     const k = [quien, url, h.get('range'), h.get('accept'), h.get('prefer')].join('|');
     // Sin la señal de cancelar de quien pregunta primero: la respuesta es de todos.
     const { signal, ...op } = o || {};
     const r = await leer(k, url, () => base(u, op).then(async r => ({ ok: r.ok, status: r.status, statusText: r.statusText, headers: [...r.headers.entries()], cuerpo: await r.text() })));
     return new Response([204, 205, 304].includes(r.status) ? null : r.cuerpo, { status: r.status, statusText: r.statusText, headers: r.headers.filter(([n]) => !/^content-(encoding|length)$/i.test(n)) });
   };
+  // Con qué abre: ajustes, clientes y pagos no se guardan, así que se piden
+  // apenas carga la página, sin esperar a que el resto del CRM esté listo.
+  let primeras = null;
+  function primera(url, h) {
+    if (performance.now() > 5000) return;
+    try {
+      primeras = primeras || []; const x = [url, h.get('accept') || '', h.get('prefer') || '', h.get('range') || ''];
+      if (primeras.length < 6 && !primeras.some(y => y.join() === x.join())) { primeras.push(x); localStorage.setItem('crm:primeras', JSON.stringify(primeras)); }
+    } catch (e) { /* sin guardado */ }
+  }
+  (function adelantar() {
+    try {
+      const casa = window.SUPABASE_URL, k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x) && casa && x.includes(new URL(casa).hostname.split('.')[0])), s = k && JSON.parse(localStorage.getItem(k));
+      if (!s || !s.access_token || !(s.expires_at * 1000 > Date.now() + 60000)) return;
+      (JSON.parse(localStorage.getItem('crm:primeras') || '[]')).forEach(([url, accept, prefer, range]) => {
+        if (!url.startsWith(casa + '/rest/v1/') || !DECIDE.test(url)) return;
+        const h = { apikey: window.SUPABASE_ANON_KEY, authorization: 'Bearer ' + s.access_token }; if (accept) h.accept = accept; if (prefer) h.prefer = prefer; if (range) h.range = range;
+        window.fetchLecturas(url, { headers: h }).catch(() => {});
+      });
+      // Y la copia se empieza a leer del navegador.
+      if (copia) copia.responder(casa + '/rest/v1/fases?select=*', new Headers({ apikey: window.SUPABASE_ANON_KEY, authorization: 'Bearer ' + s.access_token }), deQuien('Bearer ' + s.access_token)).catch(() => {});
+    } catch (e) { /* se pide como siempre */ }
+  })();
   // Lo que viene de la app (coach-data): `pedir` devuelve el texto, o null si falló.
   window.memoriaTexto = async (ruta, pedir) => {
     const r = await leer('app|' + ruta, 'app:' + ruta, async () => { const t = await pedir(); return t == null ? { ok: false, cuerpo: null } : { ok: true, cuerpo: t }; });
@@ -125,7 +155,7 @@
   function novedad() { hay = true; clearTimeout(tNov); tNov = setTimeout(intentar, 350); }
   function intentar() {
     if (!hay) return;
-    if ([...M.values()].some(x => x.p) || !libre()) { tNov = setTimeout(intentar, 500); return; }
+    if ([...M.values()].some(x => x.p) || (copia && copia.ocupada()) || !libre()) { tNov = setTimeout(intentar, 500); return; }
     hay = false;
     if (typeof window.seccionesAlDia === 'function') window.seccionesAlDia();
     // Tope por clic o por minuto: si una respuesta cambiara siempre, no se
@@ -164,9 +194,12 @@
       vs.onerror = () => ok();
     });
   })().catch(() => {}), new Promise(r => setTimeout(r, 700))]);
-  function guardar(k, x) { if (DECIDE.test(x.url)) return; porGuardar.set(k, { en: x.en || Date.now(), r: x.r, url: x.url }); clearTimeout(tG); tG = setTimeout(bajar, 1500); }
-  function borrar(k) { porGuardar.set(k, null); clearTimeout(tG); tG = setTimeout(bajar, 300); }
+  function guardar(k, x) { if (DECIDE.test(x.url)) return; porGuardar.set(k, { en: x.en || Date.now(), r: x.r, url: x.url }); if (!tG) tG = setTimeout(bajar, 1500); }
+  function borrar(k) { porGuardar.set(k, null); if (!tG) tG = setTimeout(bajar, 300); }
+  // Sin reiniciar la espera: antes se guardaba «cuando dejara de leer», y como
+  // el CRM lee por detrás casi siempre, no se guardaba nunca.
   function bajar() {
+    clearTimeout(tG); tG = null;
     if (!db || !porGuardar.size) return;
     try {
       const s = db.transaction('lecturas', 'readwrite').objectStore('lecturas');

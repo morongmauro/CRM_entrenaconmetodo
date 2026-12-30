@@ -76,6 +76,7 @@ const TP_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado',
 const tpDiaN = (f) => (new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7;
 const TP_VER = '<button type="button" class="tp-ver tp-gest">Gestionar</button>';
 function tpFraseEntreno(F, pct) {
+  if (F.abierta) return `Empezó ${F.abierta === fmt.hoy() ? 'hoy' : `el ${TP_DIA[tpDiaN(F.abierta)]}`}, sin terminar`;
   const fal = [...new Set((F.faltaron || []).map(x => tpDiaN(x.f)))];
   if (fal.length === 1) return `Faltó el ${TP_DIA[fal[0]]}`;
   if (fal.length) return `Faltó ${fal.map(d => TP_DIA[d].slice(0, 3)).join(', ')}`;

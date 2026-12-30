@@ -2890,7 +2890,8 @@ async function volverDondeEstaba() {
     return;
   }
   // El CRM abre en Toques (dic 2026: es donde se entra cada día).
-  const vista = g && routes[g.vista] ? g.vista : (routes.toques ? 'toques' : routes.hoy ? 'hoy' : (enMovil() ? 'seguimiento' : 'dashboard'));
+  // «Hoy» ya no está en el menú: si quedó anotada, fue por un archivo que faltó.
+  const vista = g && routes[g.vista] && !(g.vista === 'hoy' && routes.toques) ? g.vista : (routes.toques ? 'toques' : routes.hoy ? 'hoy' : (enMovil() ? 'seguimiento' : 'dashboard'));
   await navigate(vista);
   // La página se pinta en dos pasadas (lo que tarda llega después): se
   // vuelve a la misma altura cuando ya hay dónde.
@@ -3386,7 +3387,15 @@ async function correrVista(gen = _renderGen) {
 }
 
 async function navigate(name) {
-  _currentView = routes[name] ? name : (routes.hoy ? 'hoy' : 'dashboard');
+  // Una sección sin su archivo no se cambia por otra en silencio: se dice, y se
+  // ofrece cargar de nuevo (la página ya lo intentó sola, ver index.html).
+  if (!routes[name] && document.querySelector(`.nav-item[data-view="${name}"]`)) {
+    _currentView = name;
+    $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+    view.innerHTML = '<div class="card p-6 max-w-lg" data-falta-seccion><p class="font-bold mb-1">Esta sección no terminó de cargar</p><p class="text-sm mb-4">Se cortó la conexión mientras abría. Tus datos están bien.</p><button class="btn btn-primary" onclick="location.reload()">Cargar de nuevo</button></div>';
+    return;
+  }
+  _currentView = routes[name] ? name : (routes.toques ? 'toques' : routes.hoy ? 'hoy' : 'dashboard');
   if (_currentView !== 'seguimiento') document.body.classList.remove('seg-mesa-on');
   try { sessionStorage.setItem(VISTA_KEY, JSON.stringify({ vista: _currentView, y: 0 })); } catch (e) {}
   // La doble pantalla ensancha el marco: fuera de Seguimiento se quita.

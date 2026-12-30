@@ -19,6 +19,20 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Entrena con Método" />
+  <!-- Si un archivo del CRM no alcanza a llegar (se cortó el internet), la página
+       se vuelve a cargar sola, hasta 2 veces: solo pide el que faltó. Antes seguía
+       sin él y, si era el de Toques, el botón abría la pantalla vieja «Hoy». -->
+  <script>
+    (function () {
+      var faltan = window.crmFaltan = [], K = 'crm:recargas';
+      window.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT' && t.src && t.src.indexOf(location.origin) === 0) faltan.push(t.src); }, true);
+      window.addEventListener('DOMContentLoaded', function (e) {
+        var n = 0; try { n = Number(sessionStorage.getItem(K)) || 0; } catch (x) { n = 9; }
+        if (!faltan.length) { try { sessionStorage.removeItem(K); } catch (x) { /* sin guardado */ } return; }
+        if (n < 2) { try { sessionStorage.setItem(K, String(n + 1)); } catch (x) { return; } e.stopImmediatePropagation(); location.reload(); }
+      }, true);
+    })();
+  </script>
   <!-- Versión fija: «@2» obligaba a preguntar cada vez cuál era la última. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
@@ -49,7 +63,7 @@
   <!-- Estilo Portafolio: filtros y botones sobrios, línea de cifras, ventanas con vidrio y ancho completo (la letra, Figtree). EL ÚLTIMO. -->
   <link rel="stylesheet" href="/estilo-portafolio.css?v=20261228a" />
   <!-- La hoja: la estructura que comparten Seguimiento, Toques, Bandeja, Journey, Rutinas y Pagos -->
-  <link rel="stylesheet" href="/hoja.css?v=20261230v" />
+  <link rel="stylesheet" href="/hoja.css?v=20261230w" />
   <!-- La piel: la misma cara de la app (menú claro, tarjetas, titulares, aros). Solo aspecto: no mueve ni quita nada. LA ÚLTIMA. -->
   <link rel="stylesheet" href="/piel.css?v=20261230a" />
 </head>
@@ -143,10 +157,12 @@
   <div id="toast" class="hidden fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-lg z-50 text-sm"></div>
 
   <script src="/config.js?v=20261104"></script>
-  <script src="/memoria.js?v=20261228h"></script>
+  <!-- La copia de trabajo: contesta en el navegador lo que ya se leyó. Va antes de memoria.js. -->
+  <script src="/copia.js?v=20261230w"></script>
+  <script src="/memoria.js?v=20261230w"></script>
   <!-- Comentarios: la columna de cada tabla, con su fecha y su historial. Sus funciones se usan al pintar. -->
   <script src="/comentarios.js?v=20261228b"></script>
-  <script src="/app.js?v=20261230v"></script>
+  <script src="/app.js?v=20261230w"></script>
   <script src="/telefonos.js?v=20261230v"></script>
   <script src="/clientes-app.js?v=20261230v"></script>
   <script src="/relojes-clientes.js?v=20261229a"></script>
@@ -225,10 +241,10 @@
   <!-- «Esta semana» arriba de la ficha del cliente: cumplimiento, resumen
        escrito y mensajes con sus números. DESPUÉS de entreno-dias.js,
        eventos.js y dialogos.js. -->
-  <script src="/seguimiento-semana.js?v=20261228q"></script>
+  <script src="/seguimiento-semana.js?v=20261230w"></script>
   <!-- Seguimiento: % de entrenamiento y de alimentación del mes, con el
        mensaje para el cliente. DESPUÉS de seguimiento-semana.js. -->
-  <script src="/seguimiento-mes.js?v=20261228m"></script>
+  <script src="/seguimiento-mes.js?v=20261230w"></script>
   <script src="/seguimiento-areas.js?v=20261212a"></script>
   <script src="/oportunidades.js?v=20261109b"></script>
   <!-- Ausencias (viaje, enfermedad…) y bienestar cada 15 días: en Seguimiento,
@@ -261,7 +277,7 @@
   <!-- Qué tocar y lo que le has dicho por tema (Seguimiento y Toques). DESPUÉS de seguimiento-semana.js, seguimiento-areas.js y toques.js -->
   <script src="/que-tocar.js?v=20261230u"></script>
   <!-- Toques: columnas Entrenamiento, Alimentación y Aprendizaje y su pestaña. DESPUÉS de toques.js, que-tocar.js, capsulas-toques.js, seguimiento-semana.js, seguimiento-areas.js y meta-agente.js. -->
-  <script src="/toques-panel.js?v=20261230u"></script>
+  <script src="/toques-panel.js?v=20261230w"></script>
   <!-- El toque marcado en cada celda de Toques. DESPUÉS de toques-panel.js -->
   <script src="/toques-marcas.js?v=20261230u"></script>
   <script src="/anotar.js?v=20261228i"></script>
@@ -281,7 +297,7 @@
   <!-- Serie por serie (Seguimiento y constructor). DESPUÉS de entreno-asistencia.js y seguimiento-semana.js -->
   <script src="/progresion-series.js?v=20261228c"></script>
   <!-- Seguimiento › Entrenamiento: el tablero (cómo viene, cómo progresa, novedades). DESPUÉS de seguimiento-tabs.js y progresion-series.js. -->
-  <script src="/seguimiento-entreno.js?v=20261230a"></script>
+  <script src="/seguimiento-entreno.js?v=20261230w"></script>
   <!-- Progreso de fuerza (sobrecarga por ejercicio y por patrón): en
        Seguimiento y en la ficha. DESPUÉS de entrenamiento.js. -->
   <script src="/progreso-fuerza.js?v=20261104"></script>

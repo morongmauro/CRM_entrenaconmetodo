@@ -277,6 +277,8 @@ function esCalcular(D, lunes, hoy) {
   });
   const nombreRut = (r) => (r && r.nombre) || 'la rutina';
   const F = {
+    // La que empezó y sigue sin «Terminar» (la última).
+    abierta: D.sesiones.filter(s => s.estado === 'en_curso' && fechas.includes(dia10(s.fecha))).map(s => dia10(s.fecha)).filter(f => !dias.find(d => d.f === f).ses.length).sort().pop() || null,
     plan: dias.filter(d => d.plan).length,
     hechas: sesSem.length,
     faltaron: dias.filter(d => d.fuerza === 'falto').map(d => ({ f: d.f, rut: nombreRut(d.plan) })),

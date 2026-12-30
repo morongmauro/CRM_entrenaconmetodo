@@ -54,6 +54,7 @@
   function lecturaCiclo(M, A, n) {
     const p = [], hoy = M.hoy, d0 = M.dias.find(d => d.f === hoy);
     if (d0 && d0.aus && !d0.ses.length) p.push(['Hoy', `está fuera (<b>${esc(motivo(d0.aus).toLowerCase())}</b>) hasta el ${corta(d0.aus.hasta)}.`]);
+    else if (d0 && d0.medio) p.push(['Hoy', `empezó <b>${esc(nomMedio(d0))}</b>${horaMedio(d0)} y sigue abierta: todavía no pulsa «Terminar».`]);
     else if (d0 && d0.plan) p.push(hizo(d0) ? ['Hoy', `ya hizo <b>${esc(rutN(d0.plan))}</b>.`] : ['Hoy', `le toca <b>${esc(rutN(d0.plan))}</b>.`]);
     else if (d0) { const s = M.dias.find(d => d.f > hoy && d.plan); p.push(['Hoy', `descansa.${s ? ` Le toca <b>${esc(rutN(s.plan))}</b> el ${corta(s.f)}.` : ''}`]); }
     const sem = M.dias.filter(d => d.f >= esLunes(hoy) && d.f <= evtSumarDias(esLunes(hoy), 6) && d.plan && d.fuerza !== 'fuera'), si = sem.filter(hizo).length, no = sem.filter(d => d.fuerza === 'falto');
@@ -94,6 +95,9 @@
   const diaC = (f) => DC[evtCodigoDe(f)];
   const corto = (n) => String(n || '').replace(/^(rutina|entreno|d[ií]a)\s*\d*\s*[·:\-–.]\s*/i, '');
   const actTxt = (a) => `${a.n}${a.min ? ` ${a.min} min` : ''}${a.km ? ` · ${num(a.km)} km` : ''}`;
+  // La rutina que empezó y sigue abierta: cuál es y a qué hora marcó lo primero.
+  const nomMedio = (d) => (d.medio.rutinas && d.medio.rutinas.nombre) || (d.plan && d.plan.id === d.medio.rutina_id && d.plan.nombre) || 'una rutina';
+  const horaMedio = (d) => { const t = d.medio.created_at && new Date(d.medio.created_at); return t && !isNaN(t) ? ` a las ${t.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}` : ''; };
   function queDia(d) {
     const ses = d.ses || [], acts = d.acts || [], hechas = [...new Set(ses.map(x => (x.rutinas && x.rutinas.nombre) || (d.plan && d.plan.id === x.rutina_id && d.plan.nombre) || 'Entrenó'))];
     const T = [corta(d.f)]; let e = 'nada', m = '', r = '', s2 = '';
@@ -104,7 +108,8 @@
       else if (otra && !d.paso) { s2 = `no ${corto(rutN(d.plan))}`; T.push(`le tocaba ${rutN(d.plan)}`); }
       const rp = ses.map(x => Number(x.rpe)).find(x => x > 0); if (rp) T.push(`esfuerzo ${rp} de 10`);
       const an = typeof entAnotadaDespues === 'function' ? ses.map(x => entAnotadaDespues(x, d.f)).find(Boolean) : ''; if (an) T.push(an.replace(' d ', ' días '));
-    } else if (d.fuerza === 'cubierto') { e = 'cubierto'; r = corto(rutN(d.plan)); s2 = d.paso ? `→ ${diaC(d.paso)}` : ''; T.push(`${rutN(d.plan)}: la hizo ${d.paso ? `el ${corta(d.paso)}` : 'otro día'}`); }
+    } else if (d.medio) { e = 'medias'; m = '<i class="se-media"></i>'; r = corto(nomMedio(d)); T.push(`empezó ${nomMedio(d)}${horaMedio(d)} y no la ha terminado`); }
+    else if (d.fuerza === 'cubierto') { e = 'cubierto'; r = corto(rutN(d.plan)); s2 = d.paso ? `→ ${diaC(d.paso)}` : ''; T.push(`${rutN(d.plan)}: la hizo ${d.paso ? `el ${corta(d.paso)}` : 'otro día'}`); }
     else if (d.aus) { e = 'aus'; r = motivo(d.aus); T.push(`${motivo(d.aus)} (${corta(d.aus.desde)} al ${corta(d.aus.hasta)})`); if (d.plan) T.push(`${rutN(d.plan)} no le cuenta como falta`); }
     else if (d.plan) {
       e = d.fuerza; r = corto(rutN(d.plan)) + (d.segunda ? ` + ${corto(rutN(d.segunda))}` : ''); m = e === 'falto' ? '×' : '';
@@ -144,7 +149,7 @@
       const ya = l <= M.hoy;
       return `<div class="se-sem${M.hoy >= l && M.hoy <= ds[6] ? ' se-actual' : ''}"><span>${M.fase._mes ? '' : `S${i + 1}`}</span>${ds.map(cel).join('')}<b>${con.length && ya ? `${con.filter(hizo).length}/${con.length}` : ''}</b></div>`;
     }).join('');
-    const L = [['hecho', 'hecha'], ['falto', 'sin hacer'], ['pendiente', 'por hacer'], ['cubierto', 'cambió de día', 1], ['act', 'cardio o deporte', 1], ['aus', 'vacaciones o viaje', 1], ['rk', 'peso, fotos o cita', 1]];
+    const L = [['hecho', 'hecha'], ['falto', 'sin hacer'], ['pendiente', 'por hacer'], ['medias', 'empezada, sin terminar', 1], ['cubierto', 'cambió de día', 1], ['act', 'cardio o deporte', 1], ['aus', 'vacaciones o viaje', 1], ['rk', 'peso, fotos o cita', 1]];
     const hay = new Set(M.dias.map(x => queDia(x)).flatMap(x => [x.e === 'movida' ? 'cubierto' : x.e, x.a ? 'act' : '', ...x.mas.map(y => (/^r/.test(y[0]) ? 'rk' : y[0].split(' ')[0]))]));
     const det = L.filter(([k, , op]) => !op || hay.has(k)).map(([k, t]) => `<span class="se-ley"><i class="se-c se-${k}"></i> ${t}</span>`).join('') + (hay.has('g') ? '<span class="se-ley"><b class="se-dol">$</b> su fecha de pago</span>' : '');
     return `<div class="se-cal" data-se-cal data-lg-no><div class="se-sem se-dias"><span></span>${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}<b></b></div>${filas}<div class="se-det" data-se-det>${det}</div></div>`;

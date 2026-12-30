@@ -121,6 +121,8 @@ function smContar(D, dias, c, cat) {
       const g = semana(d.f).find(x => x !== d.f && por[x].ses.some(s => s.rutina_id === d.plan.id) && id(por[x].plan) !== d.plan.id);
       if (g) { d.paso = g; por[g].vino = d.f; }
     }
+    // La empezó y no pulsó «Terminar»: se ve «a medias» (no cuenta como hecha).
+    d.medio = d.ses.length ? null : (D.sesiones || []).find(s => s.estado === 'en_curso' && dia10(s.fecha) === d.f) || null;
     d.aus = fuera.find(a => dia10(a.desde) <= d.f && dia10(a.hasta) >= d.f) || null;
     if (d.aus && d.plan && (d.fuerza === 'falto' || d.fuerza === 'pendiente')) d.fuerza = 'fuera';
     // Cardio y deporte: lo que registró y lo que tenía puesto en el calendario.
