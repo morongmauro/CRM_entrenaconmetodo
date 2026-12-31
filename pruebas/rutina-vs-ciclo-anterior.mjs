@@ -54,7 +54,7 @@ ok('cambió series y un ejercicio → con cambios y los nombra', r.n2 && !r.n2.i
 ok('mismos ejercicios en otro orden → con cambios (orden)', r.n3 && r.n3.cambios.includes('Orden de los ejercicios'), JSON.stringify(r.n3));
 ok('rutina que no estaba en el ciclo anterior → sin etiqueta', !r.n4);
 ok('se pintan las etiquetas', await p.locator('[data-tag-ciclo="igual"]').count() === 1 && await p.locator('[data-tag-ciclo="cambios"]').count() === 2);
-ok('la rutina abierta lista sus cambios', await p.locator('[data-cambios-ciclo]', { hasText: '+ Hip Thrust' }).count() === 1);
+ok('la rutina abierta lista lo que entró', await p.locator('[data-cambios-ciclo] [data-cambio="Entraron"]', { hasText: 'Hip Thrust' }).count() === 1);
 if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO, fullPage: true });
 ok('sin errores de página', errores.length === 0, errores.join(' | '));
 console.log(`\n${n - mal}/${n} ok`);

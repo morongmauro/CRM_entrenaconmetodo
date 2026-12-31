@@ -100,7 +100,7 @@ function pgResumenHTML() {
 function pgFilaHTML(c) {
   const e = pgEstado(c), v = pgAviso(c), nota = c.sin_cobro ? 'No genera pagos' : `${pgMonto(c)}${c.dia_pago ? `, corte el ${c.dia_pago}` : ''}`;
   const item = e.grupo === 0 ? 'data-pagos-cobrar-item="vencido"' : e.grupo === 1 ? 'data-pagos-cobrar-item="hoy"' : '';
-  return `<button type="button" class="hj-row ${c.id === _pg.sel ? 'on' : ''}" data-pagos-cliente="${c.id}" ${item} onclick="pgElegir('${c.id}')">
+  return `<button type="button" class="hj-row ${c.id === _pg.sel ? 'on' : ''}" data-pagos-cliente="${c.id}" data-vi="pago:${c.id}" data-vi-espera="450" ${item} onclick="pgElegir('${c.id}')">
     ${entAvatar(c.nombre)}<span class="m"><b>${escapeHtml(c.nombre)}</b><small>${nota}${v && v.bloqueo ? ' · app bloqueada' : ''}</small></span>${hjTag(e.t, e.tono)}</button>`;
 }
 

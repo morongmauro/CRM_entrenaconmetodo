@@ -924,7 +924,7 @@ function entBarraFiltros(prefijo = 'flt') {
       <div class="mt-2">
         <select data-sel="uso" onchange="entSetFiltro('uso', this.value)" title="1º lo que usan hoy, 2º lo que usaron antes, 3º toda la galería">${entUsoOpciones()}</select>
       </div>
-      <div id="${prefijo}-niveles">${entNivelesResumen(prefijo === 'cons')}</div>
+      ${prefijo === 'cons' ? '<details class="cb-niv"><summary>En qué van los videos y las fichas</summary>' : ''}<div id="${prefijo}-niveles">${entNivelesResumen(prefijo === 'cons')}</div>${prefijo === 'cons' ? '</details>' : ''}
       <div class="mt-2 flex items-center justify-between">
         <span id="${prefijo}-count" class="text-xs text-slate-500"></span>
         <button class="btn btn-ghost btn-sm" onclick="entLimpiarFiltros()">Limpiar filtros</button>
@@ -2177,8 +2177,8 @@ async function entPintarConstructor() {
     <div class="ent-mesa-grid ${r.cliente_id ? '' : 'ent-mesa-sin-asi'} grid lg:grid-cols-2 ${r.cliente_id ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_360px]' : ''} gap-4 items-start">
       <div class="order-2 lg:order-1 ent-col" id="cons-col-gal">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <div class="text-sm font-bold text-slate-700">Galería · arrástralo a la rutina o toca “+ Añadir”</div>
-          <button class="btn btn-primary btn-sm whitespace-nowrap flex-none" data-crear-ejercicio-rutina onclick="enAbrir('rutina')" title="¿No está en la galería? Créalo: video, ficha con IA y queda añadido a esta rutina">+ Crear ejercicio</button>
+          <div class="cb-t">Galería <small>Arrástralo a la rutina o toca «+ Añadir»</small></div>
+          <button class="cb-lk" data-crear-ejercicio-rutina onclick="enAbrir('rutina')" title="¿No está en la galería? Créalo: video, ficha con IA y queda añadido a esta rutina">+ Crear ejercicio</button>
         </div>
         <div id="cons-destino">${entDestinoHTML(r)}</div>
         <div id="cons-filtros">${entBarraFiltros('cons')}</div>
@@ -2186,7 +2186,6 @@ async function entPintarConstructor() {
       </div>
 
       <div class="order-1 lg:order-2 ent-col" id="cons-col-rutina">
-        <div class="text-sm font-bold text-slate-700 mb-2">La rutina</div>
         <div id="cons-rutina">${entRenderRutina(r)}</div>
       </div>
 
@@ -2351,28 +2350,19 @@ function entCabConstructorHTML(r) {
     .filter(re => !(re.ejercicios?.claves_tecnicas || []).length)
     .map(re => entNombres(re.ejercicios || {}).grande);
   return `
-    <div class="card mb-4">
-      <div class="flex justify-between items-start gap-3 flex-wrap">
-        <div class="min-w-0">
-          <button class="btn btn-ghost btn-sm mb-1" data-volver onclick="entCerrarConstructor()">← ${_ent.volver && _ent.volver.tab === 'clientes' ? 'Volver al cliente' : 'Volver'}</button>
-          <div class="font-bold text-lg text-slate-900">${escapeHtml(r.nombre)}</div>
-          ${entCicloCabHTML(_ent.cicloInfo)}
-          <div class="text-xs text-slate-500">${_ent.consContexto || ''} · ${r.ejercicios.length} ejercicio${r.ejercicios.length === 1 ? '' : 's'}</div>
-          ${entTiempoCabHTML(r)}
-          ${sinTexto.length ? `
-            <div class="text-xs text-amber-700 mt-1">
-              ⚠ ${sinTexto.length} sin claves: el cliente no verá cómo hacerlos bien
-              (${sinTexto.slice(0, 3).map(n => escapeHtml(n)).join(', ')}${sinTexto.length > 3 ? '…' : ''})
-            </div>` : ''}
-        </div>
-        <div class="flex gap-1 flex-wrap">
-          <button class="btn ${_ent.mesa ? 'btn-primary' : 'btn-secondary'} btn-sm" data-mesa onclick="entMesa()" title="Toda la pantalla para armarla: galería, rutina y su historial lado a lado (Esc para salir)">${_ent.mesa ? '✕ Salir de la mesa' : '⛶ Mesa de trabajo'}</button>
-          <button class="btn btn-ghost btn-sm" onclick="entNuevoBloque()">+ Bloque</button>
-          <button class="btn btn-ghost btn-sm" onclick="entEditarDatosRutina()">Editar datos</button>
-          <button class="btn btn-ghost btn-sm" onclick="entCopiarRutinaA('${r.id}')">Copiar a…</button>
-        </div>
+    <div class="cb-cab">
+      <button class="cb-lk" data-volver onclick="entCerrarConstructor()">‹ ${_ent.volver && _ent.volver.tab === 'clientes' ? 'Volver al cliente' : 'Volver'}</button>
+      <h2>${escapeHtml(r.nombre)}</h2>
+      <span class="cb-g">${_ent.consContexto || ''}, ${r.ejercicios.length} ejercicio${r.ejercicios.length === 1 ? '' : 's'}</span>
+      ${entTiempoCabHTML(r)}${entCicloCabHTML(_ent.cicloInfo)}
+      <div class="cb-ac">
+        <button class="cb-lk" onclick="entNuevoBloque()">+ Bloque</button>
+        <button class="cb-lk" onclick="entEditarDatosRutina()">Editar datos</button>
+        <button class="cb-lk" onclick="entCopiarRutinaA('${r.id}')">Copiar a…</button>
+        <button class="btn btn-primary btn-sm" data-mesa onclick="entMesa()" title="Toda la pantalla para armarla: galería, rutina y su historial lado a lado (Esc para salir)">${_ent.mesa ? 'Salir de la mesa' : 'Mesa de trabajo'}</button>
       </div>
-    </div>`;
+    </div>
+    ${sinTexto.length ? hjMsj([[`${sinTexto.length} sin claves.`, `Tu cliente no verá cómo hacerlos bien: ${sinTexto.slice(0, 3).map(n => escapeHtml(n)).join(', ')}${sinTexto.length > 3 ? '…' : '.'}`]], 'data-sin-claves', '') : ''}`;
 }
 
 function entDestinoHTML(r) {
@@ -2869,18 +2859,17 @@ function entFilaRutina(re, i, total, bloques) {
           ${window.ccBotonHTML && _ent.rutina && _ent.rutina.cliente_id ? ccBotonHTML(re) : ''}
           ${window.nsBotonHTML && _ent.rutina && _ent.rutina.cliente_id ? nsBotonHTML(re) : ''}
           <button class="btn btn-ghost btn-sm ent-alt-btn" data-alternativas onclick="entAlternativas('${re.id}')" title="Alternativas: otro ejercicio parecido en su lugar">⇄<span class="txt"> Alternativas</span></button>
-          <button class="btn btn-ghost btn-sm" onclick="entVerFicha('${e.id}')" title="Ver la ficha completa">👁</button>
+          <button class="btn btn-ghost btn-sm" onclick="entVerFicha('${e.id}')" title="Ver la ficha completa">Ficha</button>
           <button class="btn btn-ghost btn-sm" title="Subirlo" ${i === 0 && secParteDe(re.id) === 'calentamiento' ? 'disabled' : ''} onclick="entMoverRE('${re.id}', -1)">↑</button>
           <button class="btn btn-ghost btn-sm" title="Bajarlo" ${i === total - 1 && secParteDe(re.id) === 'enfriamiento' ? 'disabled' : ''} onclick="entMoverRE('${re.id}', 1)">↓</button>
           <button class="btn btn-ghost btn-sm" data-al-final onclick="entAlFinal('${re.id}')" title="${re.bloque_id ? 'Mandarlo al final de su circuito' : 'Mandarlo al final de su parte'}">⤓</button>
-          <button class="btn btn-ghost btn-sm" onclick="entQuitarRE('${re.id}')">✕</button>
+          <button class="btn btn-ghost btn-sm" data-quitar-re onclick="entQuitarRE('${re.id}')" title="Quitarlo de la rutina">Quitar</button>
         </div>
       </div>
       ${entCambioDeFila(re)}
-      <!-- Series · Reps · Descanso a la vista. El peso objetivo va en «Más»: la
-           app ya le pone a cada serie, en gris, el peso de la última vez. Si
-           un ejercicio ya lo trae escrito, «Más» lo dice para que no se pierda. -->
-      <div class="grid gap-2" data-campos-re style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <!-- Series, Reps, Descanso y Peso en una sola franja. El peso vacío es
+           «libre»: la app le pone a cada serie, en gris, el de la última vez. -->
+      <div class="grid gap-2 cb-campos" data-campos-re style="grid-template-columns:repeat(4,minmax(0,1fr))">
         <div><label class="text-[0.65rem]">Series</label>
           <input type="number" min="1" value="${re.series ?? 3}" onchange="entGuardarRE('${re.id}', 'series', this.value)"></div>
         <div><label class="text-[0.65rem]">Reps</label>
@@ -2888,13 +2877,13 @@ function entFilaRutina(re, i, total, bloques) {
                  onchange="entGuardarRE('${re.id}', 'reps', this.value)"></div>
         <div><label class="text-[0.65rem]">Descanso (s)</label>
           <input type="number" min="0" value="${re.descanso_seg ?? 90}" onchange="entGuardarRE('${re.id}', 'descanso_seg', this.value)"></div>
+        <div><label class="text-[0.65rem]">Peso</label>
+          <input value="${escapeHtml(re.peso_objetivo || '')}" placeholder="libre" title="Por ejemplo 60 kg o 70 %" data-peso-objetivo
+                 onchange="entGuardarRE('${re.id}', 'peso_objetivo', this.value)"></div>
       </div>
       <details class="mt-2" data-mas-re>
-        <summary class="text-xs text-slate-500 cursor-pointer">Más: peso${re.peso_objetivo ? ` (${escapeHtml(re.peso_objetivo)})` : ''}, RIR, tempo, notas</summary>
-        <div class="grid gap-2 mt-2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-          <div><label class="text-[0.65rem]">Peso</label>
-            <input value="${escapeHtml(re.peso_objetivo || '')}" placeholder="60 kg / 70%" data-peso-objetivo
-                   onchange="entGuardarRE('${re.id}', 'peso_objetivo', this.value)"></div>
+        <summary class="text-xs text-slate-500 cursor-pointer">Más: RIR, tempo, nota y parte</summary>
+        <div class="grid gap-2 mt-2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           <div><label class="text-[0.65rem]">RIR</label>
             <input type="number" min="0" max="5" value="${re.rir ?? ''}" onchange="entGuardarRE('${re.id}', 'rir', this.value)"></div>
           <div><label class="text-[0.65rem]">Tempo</label>

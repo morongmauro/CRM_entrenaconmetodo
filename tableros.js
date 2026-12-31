@@ -47,6 +47,7 @@ function tbCelda(valor, sub, tono = 'gris') {
 const tbTonoPct = (p, [v1, v2], [a1, a2]) => (p == null ? 'gris' : p >= v1 && p <= v2 ? 'verde' : p >= a1 && p <= a2 ? 'amarillo' : 'rojo');
 
 // La tabla: columnas que se ordenan al tocar el título; la fila abre a la persona.
+const TB_CON_VENTANA = { nut: 1, ent: 1, comp: 1 };   // sus ventanas: ventanas-tablas.js
 function tbTablaHTML(id, vacio = 'No hay clientes activos.') {
   const cols = _tb.cols[id], fil = tbFil(id), filas = (_tb.filas[id] || []).filter(fil ? fil[2] : () => true);
   if (fil && fil !== _tb.defs[id][0]) vacio = 'Nadie en este filtro.';
@@ -61,7 +62,7 @@ function tbTablaHTML(id, vacio = 'No hay clientes activos.') {
   }
   return `<div class="tb-wrap"><table class="tb-t" data-tb-tabla="${id}">
     <thead><tr>${cols.map(c => `<th ${c.orden ? `onclick="tbOrdenar('${id}','${c.k}')" class="tb-ord${o && o.k === c.k ? ' on' : ''}"` : ''} title="${tbEsc(c.ayuda || '')}">${c.t}${o && o.k === c.k ? (o.asc ? ' ↑' : ' ↓') : ''}${c.sub ? `<small>${c.sub}</small>` : ''}</th>`).join('')}</tr></thead>
-    <tbody>${filas.length ? filas.map(f => `<tr data-tb-fila="${f.c.id}" onclick="tbAbrir('${f.c.id}','${_tb.tab[id]}')">${cols.map(c => `<td>${c.html(f)}</td>`).join('')}</tr>`).join('')
+    <tbody>${filas.length ? filas.map(f => `<tr data-tb-fila="${f.c.id}" onclick="tbAbrir('${f.c.id}','${_tb.tab[id]}')">${cols.map(c => `<td ${TB_CON_VENTANA[id] && c.k !== 'com' && c.k !== 'cli' ? `data-vi="tb:${id}|${f.c.id}|${c.k}" data-vi-espera="260"` : ''}>${c.html(f)}</td>`).join('')}</tr>`).join('')
       : `<tr><td colspan="${cols.length}" class="tb-vacio">${vacio}</td></tr>`}</tbody>
   </table></div>`;
 }
@@ -128,7 +129,7 @@ routes.nutricion = async () => {
     const ratio = (k, gk) => { const ds = regs.filter(f => md[f][gk]); if (!ds.length) return null; const v = ds.reduce((s, f) => s + (md[f][k] || 0), 0), g = ds.reduce((s, f) => s + md[f][gk], 0); return { pct: Math.round(v / g * 100), prom: Math.round(v / ds.length), meta: Math.round(g / ds.length) }; };
     const prom = (k) => { const ds = regs.filter(f => md[f][k] != null); return ds.length ? ds.reduce((s, f) => s + Number(md[f][k]), 0) / ds.length : null; };
     const enMeta = regs.filter(f => md[f].goal_kcal && Math.abs(md[f].kcal - md[f].goal_kcal) <= md[f].goal_kcal * 0.1).length;
-    filas.push({ c, sinApp: !md, reg: regs.length, N, regPct: N ? Math.round(regs.length / N * 100) : null,
+    filas.push({ c, md, dias, sinApp: !md, reg: regs.length, N, regPct: N ? Math.round(regs.length / N * 100) : null,
       kcal: ratio('kcal', 'goal_kcal'), p: ratio('p', 'gp'), cc: ratio('c', 'gc'), g: ratio('g', 'gg'),
       az: prom('az'), fib: prom('fib'), enMeta, glob: md && N ? Math.round(enMeta / N * 100) : null });
   }
@@ -195,15 +196,16 @@ routes['tablero-entreno'] = async () => {
     const fs = fasesDe(fc).sort((x, y) => (x.fecha_inicio < y.fecha_inicio ? 1 : -1));
     const mias = ses.filter(s => s.cliente_id === c.id && s.estado === 'completada');
     const medir = (x, y) => {
-      const plan = tbFechas(x, y).filter(f => {
+      const tocaba = tbFechas(x, y).filter(f => {
         if (f > hoy || fuera.has(f)) return false;
         const fase = fs.find(q => f >= q.fecha_inicio && f <= finDe(q));
         return !!(fase && diasDe[fase.id] && diasDe[fase.id].has(evtCodigoDe(f)));
-      }).length;
+      }), plan = tocaba.length;
       const suyas = mias.filter(s => String(s.fecha).slice(0, 10) >= x && String(s.fecha).slice(0, 10) <= y);
       const hechas = new Set(suyas.map(s => String(s.fecha).slice(0, 10))).size;
       const rpes = suyas.map(s => Number(s.rpe)).filter(v => v > 0);
-      return { plan, hechas, pct: plan ? Math.min(100, Math.round(hechas / plan * 100)) : null, rpe: rpes.length ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null };
+      const lista = [...new Set([...tocaba, ...suyas.map(s => String(s.fecha).slice(0, 10))])].sort().map(f => { const s = suyas.find(q => String(q.fecha).slice(0, 10) === f); return { f, hizo: !!s, rpe: s && Number(s.rpe) > 0 ? Number(s.rpe) : null }; });
+      return { lista, plan, hechas, pct: plan ? Math.min(100, Math.round(hechas / plan * 100)) : null, rpe: rpes.length ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null };
     };
     const S = medir(a, b), P = pa ? medir(pa, pb) : null;
     const ultimo = mias.map(s => String(s.fecha).slice(0, 10)).filter(f => f <= hoy).sort().pop() || null;
@@ -337,7 +339,7 @@ routes.composicion = async () => {
     const ultDe = (k) => m.filter(x => x[k] != null).pop() || null;
     const primDe = (k) => m.find(x => x[k] != null) || null;
     const d = (k) => { const u = ultDe(k), p = primDe(k); return u ? { v: Number(u[k]), cambio: p && p !== u ? Number(u[k]) - Number(p[k]) : null } : null; };
-    return { c, ult, dias: ult ? tbHace(ult.fecha) : null,
+    return { c, med: m, ult, dias: ult ? tbHace(ult.fecha) : null,
       peso: uP ? Number(uP.peso) : null, c30: uP && ref30 && uP.fecha > hace30 ? Number(uP.peso) - Number(ref30.peso) : null,
       cIni: uP && pP && pP !== uP ? Number(uP.peso) - Number(pP.peso) : null,
       grasa: d('grasa_pct'), musc: d('masa_muscular_smm_kg'), cint: d('cintura'), objetivo: c.objetivo || '', meta: tbMeta(c, m, metas && metas.filter(x => x.cliente_id === c.id)) };

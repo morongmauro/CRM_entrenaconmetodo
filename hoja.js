@@ -14,6 +14,9 @@ const _hj = { abierto: null };
 const hjTabs = (items, attrs = '') => `<div class="hj-tb" role="tablist" ${attrs}>${items.filter(Boolean).map(x => `<button type="button" role="tab" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}" ${x.attrs || ''} onclick="${x.fn}">${x.t}${x.n == null ? '' : ` <i>${x.n}</i>`}</button>`).join('')}</div>`;
 const hjCab = (titulo, sub = '', frase = '', der = '') => `<div class="se-cab"><h4>${titulo}</h4>${sub ? `<span class="se-g">${sub}</span>` : ''}${der ? `<span class="se-cab-d">${der}</span>` : ''}</div>${frase ? `<p class="se-frase" data-hj-frase>${frase}</p>` : ''}`;
 const hjDato = (nombre, html, attrs = '') => (html ? `<div class="se-dato" ${attrs}><b>${nombre}</b><div>${html}</div></div>` : '');
+// UN MENSAJE del CRM: raya amarilla, lo que pasa en negrita y qué hacer en gris.
+// Se lee, no se toca; si lleva botón, va en su línea. `lineas`: [pasa, qué hacer, botón].
+const hjMsj = (lineas, attrs = '', titulo = 'Para tener en cuenta') => { const l = lineas.filter(x => x && x[0]); return l.length ? `<div class="hj-msj" data-hj-msj ${attrs}>${titulo ? `<small>${titulo}</small>` : ''}${l.map(([p, h, b]) => `<p><b>${p}</b>${h ? ` <span>${h}</span>` : ''}${b || ''}</p>`).join('')}</div>` : ''; };
 const hjTag = (t, tono, attrs = '') => `<span class="se-tag se-t-${tono}" ${attrs}>${t}</span>`;
 const hjBarra = (nombre, pct, valor, color = '#1F1F1F') => `<div class="se-rut"><span>${nombre}</span><span class="se-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct || 0)))}%;background:${color}"></i></span><b>${valor}</b></div>`;
 // Un aro que se llena, con el dato en el centro. `p` de 0 a 1.

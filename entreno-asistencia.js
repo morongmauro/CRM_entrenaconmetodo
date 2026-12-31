@@ -457,7 +457,7 @@ function asiPanelHTML(r, an, cliente, cmp, todos, datos) {
           <div class="flex gap-1 flex-shrink-0">${a.ciclos > 1 ? chip(`${a.seguidos >= 2 ? a.seguidos + ' ciclos seguidos' : a.ciclos + ' ciclos'}`) : ''}${chipTend(a)}</div>
         </div>
         ${tabla || `<div class="text-[11px] text-slate-600 mt-0.5">Último: ${ultimo}</div>`}
-        <div class="text-[11px] mt-1 rounded-lg border px-2 py-1 ${T[s.tono]}">${escapeHtml(s.txt)}</div>
+        <div class="asi-ojo" data-tono="${s.tono}">${escapeHtml(s.txt)}</div>
         ${tabla && typeof prgTodasHTML === 'function' ? prgTodasHTML(datos, r.cliente_id, re.ejercicio_id) : ''}
       </div>`;
   }).join('');
@@ -496,7 +496,7 @@ function asiPanelHTML(r, an, cliente, cmp, todos, datos) {
     </details>` : '';
 
   return `
-    <div class="text-sm font-bold text-slate-700 mb-2">🧭 Asistencia · ${escapeHtml(cliente?.nombre || '')}</div>
+    <div class="cb-t mb-2">Cómo le ha ido a ${escapeHtml((cliente?.nombre || '').split(' ')[0])}</div>
     ${sec('En esta rutina', an.faseRef ? `Lo que se sabe de cada ejercicio, hasta ${escapeHtml(an.faseRef.nombre)}. La carga para arrancar es la del último registro.` : 'Todavía no hay sesiones registradas de este cliente.',
       filas || '<div class="text-xs text-slate-400 py-2">Añade ejercicios y aquí sale su historial.</div>')}
     ${sec('🔁 Los que más se le repiten', 'Ciclos en los que ha estado cada uno. Muchos seguidos = pensar en variarlo, salvo que siga subiendo.',

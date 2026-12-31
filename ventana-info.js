@@ -4,13 +4,13 @@
 // entra en ella (tiene enlaces y botones) y se va al salir, con Esc o al
 // deslizar la página. Con teclado sale al llegar a la celda.
 (() => {
-  const tipos = {}; let caja = null, celda = null, abre = null, cierra = null;
+  const tipos = {}; let caja = null, celda = null, abre = null, cierra = null, vigila = null;
   window.viRegistrar = (tipo, f) => { tipos[tipo] = f; };
   // Una celda con ventana. `dentro` es el html de la celda.
   window.viCelda = (tipo, id, dentro, clase = '') => `<div class="vi-celda ${clase}" data-vi="${tipo}:${id}" tabindex="0">${dentro}</div>`;
   // Un dato por línea; los vacíos no salen.
   window.viDatos = (xs) => `<dl class="vi-dl">${xs.filter(x => x && x[1] != null && x[1] !== '').map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-  const quitar = () => { clearTimeout(abre); clearTimeout(cierra); if (caja) caja.hidden = true; if (celda) celda.classList.remove('vi-on'); celda = null; };
+  const quitar = () => { clearInterval(vigila); clearTimeout(abre); clearTimeout(cierra); if (caja) caja.hidden = true; if (celda) celda.classList.remove('vi-on'); celda = null; };
   window.viCerrar = quitar;
   const mostrar = (el) => {
     const [tipo, ...r] = el.dataset.vi.split(':'), html = tipos[tipo] && tipos[tipo](r.join(':'));
@@ -31,6 +31,8 @@
     const h = caja.getBoundingClientRect().height;
     caja.style.left = `${Math.max(M, Math.min(a.left, innerWidth - b.width - M))}px`;
     caja.style.top = `${debajo ? a.bottom + 6 : a.top - h - 6}px`;
+    // Si la pantalla cambia debajo (otra sección, la tabla se repinta), se va sola.
+    clearInterval(vigila); vigila = setInterval(() => { if (!celda || !celda.isConnected) quitar(); }, 250);
   };
   document.addEventListener('mouseover', (e) => {
     const el = e.target.closest && e.target.closest('[data-vi]');

@@ -116,7 +116,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   const dias = await p.evaluate(() => [...document.querySelectorAll('[data-dias-cliente]')].map(x => [x.dataset.diasCliente, x.innerText.replace(/\s+/g, ' '), x.getBoundingClientRect().top]));
   ok(`${tag} · días: vencido, 2, 4, 5, 20, 20 y sin ciclo, en ese orden`, dias.map(x => x[0]).join() === 'c4,c0,c6,c1,c2,c3,c5' && dias.every((x, i) => !i || x[2] > dias[i - 1][2]), JSON.stringify(dias));
   const dia = Object.fromEntries(dias.map(x => [x[0], x[1]]));
-  ok(`${tag} · días: se lee sin duda`, /^3 días vencido Eva Ríos/.test(dia.c4) && /^2 días le quedan Ana Pérez/.test(dia.c0) && /Termina el \d+ \w+/.test(dia.c0) && /Sin el siguiente/.test(dia.c0) && /Armar el siguiente/.test(dia.c0), JSON.stringify(dia));
+  ok(`${tag} · días: se lee sin duda`, /^3 días vencido (ER )?Eva Ríos/.test(dia.c4) && /^2 días le quedan (AP )?Ana Pérez/.test(dia.c0) && /Termina el \d+ \w+/.test(dia.c0) && /Sin el siguiente/.test(dia.c0) && /Armar el siguiente/.test(dia.c0), JSON.stringify(dia));
   // Ordenar por cualquier título y ver solo un grupo.
   const quienes = () => p.evaluate(() => [...document.querySelectorAll('[data-dias-cliente]')].map(x => x.dataset.diasCliente).join());
   const toca = async (s) => { await p.locator(s).click(); return quienes(); };

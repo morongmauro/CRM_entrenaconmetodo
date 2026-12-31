@@ -56,8 +56,9 @@
   // ── Su meta ── la misma cuenta de Composición (tbMeta)
   const meta = (c) => {
     if (!M.meds) return null;
-    const m = tbMeta(c, M.meds.filter(x => String(x.cliente_id) === String(c.id) && x.fecha), M.metas && M.metas.filter(x => String(x.cliente_id) === String(c.id)));
-    const k = Number(c.meta_calorias) || null;
+    const suyas = M.metas && M.metas.filter(x => String(x.cliente_id) === String(c.id)), m = tbMeta(c, M.meds.filter(x => String(x.cliente_id) === String(c.id) && x.fecha), suyas);
+    // La de su ficha o, si no la tiene ahí, la última de su historial (la que usa la cuenta).
+    const k = Number(c.meta_calorias) || Number(suyas && suyas[0] && suyas[0].kcal) || null;
     return m && { ...m, val: k ? `${tbNum(k)} kcal` : 'Sin meta', nota: !k ? m.sub.replace(' primero', '') : m.n === 6 ? 'al día' : m.v === `${tbNum(k)} kcal` ? 'cuadra con su peso' : m.v === 'No se sabe' ? 'falta medirse' : m.v.replace(/^./, x => x.toLowerCase()), ajustar: m.n <= 2 };
   };
   const reloj = (c) => {

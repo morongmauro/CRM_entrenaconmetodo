@@ -96,7 +96,7 @@ await p.evaluate(({ re1 }) => { (TABLAS_FALSAS.notas_entreno ||= []).push({ id: 
   _cc.cache = {}; document.querySelectorAll('[data-cc-listo]').forEach(b => b.removeAttribute('data-cc-listo')); return ccRevisarPantalla(); }, { re1 });
 await p.waitForTimeout(300);
 ok('con una nota nueva del cliente, el botón lleva el circulito', await p.locator(`[data-cc-btn="${re1.id}"].cc-nuevo`).count() === 1 && await p.locator('.cc-btn.cc-nuevo').count() === 1);
-await p.locator(`[data-cc-btn="${re1.id}"]`).click();
+await p.locator(`.ent-fila[data-re="${re1.id}"]`).hover(); await p.waitForTimeout(300); await p.locator(`[data-cc-btn="${re1.id}"]`).click();
 await p.waitForSelector('[data-cc-ventana]');
 ok('la ventana trae la conversación con la nota del cliente', /Me molesta un poco el hombro/.test(await p.locator('[data-cc-ventana]').innerText()));
 await p.waitForTimeout(200);

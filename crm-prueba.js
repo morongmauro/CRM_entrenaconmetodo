@@ -469,7 +469,7 @@ routes.cartera = async () => {
       <tbody>${filas.map(f => { const [bg, col, t] = CP_TONO[f.estado]; return `<tr data-cp-fila="${f.c.id}" onclick="cpSeguimiento('${f.c.id}')" style="cursor:pointer">
         <td class="lis-nom">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></td>
         <td>${cmCelda(f.c.id, 'equipo')}</td>
-        <td class="eq-est"><div class="tb-c" style="background:${bg};color:${col}"><b>${t}</b></div><div class="eq-por">${f.pausa && typeof ausRango === 'function' ? `${ausMotivo(f.pausa.motivo)} · ${ausRango(f.pausa)}${f.senales.length ? ' · ' : ''}` : ''}${f.senales.slice(0, 2).map(s => s.texto.replace(/<[^>]+>/g, '')).join(' · ') || (f.pausa ? '' : 'Todo en orden')}</div></td>
+        <td class="eq-est" data-vi="eq:${f.c.id}" data-vi-espera="260"><div class="tb-c" style="background:${bg};color:${col}"><b>${t}</b></div><div class="eq-por">${f.pausa && typeof ausRango === 'function' ? `${ausMotivo(f.pausa.motivo)} · ${ausRango(f.pausa)}${f.senales.length ? ' · ' : ''}` : ''}${f.senales.slice(0, 2).map(s => s.texto.replace(/<[^>]+>/g, '')).join(' · ') || (f.pausa ? '' : 'Todo en orden')}</div></td>
         <td>${cpBarras(f.semanas)}</td>
         <td class="eq-n">${f.eng ? `<b>${f.eng.comida28}</b> días` : '—'}</td>
         <td class="eq-n">${f.eng ? (f.eng.sinActividad == null ? 'nunca' : f.eng.sinActividad === 0 ? 'hoy' : `${f.eng.sinActividad} días`) : '—'}</td>

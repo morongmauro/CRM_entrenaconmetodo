@@ -70,7 +70,7 @@ function rpSeccionLista(fase, filasHTML, unaRutina) {
   return `<div data-planb-seccion><div class="hj-gr rh-pb">Plan B${instalado ? ` <button type="button" class="hj-b c" data-planb-nueva onclick="entNuevaRutina('${fase.id}', '${_ent.clienteId}', true)">+ Rutina Plan B</button>` : ''}</div>
       ${!instalado
         ? `<p class="hj-nada">Para usar Plan B falta pegar en Supabase el SQL <code>${RP_SQL}</code>.</p>`
-        : (filasHTML || `<p class="hj-nada" data-planb-vacio>Todavía no tiene rutinas Plan B en este ciclo.</p>`)}
+        : (filasHTML || `<p class="hj-nada" data-planb-vacio>Sin rutinas en este ciclo.</p>`)}
       <details class="hj-ver"><summary>Qué es el Plan B</summary><p class="se-g">No van en ningún día. Tu cliente las ve en su app en «Añadir → Otra rutina» el día que no puede hacer la de siempre (en casa, de viaje, con molestia), y cuentan como su entreno de ese día. Puedes tener varias. Para convertir una rutina de arriba, toca «Pasar a Plan B».</p></details></div>`;
 }
 window.rpToggle = async (id) => {

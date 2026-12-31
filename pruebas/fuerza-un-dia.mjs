@@ -15,8 +15,8 @@ function trozo(ruta, desde, hasta) {
   if (i < 0 || j < 0) throw new Error(`no encuentro el trozo de ${ruta} — ¿lo moviste?`);
   return src.slice(i, j);
 }
-const ctx = vm.createContext({ console });
-vm.runInContext(
+const ctx = vm.createContext({ console, window: {} });
+vm.runInContext(readFileSync(`${raiz}/fase-duracion.js`, 'utf8') + '\n' +
   trozo(`${raiz}/entrenamiento.js`, '// ---------- Fechas, en local ----------', '// En qué semana de la fase estamos hoy')
   + trozo(`${raiz}/entreno-dias.js`, '// ── La regla: qué rutina cae cada fecha', '// El plan semanal como')
   + '\nglobalThis.crm = entRutinaPorFechaDia; globalThis.cardioCrm = evtCardioConRutina; globalThis.sigueEn = evtSigueEn;', ctx);

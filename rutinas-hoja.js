@@ -167,23 +167,27 @@ function rhCicloHTML(cliente, fases, fase, res) {
   if (!fases.length) return `<section class="se-s">${hjCab('Su ciclo', '', 'Este cliente no tiene ciclos todavía. Pídeselo al botón «Agente», crea uno con «+ Nueva fase», o trae uno que armaste para otro cliente.', nuevo)}</section>`;
   const elegir = fases.length > 1 ? `<label class="hj-sel" title="Mirar otro de sus ciclos"><select aria-label="Ciclo que miras" onchange="entVerFase(this.value)">${fases.map(f => `<option value="${f.id}" ${fase && f.id === fase.id ? 'selected' : ''}>${escapeHtml(f.nombre)}${entEtiquetaCiclo(f, fases) ? ` · ${entEtiquetaCiclo(f, fases)}` : ''}</option>`).join('')}</select></label>` : `<span class="se-g">${escapeHtml(fase ? fase.nombre : '')}</span>`;
   const hoy = fmt.hoy(), e = cicEstado(fases.filter(f => f.estado !== 'archivada'), hoy), ini = fase && fase.fecha_inicio ? String(fase.fecha_inicio).slice(0, 10) : null, fin = ini ? cicFin(fase) : null;
-  const p = [], va = e.actual && fase && e.actual.id === fase.id, a = rhAccion(e), pide = (e.tono === 'rojo' || e.tono === 'ambar') && a;
-  if (fase && !ini) p.push('Este ciclo no tiene fecha de inicio.');
-  if (va) p.push(`Va en la <b>semana ${e.semana} de ${Number(fase.semanas) || 4}</b>.`);
-  else if (ini && ini > hoy) p.push(`Este empieza el <b>${rhFecha(ini)}</b>.`);
-  else if (ini && fin < hoy) p.push(`Este ya terminó, el ${rhFecha(fin)}.${e.actual ? ` El que va es <b>${escapeHtml(cicNombre(e.actual))}</b>.` : ''}`);
-  if (va || pide || !e.actual) p.push(`${rhMay(escapeHtml(String(e.texto).replace(/^Al día · /, '')))}.`);
-  const ig = _ent.subtab === 'rutinas' ? _rhIguales(fase) : [];
-  if (ig.length) p.push(`<b>${rhLista(ig)}</b> ${ig.length > 1 ? 'siguen' : 'sigue'} igual que en el ciclo anterior: revisa si ${ig.length > 1 ? 'las cambias' : 'la cambias'}.`);
+  const va = e.actual && fase && e.actual.id === fase.id, a = rhAccion(e), pide = (e.tono === 'rojo' || e.tono === 'ambar') && a;
   const boton = pide ? `<button type="button" class="hj-b n c" onclick="${a[0] === 'armar' ? 'entDuplicarCiclo' : 'entEnviarFase'}('${a[1]}')">${a[2]}</button>` : '';
+  // Cada mensaje: lo que pasa y qué hacer. «Termina en 4 días y no hay ciclo
+  // siguiente» se parte en dos para que se lea de un vistazo.
+  const L = [], [pasa, ...hacer] = rhMay(escapeHtml(String(e.texto).replace(/^Al día · /, ''))).split(/ y (?=no )/);
+  if (fase && !ini) L.push(['Este ciclo no tiene fecha de inicio.', 'Ponla en «Editar ciclos».']);
+  else if (!va && ini && ini > hoy) L.push([`Este empieza el ${rhFecha(ini)}.`]);
+  else if (!va && ini && fin < hoy) L.push([`Este ya terminó, el ${rhFecha(fin)}.`, e.actual ? `El que va es ${escapeHtml(cicNombre(e.actual))}.` : '']);
+  if (pide || !e.actual) L.push([`${pasa}.`, hacer.length ? `${rhMay(hacer.join(' y '))}.` : '', boton]);
   // Aquí se construye: cumplimiento, si abrió la app y su semana están en
   // Seguimiento. Solo queda lo que cambia lo que vas a armar.
-  const sigue = _ent.subtab === 'rutinas' && fase ? [
-    hjDato('Después', va && e.siguiente ? `${escapeHtml(cicNombre(e.siguiente))}, desde el ${rhFecha(e.siguiente.fecha_inicio)}${e.siguiente.visible_cliente ? '.' : ' (sin enviar).'}` : va ? `Prepara el siguiente ciclo antes del ${rhFecha(fin)}.` : ''),
-    res ? hjDato('Ojo', rhOjo(res)) : ''].join('').trim() : '';
-  return `<section class="se-s" data-ent-ciclo>${hjCab('Su ciclo', '', '', `${elegir}${ini ? `<span class="se-g">Del ${rhFecha(ini)} al ${rhFecha(fin)}</span>` : ''}${nuevo}`)}
-    <div class="rh-av" ${pide ? 'data-aviso-ciclo-cliente' : ''}><p class="se-frase" data-hj-frase>${p.join(' ')}</p>${boton}</div>
-    ${sigue ? `<div class="rh-cic">${sigue}</div>` : ''}</section>`;
+  if (_ent.subtab === 'rutinas' && fase) {
+    const ig = _rhIguales(fase), oj = res ? rhOjo(res) : '';
+    if (va && e.siguiente && !pide) L.push([`Después sigue ${escapeHtml(cicNombre(e.siguiente))}, desde el ${rhFecha(e.siguiente.fecha_inicio)}.`, e.siguiente.visible_cliente ? 'Ya está enviado.' : 'Está sin enviar.']);
+    else if (va && !e.siguiente && !pide) L.push([`Termina el ${rhFecha(fin)}.`, 'Prepara el siguiente antes de ese día.']);
+    if (ig.length) L.push([`${rhLista(ig)} ${ig.length > 1 ? 'siguen' : 'sigue'} igual que en el ciclo anterior.`, `Revisa si ${ig.length > 1 ? 'las cambias' : 'la cambias'}.`]);
+    if (oj) { const k = oj.indexOf('. ') + 1; L.push([oj.slice(0, k), oj.slice(k + 1)]); }
+  }
+  const sem = va ? `, semana ${e.semana} de ${Number(fase.semanas) || 4}` : '';
+  return `<section class="se-s" data-ent-ciclo>${hjCab('Su ciclo', '', '', `${elegir}${ini ? `<span class="se-g">Del ${rhFecha(ini)} al ${rhFecha(fin)}${sem}</span>` : ''}${nuevo}`)}
+    ${hjMsj(L, `data-hj-frase ${pide ? 'data-aviso-ciclo-cliente' : ''}`)}</section>`;
 }
 const _rhIguales = (fase) => (!fase ? [] : (_ent.rutinasCache || []).filter(r => ((_ent.cicloComp || {})[r.id] || {}).igual).map(r => escapeHtml(r.nombre)));
 
@@ -219,14 +223,27 @@ function rhRutinaHTML(id) {
   const ejs = _rh.rut.ejs[r.id] || [], c = (_ent.cicloComp || {})[r.id], series = ejs.reduce((a, e) => a + (e.series || 0), 0);
   const esB = typeof entEsRespaldo === 'function' && entEsRespaldo(r), veces = _rh.prog && _rh.prog.id === _ent.clienteId ? (_rh.prog.hechas[r.id] || 0) : null;
   const datos = [esB ? 'Sin día fijo' : `Día ${r.dia_orden}${entDiasTexto(r) ? `, ${entDiasTexto(r)}` : ''}`, `${ejs.length} ${ejs.length === 1 ? 'ejercicio' : 'ejercicios'}`, series ? `${series} series` : '', r.duracion_estimada_min ? `${r.duracion_estimada_min} min` : '',
-    veces == null ? '' : veces ? `la ha hecho ${veces} ${veces === 1 ? 'vez' : 'veces'}` : 'todavía no la ha hecho'].filter(Boolean).join(' · ');
+    veces ? `la ha hecho ${veces} ${veces === 1 ? 'vez' : 'veces'}` : ''].filter(Boolean).join(', ');
   return `<div data-ent-rut-det="${r.id}"><div class="hj-t-h"><b>${escapeHtml(r.nombre)}</b>${typeof entEsBloque === 'function' && entEsBloque(r) ? hjTag('Bloque complementario', 'g', 'data-tag-bloque title="Va el mismo día que la fuerza, debajo de ella"') : ''}<span class="se-g">${datos}</span></div>
     ${typeof rpAvisoLista === 'function' ? rpAvisoLista(r) : ''}
     <div class="hj-ac"><button type="button" class="hj-b n" onclick="entAbrirConstructor('${r.id}')">Construir</button>
       <button type="button" class="hj-b" onclick="entCopiarRutinaA('${r.id}')" title="Copiar a otro cliente o fase">Copiar a otro cliente</button>${typeof rpBotonLista === 'function' ? rpBotonLista(r) : ''}
       <button type="button" class="hj-b" onclick="entBorrarRutina('${r.id}')">Borrar</button></div>
-    ${c && c.cambios.length ? hjDato('Qué cambió', c.cambios.map(t => `<div>${escapeHtml(t)}</div>`).join(''), 'data-cambios-ciclo') : ''}
+    ${rhMsjRutina(veces, c)}${rhCambiosHTML(c)}
     ${entResumenEjerciciosHTML(ejs, r)}</div>`;
+}
+// Lo que hay que saber de esta rutina antes de tocarla.
+function rhMsjRutina(veces, c) {
+  if (veces !== 0) return '';
+  const n = c ? c.cambios.filter(t => !/^− /.test(t)).length : 0;
+  return hjMsj([['Todavía no la ha hecho.', n ? `Le cambiaste ${n} ${n === 1 ? 'cosa' : 'cosas'} y no la ha probado.` : '']], 'data-msj-rutina');
+}
+// Qué cambió frente al ciclo anterior: lo que entró, lo que salió y lo que se
+// ajustó. Tres de cada uno; el resto, con «Ver los N».
+function rhCambiosHTML(c) {
+  if (!c || !c.cambios.length) return '';
+  const G = [['Entraron', 'v', c.cambios.filter(t => /^\+ /.test(t)).map(t => t.slice(2))], ['Salieron', 'r', c.cambios.filter(t => /^− /.test(t)).map(t => t.slice(2))], ['Ajustados', '', c.cambios.filter(t => !/^[+−] /.test(t))]].filter(g => g[2].length);
+  return `<div class="rh-cam" data-cambios-ciclo>${G.map(([t, k, xs]) => `<div data-cambio="${t}"><h5 class="${k}">${t} ${xs.length}</h5><ul>${xs.map((x, i) => `<li ${i > 2 ? 'hidden' : ''}>${escapeHtml(x)}</li>`).join('')}</ul>${xs.length > 3 ? `<button type="button" class="se-lk" onclick="this.previousElementSibling.querySelectorAll('li').forEach(e => e.hidden = false); this.remove()">Ver los ${xs.length}</button>` : ''}</div>`).join('')}</div>`;
 }
 function entEtiquetaCicloHTML(c) {
   if (!c) return '';

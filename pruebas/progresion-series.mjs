@@ -124,13 +124,13 @@ for (const [tag, w, h] of [['ancho', 1600, 1000], ['telefono', 390, 844]].filter
   await p.waitForTimeout(700);
   const nota = p.locator('#asi-contenido [data-asi-ej="e1"]').first();
   t = await nota.evaluate(e => e.textContent.replace(/\s+/g, ' '));
-  ok(`${tag} · constructor: últimas 3 veces, serie por serie, con promedio y la sugerencia`, await nota.locator('thead th').count() === 4 && await nota.locator('tbody tr').count() === 4 && /62,5 × 11▲/.test(t) && /57,5 × 9▼/.test(t) && /Prom\..*60 × 10,5/.test(t) && await nota.locator('.rounded-lg.border').count() === 1, t);
+  ok(`${tag} · constructor: últimas 3 veces, serie por serie, con promedio y la sugerencia`, await nota.locator('thead th').count() === 4 && await nota.locator('tbody tr').count() === 4 && /62,5 × 11▲/.test(t) && /57,5 × 9▼/.test(t) && /Prom\..*60 × 10,5/.test(t) && await nota.locator('.asi-ojo').count() === 1, t);
   await p.screenshot({ path: path.join(CAPTURAS, `progresion-constructor-${tag}.png`) });
   if (tag === 'ancho') {
     await p.waitForTimeout(3500); await p.locator('#asi-contenido details').first().screenshot({ path: path.join(CAPTURAS, 'progresion-nota.png') });
     // En la mesa de 4 columnas la nota cabe junto a su ejercicio, con la sugerencia a la vista.
     await p.getByRole('button', { name: /Mesa de trabajo/ }).first().click(); await p.waitForTimeout(1500);
-    const cajas = await p.evaluate(() => [...document.querySelectorAll('#m4-hist [data-m4-fila]')].map(e => { const c = e.getBoundingClientRect(), s = e.querySelector('.rounded-lg.border').getBoundingClientRect(), w = e.querySelector('.prg-w'); return [Math.round(c.bottom - s.bottom), w.scrollWidth - w.clientWidth]; }));
+    const cajas = await p.evaluate(() => [...document.querySelectorAll('#m4-hist [data-m4-fila]')].map(e => { const c = e.getBoundingClientRect(), s = e.querySelector('.asi-ojo').getBoundingClientRect(), w = e.querySelector('.prg-w'); return [Math.round(c.bottom - s.bottom), w.scrollWidth - w.clientWidth]; }));
     ok(`${tag} · mesa: la tabla y la sugerencia caben junto al ejercicio`, cajas.length === 4 && cajas.every(([a, b]) => a >= 0 && b <= 1), JSON.stringify(cajas));
     await p.screenshot({ path: path.join(CAPTURAS, 'progresion-mesa.png') });
     await p.getByRole('button', { name: /Salir de la mesa/ }).first().click(); await p.waitForTimeout(900);

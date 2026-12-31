@@ -238,7 +238,7 @@ ok('plan_del_cliente le cuenta al agente cuáles son bloques y cuáles opcionale
 const rutOp = await op.p.evaluate(() => { const T = window.TABLAS_FALSAS; return T.rutinas.find(r => r.cliente_id === 'c0' && T.rutina_ejercicios.some(x => x.rutina_id === r.id)).id; });
 await op.p.evaluate((id) => entAbrirConstructor(id), rutOp);
 await op.p.waitForSelector('#cons-gal-lista', { timeout: 15000 }); await op.p.waitForTimeout(900);
-ok('constructor: «+ Crear ejercicio» es un botón negro a la vista', await op.p.locator('[data-crear-ejercicio-rutina]').evaluate(el => el.classList.contains('btn-primary')));
+ok('constructor: «+ Crear ejercicio» está a la vista', /Crear ejercicio/.test(await op.p.locator('[data-crear-ejercicio-rutina]').innerText()));
 ok('sin buscar nada no sale la tarjeta de crear', (await op.p.locator('[data-crear-desde-busqueda]').count()) === 0);
 await op.p.locator('#cons-q').fill('wrist rocks'); await op.p.waitForTimeout(1200);
 ok('al buscar, al final de los resultados sale «¿No está aquí? Crear «wrist rocks»»', /¿No está aquí\? Crear «wrist rocks»/.test(await op.p.locator('[data-crear-desde-busqueda]').innerText().catch(() => '')));

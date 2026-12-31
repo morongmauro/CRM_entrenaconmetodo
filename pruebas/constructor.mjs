@@ -112,9 +112,9 @@ for (const [tag, ancho, alto] of [['ancho', 1600, 900], ['telefono', 390, 844]])
   await p.waitForTimeout(300);
   await marcar();
 
-  // 2. Galería de a 2 por fila.
+  // 2. Galería en lista: un ejercicio por línea, con su foto a la izquierda.
   const cajas = await p.locator('#cons-gal-lista .ent-gal').evaluateAll(cs => cs.slice(0, 3).map(c => c.getBoundingClientRect()).map(r => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) })));
-  ok(`${tag} · galería de a 2 por fila`, cajas[0].y === cajas[1].y && cajas[1].x > cajas[0].x && cajas[2].y > cajas[0].y, JSON.stringify(cajas));
+  ok(`${tag} · galería en lista (en el teléfono, de a 2)`, tag === 'telefono' ? cajas[0].y === cajas[1].y && cajas[2].y > cajas[0].y : cajas[0].x === cajas[1].x && cajas[1].y > cajas[0].y && cajas[2].y > cajas[1].y, JSON.stringify(cajas));
 
   // 3. Foto del video en cada fila de la rutina que tenga video.
   const fotos = await p.evaluate(() => ({ con: _ent.rutina.ejercicios.filter(x => x.ejercicios?.video_fuente === 'youtube').length, img: document.querySelectorAll('#cons-rutina .ent-fila img.ent-fila-foto').length }));
@@ -204,11 +204,12 @@ for (const [tag, ancho, alto] of [['ancho', 1600, 900], ['telefono', 390, 844]])
   await p.waitForTimeout(400);
   const l1 = await ids();
   ok(`${tag} · ↑ sube el ejercicio sin recargar`, l1[1] === l0[2] && l1[2] === l0[1] && await sigue());
-  await p.locator(`.ent-fila[data-re="${l0[0]}"] button:has-text("✕")`).click();
+  await p.locator(`.ent-fila[data-re="${l0[0]}"]`).hover(); await p.waitForTimeout(300);
+  await p.locator(`.ent-fila[data-re="${l0[0]}"] [data-quitar-re]`).click();
   await p.waitForTimeout(400);
   const l2 = await ids();
   const baseQ = await enBase();
-  ok(`${tag} · ✕ lo quita (también de la base) sin recargar`, !l2.includes(l0[0]) && !baseQ.some(x => x.id === l0[0]) && await sigue());
+  ok(`${tag} · «Quitar» lo quita (también de la base) sin recargar`, !l2.includes(l0[0]) && !baseQ.some(x => x.id === l0[0]) && await sigue());
   await p.locator('#cons-gal-lista .ent-gal button:has-text("+ Añadir")').first().click();
   await p.waitForTimeout(500);
   ok(`${tag} · «+ Añadir» lo pone al final sin recargar`, (await ids()).length === l2.length + 1 && await sigue());
