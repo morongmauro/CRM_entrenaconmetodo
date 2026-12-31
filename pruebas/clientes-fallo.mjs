@@ -68,7 +68,7 @@ const todos = async (p) => (await p.locator('[data-cp-filtro="todos"]').innerTex
   const { ctx, p, errores } = await abrir(1);
   await p.evaluate(() => navigate('equipo'));
   await p.locator('[data-cp-tabla]').waitFor({ timeout: 15000 });
-  ok('un fallo pasajero: se reintenta solo y salen los 3 clientes', /Todos · 3/.test(await todos(p)), await todos(p));
+  ok('un fallo pasajero: se reintenta solo y salen los 3 clientes', /Todos\s*3/.test(await todos(p)), await todos(p));
   ok('sin errores', errores.length === 0, errores.join(' | '));
   await ctx.close();
 }
@@ -84,7 +84,7 @@ const todos = async (p) => (await p.locator('[data-cp-filtro="todos"]').innerTex
   await p.evaluate(() => navigate('hoy')); await p.waitForTimeout(900);
   await p.evaluate(() => navigate('equipo'));
   await p.locator('[data-cp-tabla]').waitFor({ timeout: 15000 }); await p.waitForTimeout(600);
-  ok('vuelve la red: al volver a Equipo salen los 3 (antes quedaba en 0 hasta recargar)', /Todos · 3/.test(await todos(p)), await todos(p));
+  ok('vuelve la red: al volver a Equipo salen los 3 (antes quedaba en 0 hasta recargar)', /Todos\s*3/.test(await todos(p)), await todos(p));
   await p.screenshot({ path: path.join(CAPTURAS, 'clientes-fallo-despues.png') });
   ok('sin errores', errores.length === 0, errores.join(' | '));
   await ctx.close();
@@ -96,8 +96,8 @@ const todos = async (p) => (await p.locator('[data-cp-filtro="todos"]').innerTex
   await p.locator('[data-cp-fallo]').waitFor({ timeout: 15000 });
   await p.evaluate(() => { window.FALLAR_TABLA = {}; });
   await p.locator('[data-cp-fallo] button').click();
-  await p.waitForFunction(() => /Todos · 3/.test((document.querySelector('[data-cp-filtro="todos"]') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {});
-  ok('«Volver a intentar» trae los clientes', /Todos · 3/.test(await todos(p)), await todos(p));
+  await p.waitForFunction(() => /Todos\s*3/.test((document.querySelector('[data-cp-filtro="todos"]') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {});
+  ok('«Volver a intentar» trae los clientes', /Todos\s*3/.test(await todos(p)), await todos(p));
   await ctx.close();
 }
 await b.close(); servidor.close();
