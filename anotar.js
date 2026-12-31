@@ -293,12 +293,12 @@ window.anPintarSeguimiento = anPintarSeguimiento;
   fab.type = 'button'; fab.className = 'an-fab'; fab.dataset.anFab = '';
   fab.textContent = '+ Anotar';
   fab.addEventListener('click', () => anAbrir());
-  const poner = () => { if (document.getElementById('app-screen') && !document.querySelector('[data-an-fab]')) document.body.appendChild(fab); };
+  const poner = () => { if (document.getElementById('app-screen') && !document.querySelector('[data-an-fab]')) (document.querySelector('[data-em-der]') || document.body).appendChild(fab); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poner); else poner();
   const s = document.createElement('style');
   s.textContent = `
-  .an-fab{position:fixed;right:18px;bottom:22px;z-index:45;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;background:#F2C94C;color:#1F1F1F;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer}
-  #app-screen.hidden ~ .an-fab{display:none}
+  .an-fab{border:0;border-radius:999px;padding:0 17px;min-height:38px;font:inherit;font-size:14px;font-weight:700;background:#F2C94C;color:#1F1F1F;cursor:pointer;white-space:nowrap}
+  .an-fab:hover{background:#EDBF35}
   .an-resp{display:flex!important;align-items:center;gap:6px;font-size:13px!important;font-weight:600;margin-top:10px;color:#1F1F1F!important;text-transform:none!important;letter-spacing:0!important}
   .an-resp input{width:auto!important}
   .an-sep{font-size:12.5px;color:#6B6B70;margin:10px 0 6px}
@@ -313,7 +313,7 @@ window.anPintarSeguimiento = anPintarSeguimiento;
   .an-card{background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 1px 2px rgba(40,40,30,.04),0 8px 22px rgba(60,60,40,.06);margin-bottom:10px}
   .an-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
   .an-h b{font-size:16px}
-  .an-k{font-size:12px;font-weight:800;color:#8A8A8A;margin:10px 0 4px}
+  .an-k{font-size:12px;font-weight:800;color:#65676D;margin:10px 0 4px}
   .an-fila{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid #F1EEE8}
   .an-fila>div{flex:1;min-width:0;font-size:14px}
   .an-ico{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;font-weight:800;font-size:12px;flex:none}
@@ -324,20 +324,19 @@ window.anPintarSeguimiento = anPintarSeguimiento;
   .an-fijo button{border:0;background:#ECE9E1;border-radius:50%;width:20px;height:20px;cursor:pointer;color:#55565B;font-size:13px;line-height:1}
   .an-hist{margin-top:10px;font-size:13px}
   .an-hist summary{cursor:pointer;font-weight:700;color:#1F1F1F}
-  .an-hist summary span{font-weight:500;color:#8A8A8A;margin-left:4px}
-  .an-tr-mes{margin:12px 0 2px;font-size:12px;font-weight:700;color:#8A8A8A}
+  .an-hist summary span{font-weight:500;color:#65676D;margin-left:4px}
+  .an-tr-mes{margin:12px 0 2px;font-size:12px;font-weight:700;color:#65676D}
   .an-tr{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #F1EEE8}
   .an-tr:last-of-type{border-bottom:0}
   .an-tr-f{display:flex;flex-direction:column;line-height:1.3}
   .an-tr-f b{font-size:13px;color:#1F1F1F}
-  .an-tr-f span{font-size:12px;color:#8A8A8A}
+  .an-tr-f span{font-size:12px;color:#65676D}
   .an-tr-c{min-width:0}
   .an-tr-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
-  .an-tr-e{font-size:12px;color:#8A8A8A}
+  .an-tr-e{font-size:12px;color:#65676D}
   .an-tr-e.ok{color:#2F6B3C}
   .an-tr-t{font-size:14px;color:#1F1F1F;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
   .an-tr-mas{margin-top:8px}
-  .an-tag{display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:4px}
-  @media (max-width:760px){.an-fab{bottom:calc(84px + env(safe-area-inset-bottom, 0px));right:14px}}`;
+  .an-tag{display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:4px}`;
   document.head.appendChild(s);
 })();

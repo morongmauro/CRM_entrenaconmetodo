@@ -1198,8 +1198,8 @@ window.esPintar = async (c, lunes = null) => {
   const ciclo = document.querySelector('[data-seg-ciclo]');
   if (ciclo && S.fase) {
     const n = Math.floor((evtDia(S.fechas[0]) - evtDia(S.fase.fecha_inicio)) / 604800000) + 1;
-    const antes = ciclo.previousSibling && ciclo.previousSibling.textContent.trim() ? ' · ' : '';
-    ciclo.textContent = `${antes}${S.fase.nombre || 'Ciclo'} · semana ${Math.max(1, n)}${S.fase.semanas ? ` de ${S.fase.semanas}` : ''}`;
+    const antes = ciclo.previousSibling && ciclo.previousSibling.textContent.trim() ? ', ' : '';
+    ciclo.textContent = `${antes}${S.fase.nombre || 'Ciclo'}, semana ${Math.max(1, n)}${S.fase.semanas ? ` de ${S.fase.semanas}` : ''}`;
     ciclo.hidden = false;
   }
 };

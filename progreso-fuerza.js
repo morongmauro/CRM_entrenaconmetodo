@@ -249,9 +249,9 @@ const PF_CSS = `
 .pf-fila{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;font:inherit;font-size:12.5px;color:#3A3A3C;padding:3px 0;cursor:pointer;text-align:left}
 .pf-fila:hover{color:#1F1F1F}
 .pf-dato{border-radius:14px;background:#F6F7F9;padding:10px 12px}
-.pf-dato-t{font-size:11px;color:#8E8E93;font-weight:600}
+.pf-dato-t{font-size:11px;color:#65676D;font-weight:600}
 .pf-dato-v{font-size:17px;font-weight:800;color:#1F1F1F;letter-spacing:-.01em}
-.pf-dato-v span{font-size:12px;font-weight:700;color:#8E8E93}
+.pf-dato-v span{font-size:12px;font-weight:700;color:#65676D}
 [data-pf-patrones]{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 [data-pf-resumen]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pf-ley{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}

@@ -296,7 +296,7 @@ est.textContent = `.mj-c{width:100%;font:inherit;font-size:16px;line-height:1.4;
 .td-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .td-n input{width:18px;height:18px;flex:none;accent-color:#1F1F1F}
 .td-i{width:100%;min-width:0;font:inherit;font-size:15px;min-height:38px;padding:6px 10px;border:1px solid #E3DFD5;border-radius:10px;background:#fff;color:#1F1F1F}
-.td-f.on .td-i{border-color:#1F1F1F}.td-i::placeholder{color:#8A8F98}
+.td-f.on .td-i{border-color:#1F1F1F}.td-i::placeholder{color:#65676D}
 @media(max-width:640px){.td-f{grid-template-columns:minmax(0,1fr) 96px}.td-f [data-td-suyo]{grid-column:1/-1}}`;
 document.head.appendChild(est);
 

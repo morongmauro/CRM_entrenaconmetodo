@@ -32,7 +32,7 @@ html body.estilo-p #view #seg-semana.es-sem:has(> .se:not(.se-no)) { background:
 .se-tit { display: block; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; color: #1F1F1F; max-width: 24ch; max-width: min(100%, 34ch); }
 .se-tit b { font-weight: 800; }
 .se-tit:has(> .se-oc)::after { content: '.'; }
-.se-tit2 { color: #7D5F00; }
+.se-tit2 { color: #A8460B; font-size: 17px; line-height: 1.35; font-weight: 600; letter-spacing: 0; margin-bottom: 2px; }
 .se-oc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .se-resto { display: block; margin-top: 8px; font-size: 16.5px; color: #55534E; }
 .se-resto::first-letter { text-transform: uppercase; }

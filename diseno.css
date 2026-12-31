@@ -254,7 +254,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, select:foc
 .vg-vid { position: relative; aspect-ratio: 16 / 9; background: #000; display: grid; place-items: center; }
 .vg-vid iframe, .vg-vid video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
 .vg-nada { color: #cfcdc6; font: 600 13px Figtree, system-ui, sans-serif; }
-.ent-mini-nada { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #8A8F98; }
+.ent-mini-nada { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #65676D; }
 .cx-op .ent-mini-prev { width: 100%; max-width: 200px; margin-bottom: 4px; }
 .rut-op > .ent-mini-prev + div { flex: 1 1 auto; }
 .rut-op-sale { display: flex; align-items: center; gap: 10px; }
@@ -277,12 +277,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, select:foc
 .cc-msg { max-width:86%; padding:10px 12px; border-radius:14px; font-size:14px; color:#1F1F1F; line-height:1.4; }
 .cc-msg-coach { align-self:flex-start; background:#EAF1FB; }
 .cc-msg-cliente { align-self:flex-end; background:#F1F0EC; }
-.cc-meta { font-size:11.5px; color:#8E8E93; margin-top:4px; }
+.cc-meta { font-size:11.5px; color:#65676D; margin-top:4px; }
 .cc-leido { color:#46965A; font-weight:650; }
 .cc-tag { display:inline-block; font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; border-radius:999px; padding:2px 8px; margin-right:4px; vertical-align:1px; }
 .cc-tag-siempre { background:#3C7BD6; color:#fff; }
 .cc-tag-puntual { background:#fff; color:#2F68C0; }
-.cc-quitar { border:none; background:none; padding:0; font:inherit; color:#8E8E93; text-decoration:underline; cursor:pointer; }
+.cc-quitar { border:none; background:none; padding:0; font:inherit; color:#65676D; text-decoration:underline; cursor:pointer; }
 
 /* ── «No le sirve» (no-sirve.js) ─────────────────────────────────────── */
 .ns-btn { position:relative; background:#F6F0EE; color:#9A3B2E; font-weight:650; border-radius:999px; }
@@ -440,7 +440,7 @@ span.seg-check-ok { cursor: default; }
 .ent-chip-rutina.ent-chip-paso, .ent-chip-rutina.ent-chip-paso.ent-chip-sugerida { background: transparent; color: #9A9790; font-weight: 600; box-shadow: none; outline: 1px dashed #D6D2C8; outline-offset: -1px; }
 .ent-chip-del, .ent-chip-a { flex: none; white-space: nowrap; }
 .ent-chip-del { color: #F2C94C; font-weight: 700; }
-.ent-chip-a { color: #8A8780; font-weight: 700; }
+.ent-chip-a { color: #65676D; font-weight: 700; }
 .ent-chip-suelta.ent-chip-hecha.ent-chip-repe { background: #fff; color: #1F1F1F; box-shadow: inset 0 0 0 1.5px #1F1F1F; }
 .ent-chip-repe .ent-chip-del { color: #8A6A12; }
 .ent-chip-rutina.ent-chip-sugerida { background: #fff; outline: 1.5px dashed #C9C7C0; outline-offset: -1.5px; }

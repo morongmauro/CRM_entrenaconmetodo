@@ -25,7 +25,7 @@ const _tb = { per: { nut: 'sem', ent: 'sem' }, orden: {}, filas: {}, cols: {}, d
 const TB_PER = [['sem', 'Esta semana'], ['pas', 'Semana pasada'], ['30', 'Últimos 30 días']];
 // Entrenamiento muestra las dos semanas a la vez.
 const TB_PER_ENT = [['sem', 'Esta semana y la pasada'], ['30', 'Últimos 30 días']];
-const TB_TONO = { verde: ['#E4F1E7', '#2F7F45'], amarillo: ['#FDEFD9', '#9A5B12'], rojo: ['#FBE3DE', '#B2402B'], gris: ['#F1EEE8', '#6B6F76'], blanco: ['transparent', '#1F1F1F'] };
+const TB_TONO = { verde: ['#E4F1E7', '#2F7F45'], amarillo: ['#FDEFD9', '#9A5B12'], rojo: ['#FBE3DE', '#B2402B'], gris: ['transparent', '#5F6167'], blanco: ['transparent', '#1F1F1F'] };
 const tbEsc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s == null ? '' : s));
 const tbNum = (x, d = 0) => (x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('es-CO', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
 const tbHace = (f) => { if (!f) return null; return Math.round((Date.parse(fmt.hoy() + 'T12:00:00Z') - Date.parse(String(f).slice(0, 10) + 'T12:00:00Z')) / 864e5); };
@@ -415,7 +415,7 @@ routes.composicion = async () => {
   .tb-wrap{background:#fff;border:1px solid #ECE9E2;border-radius:16px;overflow:auto}
   .tb-t{width:100%;border-collapse:collapse;min-width:900px}
   .tb-t th{position:sticky;top:0;background:#FAF9F6;text-align:left;font-size:12.5px;font-weight:700;color:#55565B;padding:10px 8px;border-bottom:1px solid #ECE9E2;white-space:nowrap}
-  .tb-t th small{display:block;font-size:11px;font-weight:500;color:#9A9A9A}
+  .tb-t th small{display:block;font-size:11px;font-weight:500;color:#65676D}
   .tb-t th.tb-ord{cursor:pointer}
   .tb-t th.tb-ord:hover,.tb-t th.on{color:#1F1F1F}
   .tb-t td{padding:6px 8px;border-bottom:1px solid #F1EEE8;vertical-align:middle}
@@ -425,24 +425,24 @@ routes.composicion = async () => {
   .tb-meta{display:flex;align-items:center;gap:8px}.tb-meta .tb-c{min-width:150px}.tb-meta .tb-c small{white-space:normal}
   .tb-c{border-radius:10px;padding:6px 9px;min-width:84px;display:flex;flex-direction:column;line-height:1.2}
   .tb-c b{font-size:14.5px}
-  .tb-c small{font-size:11px;opacity:.85;white-space:nowrap}
+  .tb-c small{font-size:12.5px;white-space:nowrap}
   [data-tb-tabla="ent"] td:nth-child(4) .tb-c small{white-space:normal}
   .tb-cli{display:flex;align-items:center;gap:10px;min-width:170px}
   .tb-cli b{display:block;font-size:14px;color:#1F1F1F}
-  .tb-cli small{display:block;font-size:11.5px;color:#8A8F98;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb-cli small{display:block;font-size:13px;color:#65676D;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb-tx b{display:block;font-size:13.5px}
-  .tb-tx small{display:block;font-size:11.5px;color:#8A8F98}
+  .tb-tx small{display:block;font-size:11.5px;color:#65676D}
   .tb-rut-otras{margin-top:6px;display:flex;flex-direction:column;gap:3px}
   .tb-rut-o{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#55565B}
   .tb-rut-o i{font-style:normal;font-weight:700}
-  .tb-rut-rojo{color:#B2402B}.tb-rut-amarillo{color:#9A5B12}.tb-rut-verde{color:#2F6B3C}.tb-rut-gris{color:#8A8F98;font-weight:500!important}
+  .tb-rut-rojo{color:#B2402B}.tb-rut-amarillo{color:#9A5B12}.tb-rut-verde{color:#2F6B3C}.tb-rut-gris{color:#65676D;font-weight:500!important}
   .tb-ir{margin-top:6px;border:1px solid #E2DFD8;background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;color:#1F1F1F;cursor:pointer}
   .tb-ir:hover{background:#F3F1EB}
-  .tb-vacio{text-align:center;color:#8A8F98;padding:24px!important}
+  .tb-vacio{text-align:center;color:#65676D;padding:24px!important}
   .tb-pie{font-size:13px;color:#7A7A7A;margin:12px 0 18px;line-height:1.5;max-width:900px}
   .tb-pie p{margin:0 0 4px}.tb-pie .tb-res{font-size:14px;color:#55565B}.tb-pie .tb-res b{color:#1F1F1F}
   .tb-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-  .tb-chip b{font-weight:800;margin-left:6px}.tb-chip.active b{color:inherit!important}.tb-chip.cero{color:#8A8F98}
+  .tb-chip b{font-weight:800;margin-left:6px}.tb-chip.active b{color:inherit!important}.tb-chip.cero{color:#65676D}
   .tb-raya{width:1px;height:22px;background:#DAD6CC;margin:0 4px}
   @media (max-width:760px){.tb-filtros,.tb-linea{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.tb-linea .tb-filtros{overflow:visible}.tb-filtros>*,.tb-linea>*{flex:none}}`;
   document.head.appendChild(s);
@@ -519,7 +519,7 @@ document.addEventListener('click', (e) => {
   const s = document.createElement('style');
   s.textContent = `
   .st-embed{margin-top:18px}
-  .st-embed-h{font-size:12px;font-weight:800;color:#8A8F98;text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px 2px}
+  .st-embed-h{font-size:12px;font-weight:800;color:#65676D;text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px 2px}
   /* Dentro de Seguimiento ya se sabe quién es: sin su selector ni el atajo a Seguimiento. */
   [data-st-embed] select[onchange^="nutElegirCliente"],[data-st-embed] select[onchange^="compElegirCliente"],
   [data-st-embed] [data-comp-ver-equipo],[data-st-embed] .es-franja{display:none!important}

@@ -258,11 +258,26 @@ html body.estilo-p .em-nav-grupo { font-size: 12.5px !important; }
 body.estilo-p .em-side .nav-item { font-size: 15.5px !important; }
 body.estilo-p .em-side .em-grp, body.estilo-p .em-side [class*="grupo"] { font-size: 12.5px !important; }
 /* ── Seguimiento: el cliente en UNA sola barra (antes, dos tarjetas de lado a lado) ── */
-body.estilo-p .se-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
-body.estilo-p .se-top .st-sel { flex: 0 1 auto; min-width: 340px; }
-body.estilo-p .se-top .st-sel-btn { width: auto; min-width: 340px; }
-body.estilo-p .se-top .st-sel-t b { font-size: 19px !important; font-weight: 800; }
+body.estilo-p .se-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+#view:has(.se-top) > .flex:first-child { display: none; }
+body.modo-movil #view:has([data-seg-movil="lista"]) > .flex:first-child { display: flex; }
+body.estilo-p .se-top .st-sel { flex: 0 1 auto; min-width: 0; }
+body.estilo-p .se-top .st-sel-btn { width: auto; }
+body.estilo-p .se-top .st-sel-t b { font-size: 17px !important; font-weight: 700; }
 body.estilo-p .se-top .st-sel-t small { display: none; }
+html body.estilo-p #view .se-top .st-sel-t .seg-cab-s { font-size: 14px !important; color: #5B5B57 !important; margin: 0; }
+html body.estilo-p #view .se-top .seg-cab-btns { margin-left: auto; align-items: center; }
+html body.estilo-p #view .st-tabs-r { align-items: center; gap: 4px 14px; }
+html body.estilo-p #view .st-tabs-r .st-tl { border: 0 !important; background: none !important; box-shadow: none !important; padding: 8px 2px !important; color: #2F6CC4 !important; font-size: 14px !important; font-weight: 600 !important; min-height: 0; }
+html body.estilo-p #view .st-tabs-r .st-tl:hover { text-decoration: underline; text-underline-offset: 4px; }
+.seg-mesa .st-tabs-r [data-seg-controles], .seg-mesa .se-top-h { display: none; }
+/* Teléfono: el título con «‹ Clientes» al lado, las pestañas en una línea que se
+   desliza y los enlaces en la siguiente. */
+html body.estilo-p.modo-movil #view .st-tabs-l { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; max-width: 100%; gap: 20px; }
+html body.estilo-p.modo-movil #view .st-tabs-l::-webkit-scrollbar { display: none; }
+html body.estilo-p.modo-movil #view .st-tab { flex: none; }
+html body.estilo-p.modo-movil #view .st-tabs-r { flex-wrap: nowrap; width: 100%; }
+html body.estilo-p.modo-movil #view .st-tabs-r .st-sig { margin-left: auto; }
 body.estilo-p .se-top .st-sel-pan { min-width: 420px; }
 body.estilo-p .se-top .seg-cab { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; flex: 1 1 auto; width: auto; gap: 8px 20px; }
 body.estilo-p .se-top .seg-cab > :not(.seg-cab-txt):not(.seg-cab-btns), body.estilo-p .se-top .seg-cab-n { display: none !important; }

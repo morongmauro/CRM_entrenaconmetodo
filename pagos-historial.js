@@ -97,7 +97,7 @@ window.verHistorialAviso = async (clienteId) => {
   .ah-lista{max-height:52vh;overflow-y:auto}
   .ah-ev{display:grid;grid-template-columns:92px 14px 1fr;gap:10px;align-items:start;padding:9px 0;border-top:1px solid #F1EEE8}
   .ah-ev i{width:11px;height:11px;border-radius:50%;margin-top:4px}
-  .ah-f{line-height:1.3}.ah-f b{display:block;font-size:13px;color:#1F1F1F}.ah-f span{font-size:12px;color:#8A8F98}
-  .ah-t{font-size:14px;color:#1F1F1F}.ah-s{font-size:12px;color:#8A8F98;margin-top:1px}`;
+  .ah-f{line-height:1.3}.ah-f b{display:block;font-size:13px;color:#1F1F1F}.ah-f span{font-size:12px;color:#65676D}
+  .ah-t{font-size:14px;color:#1F1F1F}.ah-s{font-size:12px;color:#65676D;margin-top:1px}`;
   document.head.appendChild(s);
 })();

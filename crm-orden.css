@@ -129,14 +129,14 @@ body.crm-orden #view .bg-gradient-to-br.from-slate-900.to-slate-700 .text-3xl { 
 .ent-leyenda-aus { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; background: repeating-linear-gradient(135deg, rgba(60,123,214,.35) 0 3px, rgba(60,123,214,.08) 3px 6px); }
 
 .ent-chip.ent-chip-corte-viejo { color: #9A9AA0 !important; font-weight: 600; }
-.pz-corte { display: flex; flex-direction: column; font-size: 11px; line-height: 1.3; color: #8A8F98; margin-top: 3px; white-space: nowrap; }
+.pz-corte { display: flex; flex-direction: column; font-size: 11px; line-height: 1.3; color: #65676D; margin-top: 3px; white-space: nowrap; }
 .pz-corte s { color: #B0B3B9; }
 .pz-corte b { color: #C9672B; font-weight: 700; }
 .pz-pausa-ir { display: block; font-size: 11px; color: #C9672B; font-weight: 700; margin-top: 3px; cursor: pointer; text-decoration: underline; }
 body.crm-orden select.status-pill.pay-estado { padding: 3px 26px 3px 10px !important; background-position: right 9px center !important; max-width: none !important; }
 /* No genera pagos: en la tabla, con una raya de punta a punta. */
 .pay-table td.pay-cell.pay-nopaga { background: linear-gradient(#A9A6A0, #A9A6A0) center / 100% 2px no-repeat, #FAF9F6 !important; color: transparent; }
-body .pay-table tr.pay-row-nopaga td.name-cell a { color: #8A8F98 !important; }
+body .pay-table tr.pay-row-nopaga td.name-cell a { color: #65676D !important; }
 .pay-table tr.pay-row-nopaga .total-cell { color: #B0B3B9; }
 .pay-nopaga-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #5F6670; background: #F0EEE8; border-radius: 99px; padding: 1px 8px; }
 
@@ -148,6 +148,6 @@ body .pay-table tr.pay-row-nopaga td.name-cell a { color: #8A8F98 !important; }
 .ent-chip-tarde { display: block; font-size: 10.5px; font-weight: 700; color: #C9672B; margin-top: 1px; white-space: normal; }
 .ent-chip-hecha .ent-chip-tarde { color: #F2C94C; }
 /* La rutina que el cliente quitó de ese día. */
-.ent-chip.ent-chip-quitada { color: #8A8F98; background: #F3F1EB; font-weight: 600; text-decoration: none; }
+.ent-chip.ent-chip-quitada { color: #65676D; background: #F3F1EB; font-weight: 600; text-decoration: none; }
 .ent-chip:has(.ent-chip-tarde) { flex-wrap: wrap; }
 .ent-chip .ent-chip-tarde { flex-basis: 100%; }

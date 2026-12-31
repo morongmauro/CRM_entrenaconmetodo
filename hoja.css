@@ -193,14 +193,14 @@ html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31
 .cic-l{margin-top:0}
 .hj-b[data-ent-tab=ciclos] i{font-style:normal;font-weight:700;color:#8A5A00;margin-left:3px}
 .cic-f0{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(31,31,31,.06);border-radius:12px;padding:3px;margin:12px 0 10px}
-.cic-f0 button{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#5A5A5F;padding:7px 13px;border-radius:9px;cursor:pointer}.cic-f0 button i{font-style:normal;color:#8A8780;margin-left:3px}.cic-f0 button[aria-pressed=true]{background:#fff;color:#1F1F1F;font-weight:700;box-shadow:0 1px 3px rgba(31,31,31,.14)}
+.cic-f0 button{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#5A5A5F;padding:7px 13px;border-radius:9px;cursor:pointer}.cic-f0 button i{font-style:normal;color:#65676D;margin-left:3px}.cic-f0 button[aria-pressed=true]{background:#fff;color:#1F1F1F;font-weight:700;box-shadow:0 1px 3px rgba(31,31,31,.14)}
 .cic-h{display:grid;grid-template-columns:118px minmax(170px,1.2fr) minmax(170px,1.1fr) minmax(150px,.8fr) 176px;gap:18px;padding-right:188px;border-bottom:1px solid rgba(31,31,31,.16)}
 .cic-h button{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:#5A5A5F;text-align:left;padding:8px 0;cursor:pointer;white-space:nowrap}.cic-h button i{font-style:normal;margin-left:5px;color:#B5B1A9}.cic-h button:hover,.cic-h button[aria-pressed=true]{color:#1F1F1F}.cic-h button[aria-pressed=true]{font-weight:700}.cic-h button[aria-pressed=true] i{color:#1F1F1F}
 .cic-r{display:flex;align-items:center;gap:14px;border-top:1px solid rgba(31,31,31,.08)}.cic-r:first-child{border-top:0}
 .cic-ab{flex:1;min-width:0;display:grid;grid-template-columns:118px minmax(170px,1.2fr) minmax(170px,1.1fr) minmax(150px,.8fr) 176px;align-items:center;gap:18px;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:13px 8px;margin-left:-8px;border-radius:12px;cursor:pointer}.cic-ab:hover{background:rgba(31,31,31,.035)}
 .cic-ab small{display:block;font-size:14px;color:#5A5A5F;line-height:1.3}
 .cic-n b{display:block;font-size:30px;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.cic-n b.t{font-size:24px;line-height:30px}.cic-n small{margin-top:3px}
-.cic-r.r .cic-n b{color:#B2402B}.cic-r.n .cic-n b{color:#9A5A00}.cic-r.g .cic-n b{color:#8A8780}
+.cic-r.r .cic-n b{color:#B2402B}.cic-r.n .cic-n b{color:#9A5A00}.cic-r.g .cic-n b{color:#65676D}
 .cic-q{min-width:0}.cic-q b{display:block;font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cic-b i{display:block;height:7px;border-radius:7px;background:rgba(31,31,31,.08);overflow:hidden;margin-bottom:6px}.cic-b u{display:block;height:100%;border-radius:7px;background:#5F6670}
 .cic-r.r .cic-b u{background:#D9483B}.cic-r.n .cic-b u{background:#E8A317}
@@ -214,8 +214,7 @@ html body.estilo-p #view .rh-cont>.card+.card{border-top:1px solid rgba(31,31,31
 @media (max-width:1000px){.rh-sus>.hj-dos{grid-template-columns:minmax(0,1fr)}}
 
 /* Teléfono: los botones flotantes no tapan las opciones de una ventana abierta. */
-@media (max-width:640px){ body:has(#modal:not(.hidden)) .ag-fab{ display:none !important } }
-@media (max-width:640px){ #view{ padding-bottom:130px !important } }
+@media (max-width:640px){ #view{ padding-bottom:96px !important } }
 
 /* ── Pagos ── */
 .pg-res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 34px;align-items:center;max-width:1120px}
@@ -296,7 +295,6 @@ html body.estilo-p #view .ca .ca-ver>summary{color:#2F6CC4!important}.ca-ver>sum
 .ca .ca-pie{margin-top:13px;color:#55534E;font-size:14.5px}
 @media (max-width:760px){.ca-f{grid-template-columns:minmax(0,1fr)}}
 /* En el teléfono «Volver a…» se tapaba con «Agente»: ahí dice solo «Atrás». */
-.at-corto{display:none}@media (max-width:760px){.at-largo{display:none}.at-corto{display:inline}}
 
 /* ── Ventana de detalle de las tablas (ventana-info.js) ── */
 .vi-celda{border-radius:12px;outline:0;transition:box-shadow .15s}
@@ -334,7 +332,7 @@ body.estilo-p #modal-box [data-ficha] .text-xs,body.estilo-p #modal-box [data-cl
 body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) label{text-transform:none!important;letter-spacing:0!important;font-size:14px!important;font-weight:600!important;color:#454B54!important;margin-bottom:5px}
 body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(input:not([type=checkbox]):not([type=hidden]),select,textarea){min-height:44px;padding:9px 14px!important;border:1px solid #D9D5CA!important;border-radius:12px!important;background-color:#fff!important;font-size:16px!important;color:#1F1F1F!important;box-shadow:none!important}
 body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(input,select,textarea):focus{border-color:#1F1F1F!important;outline:0}
-body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) ::placeholder{color:#8A8F98!important}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) ::placeholder{color:#65676D!important}
 body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip) input{display:none!important}
 body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip)>span{border:1px solid #D9D5CA;border-radius:999px;background:#fff;color:#1F1F1F;font-size:15px;padding:8px 14px}
 body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip) input:checked+span,body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip) input:checked+span:hover{background:#1F1F1F;border-color:#1F1F1F;color:#fff}
@@ -501,3 +499,34 @@ body.estilo-p .hj-msj[data-aviso-ciclo-cliente]{padding:2px 0 2px 18px!important
 /* «¿Solo este día o todos?»: dos opciones de dos líneas, sin apretar el texto. */
 body.estilo-p [data-fz-alcance] .btn{height:auto!important;min-height:0!important;padding:12px 18px!important;border-radius:16px!important;line-height:1.35!important;white-space:normal!important;font-size:16px!important}
 body.estilo-p [data-fz-alcance] .btn .text-xs{font-size:14.5px!important;font-weight:500}
+/* ── Letra gris que se lea ── */
+html body.estilo-p #view .text-slate-400{color:#65676D!important}
+/* ── Toques en el teléfono: un cliente por renglón ── */
+.tq-ab{display:none}
+@media (max-width:640px){
+body.modo-movil .tq-t tr[data-tq-cliente]{position:relative}
+body.modo-movil .tq-t .tq-ab{display:block;position:absolute;right:-6px;top:6px;width:48px;height:48px;border:0;background:none;cursor:pointer;z-index:3}
+body.modo-movil .tq-t .tq-ab::after{content:'';position:absolute;left:18px;top:16px;width:10px;height:10px;border:solid #1F1F1F;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .18s}
+body.modo-movil .tq-t tr.ab .tq-ab::after{transform:translateY(5px) rotate(-135deg)}
+html body.estilo-p.modo-movil #view .hj .tq-t tr[data-tq-cliente]:not(.ab)>td:not(.tq-c1){display:none!important}
+html body.estilo-p.modo-movil #view .hj .tq-t tr[data-tq-cliente]:not(.ab)>.tq-c1>:not(.tq-nom,.tq-ab,[data-tq="estado"],[data-tq-nuevo]){display:none!important}
+html body.estilo-p.modo-movil #view .hj .tq-t tr[data-tq-cliente]:not(.ab){padding:10px 0!important;cursor:pointer}
+html body.estilo-p.modo-movil #view .hj .tq-t tr[data-tq-cliente]:not(.ab)>.tq-c1{padding:0 44px 0 0!important}
+body.modo-movil .tq-t td:nth-child(n+2)::before{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){.tq-ab::after{transition:none!important}}
+/* ── Seguimiento: dos renglones también en pantallas medianas ── */
+.st-sel-l{display:flex;align-items:center;gap:8px;min-width:0}
+@media (min-width:1240px){html body.estilo-p:not(.modo-movil,.seg-mesa-on) #view .se-top{flex-wrap:nowrap}html body.estilo-p:not(.modo-movil) #view .se-top .seg-cab{flex:1 0 auto}html body.estilo-p #view .se-top .seg-cab-btns{flex-wrap:nowrap}.se-top .st-sel-t .seg-cab-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:1560px){html body.estilo-p #view .se-top h2.text-2xl{font-size:28px!important}}
+html body.estilo-p:not(.modo-movil,.seg-mesa-on) #view .st-tabs{top:58px}
+body.modo-movil .st-tabs{display:contents}
+html body.estilo-p.modo-movil #view .st-tabs-l{position:sticky;top:55px;z-index:20;background:var(--o-fondo,#F7F6F2)!important}
+html body.estilo-p.modo-movil #view .st-tabs-r{margin-top:4px}
+html body.estilo-p #view .se-tit.se-tit2{font-size:17px!important;max-width:none}
+body.modo-movil #view>.flex:first-child>.seg-volver{width:auto;padding:8px 0 8px 12px;color:#2F6CC4}
+body.modo-movil #view:has([data-seg-movil="lista"])>.flex:first-child>.seg-volver{display:none}
+body.modo-movil .seg-cab .w-14{width:44px;height:44px;font-size:16px}
+body.modo-movil #seg-buscar{padding-left:44px!important}
+html body.estilo-p #app-screen>header.glass{background:rgba(244,242,237,.96)!important}
+@media (min-width:1240px) and (max-width:1400px){html body.estilo-p:not(.modo-movil) #view .st-tabs{flex-wrap:nowrap}html body.estilo-p:not(.modo-movil) #view .st-tabs-l{gap:14px;flex-wrap:nowrap}html body.estilo-p:not(.modo-movil) #view .st-tabs-r{gap:4px 10px;flex-wrap:nowrap}}

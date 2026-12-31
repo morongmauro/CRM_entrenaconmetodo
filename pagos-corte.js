@@ -126,7 +126,7 @@ window.pcGuardar = async () => {
   .pc-dia{display:inline-flex;align-items:center;gap:5px;border:1px solid #D9D6CE !important;background:#fff !important;border-radius:999px !important;padding:4px 11px !important;font:inherit;font-weight:700;color:#1F1F1F;cursor:pointer;white-space:nowrap}
   td[data-pagos-dia]{padding:8px 10px !important}
   .pc-dia:hover{border-color:#1F1F1F !important;background:#F7F6F2 !important}
-  .pc-dia svg{width:12px;height:12px;color:#8A8F98;flex:none}
+  .pc-dia svg{width:12px;height:12px;color:#65676D;flex:none}
   .pc-hoy{font-size:14.5px;color:#55534E;margin-bottom:12px}.pc-hoy b{color:#1F1F1F}
   .pc-campo{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600;color:#6E6E73}
   .pc-campo input{height:44px;border:1px solid #D9D6CE;border-radius:12px;padding:0 12px !important;font-size:16px;color:#1F1F1F;background:#fff}

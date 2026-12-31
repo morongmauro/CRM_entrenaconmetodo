@@ -1,8 +1,8 @@
 // ── «‹ Atrás»: volver a donde estabas ──────────────────────────────────────
 // Cada vez que cambias de sección, o entras a algo dentro de ella (un cliente
 // en Entrenamiento, su rutina, una pestaña de Composición, Seguimiento de un
-// cliente), se guarda dónde estabas. El botón «‹ Atrás» (abajo, junto a
-// «+ Anotar») te devuelve ahí, con el scroll donde lo dejaste, y dice a
+// cliente), se guarda dónde estabas. El botón «‹ Volver a…» (arriba, al
+// lado de la marca) te devuelve ahí, con el scroll donde lo dejaste, y dice a
 // dónde vuelves. También funciona el «atrás» del navegador o del teléfono.
 // Va al final de todos los scripts: envuelve rerenderView (app.js) y lee el
 // estado de cada sección.
@@ -43,9 +43,9 @@
     if (!s) return;
     const n = nombreDe(s.vista);
     const dentro = s.vista === ult?.vista;
-    btn.innerHTML = `<span aria-hidden="true">‹</span> ${dentro ? 'Atrás' : n ? `<span class="at-largo">Volver a ${n}</span><span class="at-corto">Atrás</span>` : 'Atrás'}`;
+    btn.innerHTML = `<span aria-hidden="true">‹</span> <span class="at-t">${dentro || !n ? 'Atrás' : `Volver a ${n}`}</span>`;
   };
-  const montar = () => { if (!document.querySelector('[data-crm-atras]')) document.body.appendChild(btn); pintar(); };
+  const montar = () => { if (!document.querySelector('[data-crm-atras]')) { const m = document.querySelector('.em-topbar > .em-brand'); if (m) m.after(btn); else document.body.appendChild(btn); } pintar(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
 
   const orig = window.rerenderView;
@@ -102,11 +102,24 @@
   const css = document.createElement('style');
   css.textContent = `
   html,body{overscroll-behavior-x:none}
-  .crm-atras{position:fixed;right:140px;bottom:22px;z-index:35;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;background:#1F1F1F;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.crm-atras{border:0;background:none;padding:6px 8px;margin:0 auto 0 14px;font:inherit;font-size:15px;font-weight:700;color:#2F6CC4;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .crm-atras[hidden]{display:none}
-  .crm-atras>span[aria-hidden]{font-size:20px;line-height:1;margin-top:-2px}
-  .crm-atras:hover{background:#000}
-  #app-screen.hidden ~ .crm-atras{display:none}
-  @media (max-width:760px){.crm-atras{right:auto;left:14px;bottom:calc(84px + env(safe-area-inset-bottom, 0px))}}`;
+  .crm-atras>span[aria-hidden]{font-size:22px;line-height:1;margin-top:-3px}
+  .crm-atras:hover{text-decoration:underline;text-underline-offset:4px}
+  .em-der{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .crm-atras:not([hidden])~.em-der{margin-left:0}
+  /* En el teléfono: solo la flecha y el símbolo; la barra se queda arriba. */
+  @media (max-width:760px){.crm-atras{order:-1;margin:0;padding:4px 10px 4px 2px;min-height:40px;min-width:32px}.crm-atras>span[aria-hidden]{font-size:30px}.at-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.em-topbar{gap:8px}}
+  body.modo-movil #app-screen>header{position:sticky;top:0;z-index:30}
+  body.modo-movil .em-brand-text{display:none}
+  body.modo-movil .em-der>button{padding:0 14px;min-height:40px}
+  /* Tableta: la barra y, pegadas debajo, las secciones. */
+  @media (max-width:1023px){body:not(.modo-movil) #app-screen>header{position:sticky;top:0;z-index:30}body:not(.modo-movil) .em-side{top:var(--alto-barra,60px)}}
+  /* En las mesas de trabajo, los dos botones se quedan arriba a la derecha. */
+  body:is(.seg-mesa-on,.ent-mesa-on) #app-screen>header{position:fixed!important;left:auto;right:0;top:0;width:auto;z-index:36!important;background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  body:is(.seg-mesa-on,.ent-mesa-on) :is(.em-brand,#logout-btn,.crm-atras){display:none!important}
+  body.seg-mesa-on .seg-mesa-bar{padding-right:250px}
+  body:is(.seg-mesa-on,.ent-mesa-on) #app-screen>header{pointer-events:none}body:is(.seg-mesa-on,.ent-mesa-on) .em-der{pointer-events:auto}
+  @media (min-width:761px){body.ent-mesa-on .ent-mesa #cons-cab{padding-right:236px}}`;
   document.head.appendChild(css);
 })();

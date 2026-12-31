@@ -137,7 +137,8 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-buscar-borrar]').click();
   ok(`${tag} · la × borra la búsqueda y vuelven todos`, (await vis()).length > 3 && (await p.locator('[data-tq-buscar]').inputValue()) === '');
   // Todo lo de un cliente está en su fila.
-  const det = (c) => detalleDe(p, c);
+  // En el teléfono cada cliente llega cerrado: el primer toque lo abre (y solo eso).
+  const det = async (c) => { const tr = p.locator(`tr[data-tq-cliente="${c}"]`); if (tag === 'telefono' && await tr.count() && !(await tr.evaluate(e => e.classList.contains('ab')))) { await tr.locator('.tq-nom').first().click(); await p.waitForTimeout(150); if (await p.locator('.modal-content:visible').count()) ok(`${tag} · el primer toque solo abre la fila`, false); } return detalleDe(p, c); };
   const celda = async (c, k) => (await (await det(c)).locator(`[data-tq="${k}"]`).innerText()).trim();
   ok(`${tag} · Sofía: seguimiento semanal hecho`, /^Hecho/.test(await celda('c5', 'seguimiento')));
   ok(`${tag} · Marta: le falta el seguimiento semanal`, /^Falta/.test(await celda('c4', 'seguimiento')));

@@ -3653,9 +3653,7 @@ async function entResumenCiclos(estado, rutinasDadas = null) {
 // Las iniciales en un círculo de color (el mismo color siempre para el mismo nombre).
 function entAvatar(nombre) {
   const ini = String(nombre || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
-  const tonos = ['#3C7BD6', '#46965A', '#EE8434', '#5F6670', '#8B6FD6', '#2F9C95', '#C9672B'];
-  let h = 0; for (const ch of String(nombre || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `<span style="flex:none;display:grid;place-items:center;border-radius:999px;color:#fff;font-weight:800;width:40px;height:40px;font-size:14px;background:${tonos[h % tonos.length]}">${escapeHtml(ini)}</span>`;
+  return `<span style="flex:none;display:grid;place-items:center;border-radius:999px;color:#fff;font-weight:800;width:40px;height:40px;font-size:14px;background:${helpers.color(nombre)}">${escapeHtml(ini)}</span>`;
 }
 // Los colores de cada módulo, los mismos de la app del cliente
 // (Reconocimiento.jsx · COLOR_MODULO). Adherencia y cuerpo van en el azul de
@@ -5411,7 +5409,7 @@ async function entGuiaTraer(clientes) {
               <div class="text-[11px] text-slate-500 truncate">${escapeHtml(x.r.fase.nombre || 'Ciclo')}${x.sem ? ` · semana ${x.sem} de ${x.r.fase.semanas || '?'}` : ''}</div></div>
             <div style="width:176px;flex:none"><div class="text-sm font-bold text-slate-900">${escapeHtml(x.tipo)}</div>
               <div class="text-[11px] text-slate-500">${x.dias.length} ${x.dias.length === 1 ? 'día' : 'días'}${x.dias.length ? ' · ' + x.dias.join(' ') : ''}</div></div>
-            <div class="flex-1 min-w-0 flex flex-wrap gap-1">${x.fuerza.map(ru => `<span class="text-[11px] font-semibold rounded-lg px-2 py-0.5" style="background:#F6F5F2;color:#1D1D1F">${escapeHtml(ru.nombre)}${(ru.dias_semana || []).length ? ` <span style="color:#8E8E93;font-weight:500">${ru.dias_semana.join(' ')}</span>` : ''}</span>`).join('')}</div>
+            <div class="flex-1 min-w-0 flex flex-wrap gap-1">${x.fuerza.map(ru => `<span class="text-[11px] font-semibold rounded-lg px-2 py-0.5" style="background:#F6F5F2;color:#1D1D1F">${escapeHtml(ru.nombre)}${(ru.dias_semana || []).length ? ` <span style="color:#65676D;font-weight:500">${ru.dias_semana.join(' ')}</span>` : ''}</span>`).join('')}</div>
             <span class="text-xs font-bold" style="color:#2F6CC4;flex:none">Elegir ›</span>
           </div>`).join('')}
       </div>

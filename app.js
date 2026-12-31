@@ -306,7 +306,7 @@ function renderRemindersMT() {
         d.pwaNueva ? `<span class="tag" style="background:#dbeafe;color:#1e40af" title="Tiene la app NUEVA (entrenaconmetodoapp) en su pantalla de inicio desde el ${fmt.fecha(String(d.pwaNueva).slice(0, 10))}">✨ app nueva instalada</span>` : '',
         d.pwa
           ? `<span class="tag tag-green" title="Abrió la app instalada (pantalla de inicio) el ${fmt.fecha(String(d.pwa).slice(0, 10))}">📲 instalada</span>`
-          : `<span class="tag" style="background:#f1f5f9;color:#94a3b8" title="Aún no ha abierto la app desde la pantalla de inicio — quizás no la ha agregado">sin instalar</span>`,
+          : `<span class="tag" style="background:#f1f5f9;color:#65676D" title="Aún no ha abierto la app desde la pantalla de inicio — quizás no la ha agregado">sin instalar</span>`,
         d.push
           ? `<span class="tag tag-green" title="Activó las notificaciones push el ${fmt.fecha(String(d.push).slice(0, 10))}">🔔 push activo</span>`
           : `<span class="tag" style="background:#fef3c7;color:#b45309" title="No ha aceptado los recordatorios push — pídele tocar Activar en el aviso de su app">🔕 sin push</span>`,
@@ -813,7 +813,7 @@ function chipCentro(label, hechas, total, titulo) {
   const completo = total > 0 && hechas >= total;
   const cero = !hechas;
   const color = completo ? 'background:#d1fae5;color:#065f46'
-              : cero     ? 'background:#f1f5f9;color:#94a3b8'
+              : cero     ? 'background:#f1f5f9;color:#65676D'
                          : 'background:#fef3c7;color:#92400e';
   return `<span class="tag" style="${color}" title="${escapeHtml(titulo || '')}">${escapeHtml(label)} ${hechas}${total ? '/' + total : ''}</span>`;
 }
@@ -1724,18 +1724,18 @@ const fmt = {
   },
 };
 
-const PALETA = ['from-pink-400 to-pink-600','from-blue-400 to-blue-600','from-teal-400 to-teal-600','from-violet-400 to-violet-600','from-orange-400 to-orange-600','from-emerald-400 to-emerald-600','from-red-400 to-red-600','from-amber-400 to-amber-600','from-cyan-400 to-cyan-600','from-fuchsia-400 to-fuchsia-600'];
+// Un solo color por cliente en todas las secciones.
+const PALETA = ['#3C7BD6', '#46965A', '#EE8434', '#5F6670', '#8B6FD6', '#2F9C95', '#C9672B'];
 
 const helpers = {
   iniciales: (nombre) => (nombre || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase(),
   color: (nombre) => {
-    const s = nombre || '?';
     let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % PALETA.length;
-    return PALETA[Math.abs(h)];
+    for (const ch of String(nombre || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return PALETA[h % PALETA.length];
   },
-  avatar: (nombre, size = 10) => `<div class="w-${size} h-${size} rounded-full bg-gradient-to-br ${helpers.color(nombre)} flex items-center justify-center text-white font-bold flex-shrink-0" style="font-size:${size <= 9 ? '0.75rem' : '0.95rem'}">${escapeHtml(helpers.iniciales(nombre))}</div>`,
-  avatarBig: (nombre) => `<div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${helpers.color(nombre)} flex items-center justify-center text-white font-bold text-xl shadow-sm">${escapeHtml(helpers.iniciales(nombre))}</div>`,
+  avatar: (nombre, size = 10) => `<div class="w-${size} h-${size} rounded-full flex items-center justify-center text-white font-bold flex-shrink-0" style="background:${helpers.color(nombre)};font-size:${size <= 9 ? '0.75rem' : '0.95rem'}">${escapeHtml(helpers.iniciales(nombre))}</div>`,
+  avatarBig: (nombre) => `<div class="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-xl flex-shrink-0" style="background:${helpers.color(nombre)}">${escapeHtml(helpers.iniciales(nombre))}</div>`,
   promedioAdh: (s) => {
     if (!s) return null;
     const vals = [s.adherencia_entreno, s.adherencia_alimentacion].filter(v => v !== null && v !== undefined);
@@ -4197,10 +4197,6 @@ routes.seguimiento = async () => {
     <div class="flex items-baseline justify-between mb-5 flex-wrap gap-3">
       <div>
         <h2 class="text-2xl font-bold text-slate-900">Seguimiento</h2>
-        <p class="text-sm text-slate-500">Tu seguimiento de la semana, cliente por cliente</p>
-      </div>
-      <div class="flex items-center gap-3 flex-wrap" data-seg-controles>
-        <button class="btn btn-secondary" data-seg-mesa-btn onclick="segMesa(true)" title="Seguimiento a pantalla completa: clientes, su semana y los mensajes lado a lado (Esc para salir)">⛶ Mesa de trabajo</button>
       </div>
     </div>
     <div id="seg-content"></div>
@@ -4441,7 +4437,7 @@ window.segModo = (m) => {
 // atajos para ajustar (Entrenamiento, Alimentación), ver la ficha o escribirle.
 function segCabeceraHTML(c) {
   const telWa = String(c.telefono || '').replace(/[^\d]/g, '');
-  const sub = [c.objetivo, c.dia_pago ? `pago el ${c.dia_pago}` : null].filter(Boolean).map(escapeHtml).join(' · ');
+  const sub = [c.objetivo, c.dia_pago ? `pago el ${c.dia_pago}` : null].filter(Boolean).map(escapeHtml).join(', ');
   return `
     <div class="card seg-cab" data-seg-cabecera>
       <button type="button" class="seg-volver" data-seg-volver onclick="segVolverLista()">‹ Clientes</button>
@@ -5344,13 +5340,13 @@ async function abrirModalSeguimiento(clienteId, semana, segExistente = null) {
 
       <!-- CONTEXTO · la película 360, se lee de izquierda a derecha -->
       <div>
-        <div class="seg-section-title">📖 Contexto · la película del cliente <span style="text-transform:none;letter-spacing:normal;font-weight:400;color:#94a3b8">(lee de izquierda a derecha)</span></div>
+        <div class="seg-section-title">📖 Contexto · la película del cliente <span style="text-transform:none;letter-spacing:normal;font-weight:400;color:#65676D">(lee de izquierda a derecha)</span></div>
         <div class="ctx-strip">${ctxSeguimientoHTML(cliente, segsCliente.filter(x => x.id !== s.id), pendsCliente)}</div>
       </div>
 
       <!-- SEMANAS ANTERIORES · toda la visual sin salir de la edición -->
       <div>
-        <div class="seg-section-title">🗓 Semanas anteriores <span style="text-transform:none;letter-spacing:normal;font-weight:400;color:#94a3b8">(consistencia, lo que le pediste, tus tareas y comentarios — abre la que necesites)</span></div>
+        <div class="seg-section-title">🗓 Semanas anteriores <span style="text-transform:none;letter-spacing:normal;font-weight:400;color:#65676D">(consistencia, lo que le pediste, tus tareas y comentarios — abre la que necesites)</span></div>
         <div class="bg-slate-50 rounded-xl p-3">${semanasAnterioresHTML(cliente, previas, coachPorSegModal, { max: 6 })}</div>
       </div>
 

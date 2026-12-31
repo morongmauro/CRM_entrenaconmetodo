@@ -279,33 +279,33 @@ function agPintar() {
     b.type = 'button'; b.className = 'ag-fab'; b.dataset.agFab = '';
     b.innerHTML = '<span aria-hidden="true">✦</span> Agente';
     b.addEventListener('click', () => agAbrir());
-    document.body.appendChild(b);
+    (document.querySelector('[data-em-der]') || document.body).prepend(b);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poner); else poner();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _ag.abierto) agAbrir(false); });
   const s = document.createElement('style');
   s.textContent = `
-  .ag-fab{position:fixed;right:138px;bottom:22px;z-index:45;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:14px;font-weight:800;background:#1F1F1F;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-  #app-screen.hidden ~ .ag-fab{display:none}
-  /* «Volver a…» queda a la izquierda del Agente (estaban en el mismo lugar). */
-  @media (min-width:761px){.crm-atras{right:258px!important}body.ag-on .crm-atras{display:none!important}}
-  body.ag-on .ag-fab{display:none}body.ag-on .an-fab{right:478px}
+  .ag-fab{border:0;border-radius:999px;padding:0 17px;min-height:38px;font:inherit;font-size:14px;font-weight:700;background:#1F1F1F;color:#fff;cursor:pointer;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+  .ag-fab:hover{background:#000}
+  body.ag-on .ag-fab{display:none}
+  /* Con el panel abierto, «+ Anotar» y «Salir» quedan a su izquierda. */
+  @media (min-width:761px){body.ag-on .em-topbar{padding-right:480px!important}}
   /* Con el agente abierto la página se corre: su calendario queda entero a la vista. */
   @media (min-width:1500px){body.ag-on #view{padding-right:452px;box-sizing:border-box}}
   @media (min-width:1500px) and (max-width:1960px){body.ag-on #view .se-g1,body.ag-on #view .se-g2{grid-template-columns:minmax(0,1fr)}}
   #ag-panel{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:100vw;z-index:60;background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.14);display:flex;flex-direction:column;font-size:14px;color:#1F1F1F}
   .ag-h{padding:16px 18px 10px;border-bottom:1px solid #F1EEE8}
   .ag-t{display:flex;justify-content:space-between;align-items:center}.ag-t b{font-size:18px}
-  .ag-x{border:0;background:none;font-size:18px;color:#8A8F98;cursor:pointer}
+  .ag-x{border:0;background:none;font-size:18px;color:#65676D;cursor:pointer}
   .ag-alc{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
   .ag-alc button{border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;background:#F3F1EB;color:#55565B;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ag-alc button.on{background:#1F1F1F;color:#fff}
-  .ag-sub{font-size:13.5px;color:#8A8F98;margin-top:7px}
+  .ag-sub{font-size:13.5px;color:#65676D;margin-top:7px}
   .ag-prop:empty{display:none}.ag-prop{padding:0 14px 12px}
   .ag-hilo{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
   .ag-yo{align-self:flex-end;background:#1F1F1F;color:#fff;border-radius:16px 16px 4px 16px;padding:9px 13px;max-width:85%}
   .ag-ia{align-self:flex-start;background:#F7F6F2;border-radius:16px 16px 16px 4px;padding:9px 13px;max-width:95%;line-height:1.45}
-  .ag-pasos{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.ag-pasos span{font-size:12.5px;color:#8A8F98;background:#fff;border-radius:999px;padding:2px 8px}
+  .ag-pasos{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.ag-pasos span{font-size:12.5px;color:#65676D;background:#fff;border-radius:999px;padding:2px 8px}
   .ag-gris{color:#6B6F76;font-size:14px}
   .ag-error{background:#FBE3DE;color:#B2402B;border-radius:12px;padding:10px 12px;font-size:13px}
   .ag-vacio{color:#55565B;font-size:14.5px;line-height:1.5}
@@ -317,8 +317,8 @@ function agPintar() {
   .ag-box textarea{flex:1;border:0!important;resize:none;font:inherit;font-size:14px;outline:none;background:transparent!important;box-shadow:none!important;min-height:0!important}
   .ag-env{border:0;border-radius:999px;background:#1F1F1F;color:#fff;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;cursor:pointer}
   .ag-pie{margin-top:8px;font-size:12px}
-  .ag-costo{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#8A8F98;margin-top:6px}
+  .ag-costo{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#65676D;margin-top:6px}
   .ag-nueva{border:0;background:none;font:inherit;font-size:12px;font-weight:700;color:#55565B;cursor:pointer;text-decoration:underline}
-  @media (max-width:760px){.ag-fab{bottom:calc(84px + env(safe-area-inset-bottom, 0px));right:132px}body.ag-on .ag-fab,body.ag-on .an-fab{display:none}#ag-panel{width:100vw}}`;
+  @media (max-width:760px){body.ag-on .an-fab{display:none}#ag-panel{width:100vw}}`;
   document.head.appendChild(s);
 })();

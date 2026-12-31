@@ -637,10 +637,10 @@ window.ppEntrego = async (id, tipo, claveEj = null) => {
   .pp-it-v{cursor:pointer}
   .pp-l{color:#1F1F1F;font-weight:700}
   .ppv-res{font-size:13.5px;color:#6B6B6B;margin:-4px 0 10px}
-  .ppv-t{font-size:12px;font-weight:800;color:#8A8780;letter-spacing:.02em;margin-top:12px}
+  .ppv-t{font-size:12px;font-weight:800;color:#65676D;letter-spacing:.02em;margin-top:12px}
   .ppv-f{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F0EEE8}
   .ppv-f:last-child{border-bottom:0}
-  .ppv-prev{width:112px;height:63px;flex:none;border-radius:10px;overflow:hidden;background:#EEEBE4;display:grid;place-items:center;font-size:11px;color:#8A8780}
+  .ppv-prev{width:112px;height:63px;flex:none;border-radius:10px;overflow:hidden;background:#EEEBE4;display:grid;place-items:center;font-size:11px;color:#65676D}
   .ppv-prev .ent-mini-prev{width:112px;height:63px;border-radius:10px}
   .ppv-prev .ent-mini-prev img{width:100%;height:100%;object-fit:cover}
   .ppv-n{font-size:14.5px;font-weight:700;color:#1F1F1F}
@@ -650,7 +650,7 @@ window.ppEntrego = async (id, tipo, claveEj = null) => {
   .ppv-b .pp-b{padding:6px 12px;font-size:12.5px}
   .pp-ejs{margin-top:4px}
   .pp-ej{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 0;font-size:12px;color:#1F1F1F}
-  .pp-ej i{display:block;font-style:normal;font-size:11px;color:#8A8A8A}
+  .pp-ej i{display:block;font-style:normal;font-size:11px;color:#65676D}
   .pp-ej .pp-b{padding:3px 9px;font-size:11px}`;
   document.head.appendChild(s);
 })();

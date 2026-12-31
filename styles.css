@@ -46,9 +46,9 @@ label.chk-item {
 }
 label.chk-item input[type="checkbox"] { margin-top: 0.12rem; }
 label.chk-item .chk-text { flex: 1; min-width: 0; word-break: break-word; }
-label.chk-item.chk-done .chk-text { text-decoration: line-through; color: #94a3b8; font-weight: 400; }
+label.chk-item.chk-done .chk-text { text-decoration: line-through; color: #65676D; font-weight: 400; }
 label.chk-item.chk-ink { color: #334155; } /* variante neutra (fuera de cajas ámbar) */
-.chk-count { font-size: 0.66rem; color: #94a3b8; padding-top: 0.15rem; }
+.chk-count { font-size: 0.66rem; color: #65676D; padding-top: 0.15rem; }
 
 /* Fila editable de checklist: mismo look que chk-item pero el texto es un input */
 .chk-row {
@@ -64,7 +64,7 @@ label.chk-item.chk-ink { color: #334155; } /* variante neutra (fuera de cajas á
 }
 .chk-row .chk-edit:hover { border-color: #fcd34d; background: #fffbeb; }
 .chk-row .chk-edit:focus { border-color: var(--brand-olive); background: white; box-shadow: 0 0 0 2px rgba(96,108,56,0.12); }
-.chk-row.chk-done .chk-edit { text-decoration: line-through; color: #94a3b8; font-weight: 400; }
+.chk-row.chk-done .chk-edit { text-decoration: line-through; color: #65676D; font-weight: 400; }
 .chk-row .chk-del {
   flex-shrink: 0; background: none; border: none; cursor: pointer;
   color: #cbd5e1; font-size: 0.75rem; padding: 0.1rem 0.25rem; border-radius: 0.3rem;
@@ -411,7 +411,7 @@ summary.list-none { list-style: none; }
 }
 .ent-mes-cabecera > div {
   font-size: 0.62rem; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.06em; color: #94a3b8; text-align: center;
+  letter-spacing: 0.06em; color: #65676D; text-align: center;
 }
 .ent-mes {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem;
@@ -434,7 +434,7 @@ summary.list-none { list-style: none; }
 .ent-celda-hoy .ent-celda-num { color: var(--brand-olive); }
 .ent-celda-sem {
   font-size: 0.55rem; font-weight: 800; letter-spacing: 0.04em;
-  color: #94a3b8; background: #f1f5f9; border-radius: 9999px; padding: 0 0.28rem;
+  color: #65676D; background: #f1f5f9; border-radius: 9999px; padding: 0 0.28rem;
 }
 .ent-celda-cuerpo { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 
@@ -470,7 +470,7 @@ summary.list-none { list-style: none; }
   background: var(--evc); flex-shrink: 0;
 }
 .ent-chip-suelta {
-  background: transparent; color: #94a3b8; font-style: italic; font-size: 0.6rem;
+  background: transparent; color: #65676D; font-style: italic; font-size: 0.6rem;
 }
 /* Bloque complementario (un recovery): debajo de la fuerza, más chico y con
    borde fino. No compite con la rutina de fuerza del día. */
@@ -484,7 +484,7 @@ summary.list-none { list-style: none; }
 .ent-chip-suya { background: transparent; color: #2F7F45; font-weight: 600; font-size: 0.6rem; }
 .ent-chip-pago { background: #FBF1DC; color: #8A6A12; font-weight: 700; font-size: 0.58rem; }
 .ent-chip-marca { background: transparent; color: #64748b; font-weight: 700; font-size: 0.56rem; letter-spacing: .01em; }
-.ent-chip-auto { color: #94a3b8; font-weight: 600; }
+.ent-chip-auto { color: #65676D; font-weight: 600; }
 
 /* Mientras se arrastra, los días donde SÍ se puede soltar se marcan. Sin
    esto no se sabe si el sitio donde estás soltando cuenta. */
@@ -504,7 +504,7 @@ summary.list-none { list-style: none; }
   display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; align-items: center;
   font-size: 0.66rem; color: #64748b; margin-top: 0.6rem;
 }
-.ent-leyenda-nota { flex-basis: 100%; color: #94a3b8; line-height: 1.5; }
+.ent-leyenda-nota { flex-basis: 100%; color: #65676D; line-height: 1.5; }
 
 /* En móvil el mes no cabe con 7 columnas legibles: se deja desplazar en
    horizontal en vez de espachurrar las casillas hasta que no se lea nada. */
@@ -645,13 +645,13 @@ summary.list-none { list-style: none; }
 .ent-progreso { height: 5px; background: #e2e8f0; border-radius: 9999px; overflow: hidden; }
 .ent-progreso-relleno { height: 100%; background: var(--brand-olive); border-radius: 9999px; }
 
-.ent-flecha { color: #94a3b8; font-size: 0.7rem; transition: transform 0.16s; display: inline-block; }
+.ent-flecha { color: #65676D; font-size: 0.7rem; transition: transform 0.16s; display: inline-block; }
 .ent-flecha-abierta { transform: rotate(90deg); }
 
 .ent-tabla-ejs { width: 100%; font-size: 0.8rem; }
 .ent-tabla-ejs th {
   font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.04em;
-  color: #94a3b8; font-weight: 800; padding: 0.3rem 0.5rem; white-space: nowrap;
+  color: #65676D; font-weight: 800; padding: 0.3rem 0.5rem; white-space: nowrap;
 }
 .ent-tabla-ejs td { padding: 0.45rem 0.5rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
 
@@ -671,7 +671,7 @@ summary.list-none { list-style: none; }
   padding: .55rem .55rem .55rem .9rem; font-weight: 500; color: #64748b; box-shadow: 0 1px 2px rgba(15,23,42,.04);
 }
 .rut-escribir:hover { border-color: #cbd5e1; color: #475569; }
-.rut-escribir-ic { flex: none; color: #94a3b8; }
+.rut-escribir-ic { flex: none; color: #65676D; }
 .rut-escribir-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rut-escribir-btn { flex: none; border-radius: 999px; background: #1F1F1F; color: #fff; font-size: .78rem; font-weight: 700; padding: .4rem .9rem; }
 /* ===== Selector de nivel de análisis ============================= */
@@ -690,7 +690,7 @@ summary.list-none { list-style: none; }
 .nivel-btn.active { border-color: var(--brand-olive); background: rgba(138,149,88,0.07); }
 .nivel-nombre { font-size: 0.78rem; font-weight: 700; color: #334155; }
 .nivel-btn.active .nivel-nombre { color: var(--brand-olive-dark); }
-.nivel-costo { font-size: 0.66rem; color: #94a3b8; font-weight: 600; }
+.nivel-costo { font-size: 0.66rem; color: #65676D; font-weight: 600; }
 .nivel-btn.active .nivel-costo { color: var(--brand-olive); }
 
 @media (max-width: 640px) {
@@ -803,7 +803,7 @@ summary.list-none { list-style: none; }
    teléfono, siempre) y quita solo ese día. */
 .ent-chip-evento { position: relative; cursor: grab; }
 .ent-chip-quitar {
-  margin-left: auto; flex: none; border: 0; background: transparent; color: #94a3b8;
+  margin-left: auto; flex: none; border: 0; background: transparent; color: #65676D;
   font-size: 0.6rem; line-height: 1; padding: 0 0.1rem; cursor: pointer; opacity: 0;
 }
 .ent-chip-evento:hover .ent-chip-quitar, .ent-chip-quitar:focus-visible { opacity: 1; }
@@ -860,7 +860,7 @@ summary.list-none { list-style: none; }
   background: #fff; border-radius: 16px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 18px rgba(30,40,60,.06); }
 .m4-caja > div[style*="border-bottom"] { border-bottom: 0 !important; }
 .m4-caja-alt { padding: 8px 0 6px 10px; overflow: hidden; display: flex; flex-direction: column; }
-.m4-vacio { font-size: 12px; color: #94a3b8; padding: 6px 10px 6px 0; }
+.m4-vacio { font-size: 12px; color: #65676D; padding: 6px 10px 6px 0; }
 .m4-nota { margin-top: 6px; border-radius: 10px; background: #FBF5E2; padding: 6px 8px; font-size: 11.5px; color: #5c4a12; line-height: 1.35; }
 .m4-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin: 0 10px 6px 0; }
 .m4-cab-t { font-size: 11px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

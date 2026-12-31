@@ -49,9 +49,8 @@ window.stSelectorHTML = (cliente, listaHTML) => `
   <div class="st-sel" data-st-sel>
     <button type="button" class="st-sel-btn" data-st-sel-btn onclick="stSelToggle()" aria-expanded="${cliente ? 'false' : 'true'}">
       ${cliente && typeof helpers !== 'undefined' ? helpers.avatar(cliente.nombre, 8) : ''}
-      <span class="st-sel-t"><small>Cliente</small><b>${cliente ? stEsc(cliente.nombre) : 'Elige un cliente'}</b></span>
-      <span class="st-sel-toca" data-st-toca></span>
-      <span class="st-sel-cambiar">Cambiar cliente ${stCaret}</span>
+      <span class="st-sel-t"><small>Cliente</small><span class="st-sel-l"><b>${cliente ? stEsc(cliente.nombre) : 'Elige un cliente'}</b><span class="st-sel-toca" data-st-toca></span></span></span>
+      <span class="st-sel-cambiar">Cambiar ${stCaret}</span>
     </button>
     <div class="st-sel-pan" data-st-sel-pan ${cliente ? 'hidden' : ''}>
       <input id="seg-buscar" class="st-sel-buscar" placeholder="Buscar cliente…" oninput="filtrarClientesSidebar(this.value)" autocomplete="off">
@@ -82,7 +81,8 @@ window.stTabsHTML = () => `
     </div>
     <div class="st-tabs-r">
       <button type="button" class="st-tl" data-st-timeline onclick="stTimeline()">Timeline</button>
-      <button type="button" class="st-sig" data-sa-siguiente onclick="saSiguiente(false)">Siguiente cliente →</button>
+      <button type="button" class="st-sig" data-sa-siguiente onclick="saSiguiente(false)" title="Pasar al siguiente cliente que te toca">Siguiente</button>
+      <span data-seg-controles><button type="button" class="st-tl" data-seg-mesa-btn onclick="segMesa(true)" title="Seguimiento a pantalla completa: clientes, su semana y los mensajes lado a lado (Esc para salir)">Mesa de trabajo</button></span>
     </div>
   </div>`;
 window.stTab = (k) => {
@@ -310,7 +310,7 @@ window.stTimeline = async () => {
   .st-sel-btn{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1px solid #E6E3DC;border-radius:16px;padding:10px 14px;font:inherit;cursor:pointer;text-align:left}
   .st-sel-btn:hover{border-color:#CFCBC2}
   .st-sel-t{display:flex;flex-direction:column;min-width:0;flex:1}
-  .st-sel-t small{font-size:11px;color:#8A8F98;font-weight:600}
+  .st-sel-t small{font-size:11px;color:#65676D;font-weight:600}
   .st-sel-t b{font-size:15px;color:#1F1F1F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .st-sel-toca{font-size:12px;font-weight:700;color:#B25E1E;background:#FDEBDD;border-radius:999px;padding:3px 10px;white-space:nowrap}
   .st-sel-cambiar{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#1F1F1F;background:#F3F1EB;border-radius:999px;padding:6px 12px;white-space:nowrap}
@@ -318,7 +318,7 @@ window.stTimeline = async () => {
   .st-sel-pan[hidden]{display:none}
   .st-sel-buscar{width:100%;margin-bottom:8px}
   .st-sel-lista{max-height:min(60vh,520px);overflow:auto}
-  .st-sel-lista .seg-li-grp{font-size:11px;font-weight:800;color:#8A8F98;text-transform:uppercase;letter-spacing:.04em;padding:10px 6px 4px}
+  .st-sel-lista .seg-li-grp{font-size:11px;font-weight:800;color:#65676D;text-transform:uppercase;letter-spacing:.04em;padding:10px 6px 4px}
   .st-tabs{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:20;background:var(--o-fondo,#F7F6F2);padding:6px 0}
   .st-tabs-l{display:flex;gap:4px;background:#ECE9E2;border-radius:999px;padding:4px;flex-wrap:wrap}
   .st-tab{border:0;background:transparent;border-radius:999px;padding:7px 14px;font:inherit;font-size:13.5px;font-weight:700;color:#55565B;cursor:pointer}
@@ -329,15 +329,15 @@ window.stTimeline = async () => {
   .st-clave{margin:6px 0 10px}
   .st-toque{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:13px;color:#7A7A7A}
   .st-toque>div{background:#F7F6F2;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-  .st-toque small{font-size:11px;font-weight:700;color:#8A8F98}
+  .st-toque small{font-size:11px;font-weight:700;color:#65676D}
   .st-toque b{font-size:15px;color:#1F1F1F}
   .st-toque b.st-hoy{color:#C9672B}
   .st-toque span{font-size:12px}
-  .st-ck{font-size:12px;font-weight:800;color:#8A8A8A;margin:12px 0 4px}
+  .st-ck{font-size:12px;font-weight:800;color:#65676D;margin:12px 0 4px}
   .st-cl{list-style:none;margin:0;padding:0}
   .st-cl li{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid #F1EEE8;font-size:14px;color:#1F1F1F}
   .st-cl-t{flex:none;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;margin-top:1px}
-  .st-cl-pie{font-size:11.5px;color:#9A9A9A;margin-top:6px}
+  .st-cl-pie{font-size:11.5px;color:#65676D;margin-top:6px}
   .st-aprend .st-ap-tot{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}
   .st-ap-tot b{font-size:22px}
   .st-ap-tot span{font-size:13px;color:#7A7A7A}
@@ -354,7 +354,7 @@ window.stTimeline = async () => {
   .st-tl-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
   .st-tl-ver{border:0;background:#F1EFE9;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
   .st-tl-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;margin-top:6px}
-  .st-tl-g small{display:block;font-size:11px;font-weight:800;color:#8A8F98;margin-bottom:4px}
+  .st-tl-g small{display:block;font-size:11px;font-weight:800;color:#65676D;margin-bottom:4px}
   .st-tl-b{display:grid;grid-template-columns:62px 1fr 42px;align-items:center;gap:6px;font-size:12.5px;color:#55565B;margin:3px 0}
   .st-tl-b>div{height:6px;background:#EEEBE4;border-radius:99px;overflow:hidden}
   .st-tl-b i{display:block;height:100%;border-radius:99px}
@@ -363,8 +363,8 @@ window.stTimeline = async () => {
   .st-tl-chips span{font-size:12px;font-weight:700;background:#F3F1EB;border-radius:999px;padding:2px 9px;color:#1F1F1F}
   .st-tl-d{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px;color:#1F1F1F}
   .st-tl-d li{padding:2px 0}
-  .st-tl-d span{font-weight:700;color:#8A8F98;margin-right:6px}
-  .st-tl-nada{font-size:12.5px;color:#9A9A9A}
+  .st-tl-d span{font-weight:700;color:#65676D;margin-right:6px}
+  .st-tl-nada{font-size:12.5px;color:#65676D}
   @media (max-width:640px){.st-tl-g{grid-template-columns:1fr}.st-sel-cambiar{display:none}}
   @media (max-width:760px){[data-st-col]{padding-bottom:110px}}`;
   document.head.appendChild(s);

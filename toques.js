@@ -579,8 +579,8 @@ routes.toques = async () => {
   const fila = (f) => {
     const id = f.c.id, { msj, sub } = tqBandeja(id, D.lunes, evtSumarDias(D.lunes, 6)), pausa = f.grupo === 'pausa';
     const marca = (a) => (D.actual && f.estado !== 'pausa' ? tmBarra(f, a) : '');
-    return `<tr data-tq-cliente="${id}" data-tq-det="${id}" data-tq-det-grupo="${f.grupo}" data-tq-estado="${f.estado}" data-tq-grupo="${f.grupo}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
-      <td class="tq-c1" ${tqfVi(id, 'cliente')}><button type="button" class="tq-nom tq-i" data-tq-ver-hist onclick="tqHistorial('${id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></button>
+    return `<tr${_tqAb.has(String(id)) ? ' class="ab"' : ''} data-tq-cliente="${id}" data-tq-det="${id}" data-tq-det-grupo="${f.grupo}" data-tq-estado="${f.estado}" data-tq-grupo="${f.grupo}" data-tq-color="${color(f)}" data-tq-nombre="${escapeHtml(tqNorm(f.c.nombre))}">
+      <td class="tq-c1" ${tqfVi(id, 'cliente')}><button type="button" class="tq-nom tq-i" data-tq-ver-hist onclick="tqHistorial('${id}')" title="Ver su historial de 6 semanas">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></button><button type="button" class="tq-ab" data-tq-ab aria-expanded="${_tqAb.has(String(id))}" aria-label="Ver todo de ${escapeHtml(f.c.nombre)}" onclick="tqAbrirFila('${id}')"></button>
         <div data-tq="estado">${estadoCel(f)}${f.grupo === 'aldia' && f.dias7 >= 4 ? `<p class="tq-2">${f.dias7} toques en 7 días: puedes esperar</p>` : ''}</div>
         ${f.nuevoSin ? `<p class="hj-n" data-tq-nuevo>Cliente nuevo: ${f.nuevoSin.nunca ? `no ha abierto su app en ${f.nuevoSin.dias} días` : `${f.nuevoSin.dias} días sin entrar a su app`}</p>` : ''}
         <div class="tq-d" data-tq-ultimo><span>Último toque</span><b>${tqCuando(f.ultTuyo, D.hoy)}</b></div>${!pausa && D.actual ? `<div class="tq-d" data-tq-proximo><span>Próximo</span><b${f.prox <= D.hoy ? ' class="hj-n"' : ''}>${f.prox <= D.hoy ? 'hoy' : tqDiaCorto(f.prox)}</b></div>` : ''}
@@ -707,7 +707,7 @@ routes.toques = async () => {
   .tq-ch b{font-weight:800;color:#1F1F1F}
   .tq-ch{display:inline-block;font-size:10.5px;font-weight:700;background:#F1EFE9;color:#555;border-radius:999px;padding:1px 7px;margin:3px 3px 0 0}
   .tq-tira{display:flex;gap:3px}
-  .tq-dia{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:10px;font-weight:700;color:#9A978F;background:#F1EFE9;box-sizing:border-box}
+  .tq-dia{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:10px;font-weight:700;color:#65676D;background:#F1EFE9;box-sizing:border-box}
   .tq-dia.t{background:#1F1F1F;color:#fff}
   .tq-dia.s{box-shadow:inset 0 0 0 2px #3C7BD6;color:#3C7BD6}
   .tq-dia.t.s{box-shadow:inset 0 0 0 2px #3C7BD6;color:#fff}
@@ -729,9 +729,9 @@ routes.toques = async () => {
   .tq-hi-h{font-size:13px;font-weight:800;color:#1F1F1F;margin-bottom:4px}
   .tq-hi-ev{font-size:13px;color:#1F1F1F;line-height:1.55}
   .tq-hi-ev.suyo{color:#2F5FA6}
-  .tq-hi-ev.neutro{color:#8A8780}
-  .tq-hi-ev span{display:inline-block;width:56px;color:#8A8A8A}
-  .tq-hi-ev i{color:#9A978F}
+  .tq-hi-ev.neutro{color:#65676D}
+  .tq-hi-ev span{display:inline-block;width:56px;color:#65676D}
+  .tq-hi-ev i{color:#65676D}
   .tq-wa-cel:hover,.tq-vid-cel:hover,.tq-zona:hover,[data-tq-ir-comp]:hover,[data-tq-ir-rutinas]:hover{background:#F7F5F0;border-radius:8px}
   .tq-zona,[data-tq-ir-comp],[data-tq-ir-rutinas]{cursor:pointer}
   .tq-caja{overflow-x:auto;margin:0 -12px;scrollbar-width:thin}
@@ -791,3 +791,21 @@ document.addEventListener('visibilitychange', () => {
   _tq.leido = 0;
   if (_currentView === 'toques' && !_tq.refrescando && !document.querySelector('#view input:focus, #view textarea:focus')) rerenderView();
 });
+
+// ── En el teléfono: un cliente por renglón, y todo lo suyo al tocarlo ──────
+// Con 40 clientes la lista completa eran 70 pantallas. Cerrada se ve quién es
+// y qué pide; abierta, lo mismo de siempre. En el computador no cambia nada.
+var _tqAb = new Set();
+window.tqAbrirFila = (id, on = !_tqAb.has(String(id))) => {
+  _tqAb[on ? 'add' : 'delete'](String(id));
+  const tr = document.querySelector(`tr[data-tq-cliente="${id}"]`); if (!tr) return;
+  tr.classList.toggle('ab', on);
+  tr.querySelector('[data-tq-ab]')?.setAttribute('aria-expanded', String(on));
+};
+document.addEventListener('click', (e) => {
+  if (!document.body.classList.contains('modo-movil') || !matchMedia('(max-width:640px)').matches) return;
+  const tr = e.target.closest && e.target.closest('tr[data-tq-cliente]');
+  if (!tr || tr.classList.contains('ab') || e.target.closest('[data-tq-ab]')) return;
+  e.preventDefault(); e.stopPropagation();
+  tqAbrirFila(tr.dataset.tqCliente, true);
+}, true);

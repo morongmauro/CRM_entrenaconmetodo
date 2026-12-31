@@ -88,7 +88,9 @@
     // La segunda línea del titular: lo primero que hay que mirar, dicho corto.
     const sin = !M.cerrado && !(d0 && d0.aus) && ult ? entre(ult.f, hoy) : 0;
     const ojo = f ? `Se le caen los ${DIA[f.cod]}.` : sin >= 5 ? `Lleva ${sin} días sin entrenar.` : rut ? `La que más se salta es ${esc(rut.nombre)}.` : '';
-    return { frase, puntos: p, ojo };
+    // Si venía bien y dejó de entrenar, el titular pide lo que toca hacer hoy.
+    const paro = !f && sin >= 5 && x >= 0.7;
+    return { frase: paro ? `Venía cumpliendo, escríbele hoy. ${M.F.hechas} de ${M.F.plan} rutinas${comp}.` : frase, puntos: p, ojo };
   }
   // Un día en palabras: la rutina, qué pasó con ella y qué más hizo.
   const DC = { L: 'lun', M: 'mar', X: 'mié', J: 'jue', V: 'vie', S: 'sáb', D: 'dom' };
@@ -421,7 +423,7 @@
   function titular(frase, ojo = '') {
     const m = /^([\s\S]+?)([:.])(?:\s+([\s\S]*))?$/.exec(String(frase)); if (!m) return `<b class="se-tit">${frase}</b>`;
     if (m[1].replace(/<[^>]+>/g, '').length > 74) return frase;
-    return `<b class="se-tit">${m[1]}<i class="se-oc">${m[2]} </i></b>${ojo ? `<b class="se-tit se-tit2">${ojo} </b>` : ''}${m[3] ? `<span class="se-resto">${m[3]}</span>` : ''}`;
+    return `${ojo ? `<b class="se-tit se-tit2">${ojo} </b>` : ''}<b class="se-tit">${m[1]}<i class="se-oc">${m[2]} </i></b>${m[3] ? `<span class="se-resto">${m[3]}</span>` : ''}`;
   }
   function cab(t, frase, der = '') { return `<div class="se-cab"><h4>${t}</h4>${der ? `<div class="se-cab-d">${der}</div>` : ''}</div><p class="se-frase">${frase}</p>`; }
   const MAS = { mover: ['Calendario grande: mover días', ['[data-st-entcal]']], pedidos: ['Videos y pedidos', ['#sa-pedi']], graficas: ['Gráficas de fuerza', ['[data-seg-progreso]', '#sa-fuerza']], semana: ['Semana en detalle', ['.sr-top', '[data-op-mejora]', '[data-seg-adherencia]']],
@@ -515,7 +517,24 @@
     if (!sem || !c) return;
     // El cliente en una sola barra: el selector y, al lado, sus datos y atajos.
     const sel = col.querySelector(':scope > .st-sel'), cb = col.querySelector(':scope > [data-seg-cabecera]');
-    if (sel && cb) { const t = document.createElement('div'); t.className = 'se-top'; sel.before(t); t.append(sel, cb); }
+    if (sel && cb) {
+      const t = document.createElement('div'); t.className = 'se-top';
+      t.innerHTML = '<h2 class="text-2xl font-bold text-slate-900 se-top-h">Seguimiento</h2>';
+      sel.before(t); t.append(sel, cb);
+      // En el computador todo cabe en dos renglones: quién es y qué ajustarle, y
+      // debajo las pestañas con los enlaces.
+      const der = col.querySelector('.st-tabs-r');
+      if (der && !(typeof enMovil === 'function' && enMovil())) {
+        const s2 = cb.querySelector('.seg-cab-s'), nt = sel.querySelector('.st-sel-t'), bts = cb.querySelector('.seg-cab-btns'), sig = der.querySelector('.st-sig');
+        if (s2 && nt) nt.append(s2);
+        const mesa = der.querySelector('[data-seg-controles]');
+        bts.querySelectorAll('.btn:not([data-seg-ir="entreno"]):not([data-seg-ir="comida"])').forEach(b => { b.className = 'st-tl'; der.insertBefore(b, mesa); });
+        if (sig) bts.append(sig);
+      }
+    }
+    // En el teléfono, «‹ Clientes» va al lado del título y la tarjeta sube.
+    const v = cb && typeof enMovil === 'function' && enMovil() && cb.querySelector('.seg-volver'), tit = document.querySelector('#view > .flex:first-child');
+    if (v && tit) { tit.querySelectorAll('.seg-volver').forEach(x => x.remove()); tit.append(v); }
     let s = sem.querySelector(':scope > [data-se]');
     if (s && s.dataset.se !== String(c.id)) { s.remove(); s = null; }
     if (_stTab === 'entreno' && !s) { armazon(sem, c); cargar(c); }
