@@ -87,7 +87,7 @@ for (const [ancho, alto] of [[1440, 1000], [390, 844]]) {
   await p.waitForTimeout(800);
   await p.evaluate(() => { if (window.entTab) entTab('ejercicios'); });
   await p.locator('[data-niveles-revision] [data-nivel="fichas"]').waitFor({ timeout: 15000 });
-  ok('resumen: 2 con ficha incompleta', /2\s*ejercicios/.test(await p.locator('[data-niveles-revision] [data-nivel="fichas"]').innerText()));
+  ok('resumen: 2 con ficha incompleta', /2\s*ejercicios/.test(await p.locator('[data-niveles-revision] [data-nivel="fichas"]').locator('xpath=..').innerText()));
   await p.locator('[data-nivel="fichas"]').click(); await p.waitForTimeout(700);
   const cab = await p.locator('[data-fi-cabecera]').innerText();
   ok('cabecera: «Fichas completas: 1 de 3» y qué falta', /Fichas completas: 1 de 3/.test(cab) && /patrón a 1/.test(cab) && /músculos a 2/.test(cab) && /errores comunes a 2/.test(cab), cab);

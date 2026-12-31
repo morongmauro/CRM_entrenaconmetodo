@@ -113,9 +113,9 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   await p.evaluate(() => { _ent.ejercicios = null; return entTab('ejercicios'); });
   await p.waitForSelector('[data-nivel="duplicados"]', { timeout: 15000 });
   const enUsoCargado = await p.evaluate((u) => !!(_ent.enUso && _ent.enUso.has(u)), ids.U);
-  ok(`${tag} · la caja «🔁 Duplicados» sale con 2 para decidir`, /2\s*·\s*para decidir/.test(await p.locator('[data-nivel="duplicados"]').innerText()), await p.locator('[data-nivel="duplicados"]').innerText());
+  ok(`${tag} · la caja «🔁 Duplicados» sale con 2 para decidir`, /^2\s*duplicados para decidir/.test(await p.locator('[data-nivel="duplicados"]').locator('xpath=..').innerText()), await p.locator('[data-nivel="duplicados"]').locator('xpath=..').innerText());
   ok(`${tag} · la ficha que usan hoy no cuenta como duplicado`, enUsoCargado);
-  ok(`${tag} · el filtro de uso también la ofrece`, await p.locator('select[data-sel="uso"] option[value="duplicados"]').count() > 0);
+  ok(`${tag} · el filtro de uso del constructor también la ofrece`, await p.evaluate(() => /value="duplicados"/.test(entUsoOpciones())));
   await p.locator('[data-nivel="duplicados"]').click();
   await p.waitForTimeout(400);
   const tarjetas = await p.locator('[data-duplicado]').evaluateAll(n => n.map(x => x.dataset.duplicado));
@@ -127,7 +127,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   await p.waitForTimeout(600);
   let fila = await p.evaluate((id) => TABLAS_FALSAS.ejercicios.find(e => e.id === id), ids.A);
   ok(`${tag} · «No es duplicado» quita la marca en la base y lo saca de la lista`, fila.duplicado_de === null && fila.archivado !== true
-    && /1\s*·\s*para decidir/.test(await p.locator('[data-nivel="duplicados"]').innerText()));
+    && /^1\s*duplicado para decidir/.test(await p.locator('[data-nivel="duplicados"]').locator('xpath=..').innerText()));
   await p.locator(`[data-duplicado="${ids.B}"] [data-dup-archivar]`).click();
   await p.waitForTimeout(800);
   fila = await p.evaluate((id) => TABLAS_FALSAS.ejercicios.find(e => e.id === id), ids.B);

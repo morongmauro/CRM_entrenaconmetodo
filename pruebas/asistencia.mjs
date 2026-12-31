@@ -155,13 +155,11 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 1000], ['telefono', 390, 844]]
   const antesEsperado = new Set(fixture.rutina_ejercicios.map(x => x.ejercicio_id).concat(fixture.series_log.map(x => x.ejercicio_id)));
   const nAntes = [...antesEsperado].filter(id => !fixture.rutina_ejercicios.some(x => x.ejercicio_id === id && fixture.rutinas.find(r => r.id === x.rutina_id)?.fase_id === rutVieja.fase_id)).length;
   const nAnalisis = new Set(fixture.ejercicios.map(e => e.id)).size - esperado;
-  ok(`${tag} · galería: niveles con su número (ahora ${esperado} · antes ${nAntes} · en análisis ${nAnalisis})`, niveles.length === 4
-    && new RegExp(`\\b${nAnalisis}\\b ejercicios`).test(niveles[2])
-    && new RegExp(`\\b${esperado}\\b ejercicios`).test(niveles[0]) && new RegExp(`\\b${nAntes}\\b ejercicios`).test(niveles[1]), JSON.stringify(niveles));
+  ok(`${tag} · galería: niveles con su número (ahora ${esperado} · antes ${nAntes} · en análisis ${nAnalisis})`, [`En uso hoy ${esperado}`, `Usados antes ${nAntes}`, `Sin uso hoy ${nAnalisis}`].every(t => niveles.map(n => n.replace(/\s+/g, ' ')).includes(t)), JSON.stringify(niveles));
   await p.locator('[data-niveles] [data-nivel="clientes"]').click();
   await p.waitForTimeout(500);
   const f = await p.evaluate(() => [_ent.filtros.uso, _ent.filtros.video, $('#flt-count').textContent]);
-  ok(`${tag} · galería: tocar «Los usan ahora» deja solo los que faltan de ese nivel`, f[0] === 'clientes' && f[1] === 'sin', JSON.stringify(f));
+  ok(`${tag} · galería: tocar «En uso hoy» muestra los que usan, con su número`, f[0] === 'clientes' && f[1] === '' && f[2].startsWith(esperado + ' de '), JSON.stringify(f));
   await p.screenshot({ path: path.join(CAPTURAS, `galeria-niveles-${tag}.png`), fullPage: false });
 
   // 7. Lecturas: la intensidad que reporta (promedio y acumulado de la semana y el mes).

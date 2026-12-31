@@ -73,7 +73,7 @@ await p.goto(BASE + '/'); await p.locator('#app-screen').waitFor({ state: 'visib
 await p.evaluate(() => navigate('entrenamiento')); await p.waitForTimeout(800); await p.evaluate(() => { if (window.entTab) entTab('ejercicios'); });
 const sel = p.locator('[data-seleccion]').first(); await sel.waitFor({ timeout: 15000 });
 const t0 = (await sel.innerText()).replace(/\s+/g, ' ');
-ok('3 grupos: 3 en uso hoy, 2 ya elegidos, 4 por decidir (6 de 9 no; 5 de 9 listos)', /1 · En uso hoy 3 listos/.test(t0) && /2 · Ya elegiste el video 2 listos/.test(t0) && /3 · Te falta decidir 4/.test(t0) && /5 de 9 listos/.test(t0), t0);
+ok('3 grupos: 3 en uso hoy, 2 ya elegidos, 4 por decidir (6 de 9 no; 5 de 9 listos)', /3 en uso hoy/.test(t0) && /2 que elegiste tú/.test(t0) && /Te faltan 4 por revisar/.test(t0) && /5 de 9 listos/.test(t0), t0);
 await p.waitForTimeout(500); await sel.screenshot({ path: path.join(CAPTURAS, 'seleccion-videos.png') });
 await p.locator('[data-sel-revisar]').first().click(); await p.waitForTimeout(1200);
 const modal = p.locator('[data-video-rapido]'); await modal.waitFor({ timeout: 10000 });
@@ -88,7 +88,7 @@ t = await p.evaluate(() => window.TABLAS_FALSAS.ejercicios);
 ok('«No lo necesito»: archivado y pasa al siguiente', t.find(e => e.id === 'h3').archivado === true && (await p.evaluate(() => _vid.cola[_vid.pos])) === 'h4');
 await p.evaluate(() => closeModal()); await p.waitForTimeout(300); await p.evaluate(() => entRepintarGaleria()); await p.waitForTimeout(1200);
 const t1 = (await p.locator('[data-seleccion]').first().innerText()).replace(/\s+/g, ' ');
-ok('después: 3 ya elegidos y 2 por decidir', /2 · Ya elegiste el video 3/.test(t1) && /3 · Te falta decidir 2/.test(t1), t1);
+ok('después: 3 ya elegidos y 2 por decidir', /3 que elegiste tú/.test(t1) && /Te faltan 2 por revisar/.test(t1), t1);
 // Quién lo usa: en la tarjeta (ventana) y dentro de la ventana de videos (sin cerrarla).
 await p.evaluate(() => entVideoRapido('h1')); await p.locator('[data-video-rapido="h1"]').waitFor({ timeout: 10000 });
 await p.locator('[data-vr-uso] [data-quien-usa]').click(); await p.waitForTimeout(800);

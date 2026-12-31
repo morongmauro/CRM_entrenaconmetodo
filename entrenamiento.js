@@ -764,6 +764,8 @@ function entFiltrarSinOrden(lista) {
     //   «decidir»  → hoy no los usa nadie y aún no elegiste: lo que falta.
     if (f.uso === 'elegidos' && (!_ent.enUso || _ent.enUso.has(e.id) || !entVideoElegido(e))) return false;
     if (f.uso === 'decidir' && (!_ent.enUso || !entPorDecidir(e))) return false;
+    //   «listos» → en uso hoy o con su video ya elegido (galeria-hoja.js).
+    if (f.uso === 'listos' && (!_ent.enUso || entPorDecidir(e))) return false;
     //   «duplicados» → fichas marcadas como copia de otra (nombres-en-analisis.sql),
     //   para decidir una a una. Las que usan hoy nunca salen aquí.
     if (f.uso === 'duplicados' && !entEsDuplicado(e)) return false;

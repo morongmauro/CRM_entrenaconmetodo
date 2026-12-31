@@ -83,9 +83,9 @@ for (const [ancho, alto] of [[1440, 1000], [390, 844]]) {
   await p.evaluate(() => { if (window.entTab) entTab('ejercicios'); });
   const hoyBtn = p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]');
   await hoyBtn.waitFor({ timeout: 15000 });
-  ok('caja «los de hoy»: 2 (el que ya es del canal no cuenta)', /\b2\b\s*por revisar/.test(await hoyBtn.innerText()), await hoyBtn.innerText());
+  ok('caja «los de hoy»: 2 (el que ya es del canal no cuenta)', /^2\s*(en|sin) uso por revisar/.test(await hoyBtn.locator('xpath=..').innerText()), await hoyBtn.locator('xpath=..').innerText());
   const anaBtn = p.locator('[data-niveles-revision] [data-nivel="fb-analisis"]');
-  ok('caja «en análisis»: 2, 1 con el mismo nombre (el raro no sale)', /\b2\b\s*por revisar/.test(await anaBtn.innerText()) && /1 con el mismo nombre/.test(await anaBtn.innerText()), await anaBtn.innerText());
+  ok('caja «en análisis»: 2, 1 con el mismo nombre (el raro no sale)', /^2\s*(en|sin) uso por revisar/.test(await anaBtn.locator('xpath=..').innerText()) && /1 con el mismo nombre/.test(await anaBtn.locator('xpath=..').innerText()), await anaBtn.locator('xpath=..').innerText());
   await hoyBtn.click();
   await p.locator('[data-fb-lista="hoy"]').waitFor({ timeout: 10000 });
   const filas = await p.locator('[data-fb-ej]').evaluateAll(l => l.map(x => x.dataset.fbEj));
@@ -112,7 +112,7 @@ for (const [ancho, alto] of [[1440, 1000], [390, 844]]) {
   const rev = await p.locator('[data-fb-ej]').evaluateAll(l => l.map(x => x.dataset.fbEj + ':' + (x.querySelector('[data-fb-hecho]') || {}).dataset?.fbHecho).sort());
   ok('«Ya revisados»: los del canal (Clapping Push Up, Goblet Cossack) y el Pallof (se quedó con el suyo), marcados', JSON.stringify(rev) === '["h1:actual","h2:fb","h6:fb"]', JSON.stringify(rev));
   if (FOTO) { await p.waitForTimeout(1200); await p.locator('#flt-lista').screenshot({ path: path.join(CAPTURAS, `fb-revisados-${ancho}-${FOTO}.png`) }); }
-  ok('la caja dice 0 por revisar y 3 ya revisados', /0\s*por revisar/.test(await p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]').innerText()) && /3 ya revisados/.test(await p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]').innerText()), await p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]').innerText());
+  ok('la caja dice 0 por revisar y 3 ya revisados', /^0\s*en uso por revisar/.test(await p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]').locator('xpath=..').innerText()) && /3 ya revisados/.test(await p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]').locator('xpath=..').innerText()), await p.locator('[data-niveles-revision] [data-nivel="fb-hoy"]').locator('xpath=..').innerText());
   t = await p.evaluate(() => window.TABLAS_FALSAS.ejercicios);
   ok('«Dejar el actual» queda guardado en la base (video_elegido_at)', !!t.find(e => e.id === 'h1').video_elegido_at);
   await p.evaluate(() => fbVer('hoy', 'pend'));
