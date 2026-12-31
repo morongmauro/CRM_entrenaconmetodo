@@ -82,6 +82,7 @@ window.msjAbrir = async (cid) => {
     <p data-mj-ayuda style="font-size:14px;color:#6B6862;margin-top:6px">${MJ_AYUDA.inicio}</p>
     <div data-mj-ej hidden style="margin-top:8px"></div></div>
     ${lab('Mensaje')}<textarea id="mj-texto" rows="4" maxlength="600" placeholder="Escríbelo como se lo dirías tú." class="mj-c" oninput="msjEscribe()"></textarea>
+    ${prCuandoHTML('mj')}
     <div data-mj-todos hidden></div>
     ${asiLlega()}</div>`,
     '<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" data-mj-enviar onclick="msjEnviar()">Enviar a su app</button>'));
@@ -109,7 +110,7 @@ async function msjPonerTodos(si) {
   const caja = document.querySelector('[data-mj-todos]'), uno = document.querySelector('[data-mj-uno]'), btn = document.querySelector('[data-mj-enviar]');
   if (!caja) return;
   caja.hidden = !si; uno.hidden = si;
-  if (!si) { btn.textContent = 'Enviar a su app'; msjEscribe(); return; }
+  if (!si) { msjCuenta(); msjEscribe(); return; }
   msjDonde('inicio');
   td.cs = ((await db.clientes.list().catch(() => [])) || []).filter(c => String(c.estado || '').toLowerCase() === 'activo').sort((a, b) => a.nombre.localeCompare(b.nombre));
   td.ver = td.cs[0] ? String(td.cs[0].id) : null;
@@ -124,9 +125,10 @@ async function msjPonerTodos(si) {
 }
 const elegidosTd = () => td.cs.map(c => filaTd(c.id)).filter(f => f.si);
 window.msjCuenta = () => {
+  if (mj.cid !== 'todos') { const x = document.querySelector('[data-mj-enviar]'); if (x) { x.disabled = false; x.textContent = prLeer('mj').on ? 'Programar' : 'Enviar a su app'; } return; }
   const n = elegidosTd().length, el = document.querySelector('[data-td-n]'), b = document.querySelector('[data-mj-enviar]');
   if (el) el.textContent = `${n} de ${td.cs.length}`;
-  if (b && !td.enviando) { b.textContent = `Enviar a ${n}`; b.disabled = !n; }
+  if (b && !td.enviando) { b.textContent = `${prLeer('mj').on ? 'Programar para' : 'Enviar a'} ${n}`; b.disabled = !n; }
 };
 // «Así le llega» muestra a la persona en la que estás.
 window.msjVer = (id) => { td.ver = String(id); document.querySelectorAll('[data-td-fila]').forEach(f => f.classList.toggle('on', f.dataset.tdFila === td.ver)); msjEscribe(); };
@@ -134,20 +136,29 @@ window.msjSeguro = () => {
   const base = (document.getElementById('mj-texto')?.value || '').trim(), n = elegidosTd().length;
   if (!base) return toast('Escribe el mensaje');
   if (!n) return toast('Elige al menos una persona');
+  const cu = prLeer('mj'); if (cu.error) return toast(cu.error);
   const pie = document.querySelector('[data-mj-enviar]').parentElement;
-  pie.innerHTML = `<span data-td-seguro style="flex:1;font-size:15px;font-weight:600;align-self:center">Les llega ahora a ${n} ${n === 1 ? 'persona' : 'personas'}, con aviso al teléfono.</span><button class="btn btn-secondary" onclick="msjNoTodavia()">Volver</button><button class="btn btn-primary" data-td-si onclick="msjATodos()">Sí, enviar a ${n}</button>`;
-  document.querySelectorAll('[data-mj] textarea,[data-mj] input,[data-mj] select').forEach(x => { x.disabled = true; });
+  pie.innerHTML = `<span data-td-seguro style="flex:1;font-size:15px;font-weight:600;align-self:center">${cu.on ? `Les llega el ${prCuando(cu.iso, true)}` : 'Les llega ahora'} a ${n} ${n === 1 ? 'persona' : 'personas'}, con aviso al teléfono.</span><button class="btn btn-secondary" onclick="msjNoTodavia()">Volver</button><button class="btn btn-primary" data-td-si onclick="msjATodos()">Sí, ${cu.on ? 'programar para' : 'enviar a'} ${n}</button>`;
+  document.querySelectorAll('[data-mj] textarea,[data-mj] input,[data-mj] select,[data-pr-modo]').forEach(x => { x.disabled = true; });
 };
 window.msjNoTodavia = () => {
   const pie = document.querySelector('[data-td-seguro]')?.parentElement; if (!pie) return;
   pie.innerHTML = '<button class="btn btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" data-mj-enviar onclick="msjEnviar()"></button>';
-  document.querySelectorAll('[data-mj] textarea,[data-mj] input,[data-mj] select').forEach(x => { x.disabled = false; });
+  document.querySelectorAll('[data-mj] textarea,[data-mj] input,[data-mj] select,[data-pr-modo]').forEach(x => { x.disabled = false; });
   msjCuenta();
 };
 window.msjATodos = async () => {
   if (td.enviando) return;
   const base = document.getElementById('mj-texto').value.trim(), clave = claveTd(base), lista = elegidosTd().map(f => ({ ...f, texto: textoPara(base, f) }));
   const btn = document.querySelector('[data-td-si]'), tope = (p, ms) => (typeof ppTope === 'function' ? ppTope(p, ms) : p);
+  const cu = prLeer('mj');
+  if (cu.on) {
+    if (cu.error) { msjNoTodavia(); return toast(cu.error); }
+    td.enviando = true; if (btn) { btn.disabled = true; btn.textContent = 'Programando…'; }
+    const bien = await prGuardarInicio(cu.iso, lista, { clave, todos: true, base }).catch(() => false);
+    td.enviando = false; if (bien) closeModal(); else msjNoTodavia();
+    return;
+  }
   td.enviando = true; if (btn) btn.disabled = true;
   document.querySelector('[data-td-seguro]')?.parentElement.querySelector('.btn-secondary')?.setAttribute('disabled', '');
   let van = 0, avisos = 0, antes = 0; const no = [], decir = () => { if (btn) btn.textContent = `Enviando ${van} de ${lista.length}…`; };
@@ -181,6 +192,8 @@ window.msjATodos = async () => {
 };
 window.msjDonde = (k) => {
   mj.donde = k;
+  const cu = document.querySelector('[data-pr="mj"]'); if (cu) cu.hidden = k === 'ejercicio';
+  msjCuenta();
   document.querySelectorAll('[data-mj-donde]').forEach(b => { b.setAttribute('aria-checked', b.dataset.mjDonde === k); });
   document.querySelector('[data-mj-ayuda]').textContent = MJ_AYUDA[k];
   document.querySelector('[data-mj-ej]').hidden = k !== 'ejercicio';
@@ -210,11 +223,13 @@ window.msjEnviar = async () => {
   if (!mj.cid) return toast('Elige el cliente');
   if (mj.donde === 'ejercicio' && (i == null || i === '')) return toast('Elige el ejercicio');
   if (!texto) return toast('Escribe el mensaje');
+  const cu = prLeer('mj'); if (cu.error) return toast(cu.error);
   if (enviando) return;
   enviando = true;
   try {
     const c = await clienteNs(mj.cid);
     if (!c) return toast('No encuentro ese cliente');
+    if (cu.on) { if (await prGuardarInicio(cu.iso, [{ c, texto }], { clave: `mensaje:${Date.now()}`, base: texto })) closeModal(); return; }
     if (mj.donde === 'ejercicio') {
       const { r, x } = mj.ejs[Number(i)];
       if (await ccEnviarA({ cliente_id: c.id, ejercicio_id: x.ejercicio_id, rutina_id: r.id, rutina_ejercicio_id: x.id, e: x.ejercicios || { id: x.ejercicio_id } }, texto, 'puntual')) closeModal();

@@ -127,6 +127,7 @@ routes.comunidad = async () => {
             <span>Avisar por notificación<span class="block text-xs text-slate-500">${avisoDias != null && avisoDias < 7
               ? `Ya avisaste hace ${avisoDias === 0 ? 'menos de un día' : avisoDias === 1 ? '1 día' : `${avisoDias} días`}. Para que no se cansen, máximo una vez por semana: de nuevo en ${7 - avisoDias} ${7 - avisoDias === 1 ? 'día' : 'días'}.`
               : 'Solo para lo importante, máximo una vez por semana. Les llega «Nuevo en la comunidad» al teléfono a quien tenga los avisos activos.'}</span></span></label>
+          ${typeof prCuandoHTML === 'function' ? prCuandoHTML('com') : ''}
           <div class="flex items-center gap-3 mt-4">
             <button class="btn btn-primary" id="com-publicar" onclick="comPublicar()">Publicar</button>
             <span class="text-xs text-slate-500">Le llega a tus ${activos.length} clientes activos.</span>
@@ -204,6 +205,8 @@ window.comPublicar = async () => {
   if (_com.publicando) return;
   const texto = (document.getElementById('com-texto').value || '').trim();
   if (!texto) { toast('Escribe algo para publicar'); return; }
+  const cu = typeof prLeer === 'function' ? prLeer('com') : { on: false };
+  if (cu.error) { toast(cu.error); return; }
   _com.publicando = true;
   const fila = {
     texto,
@@ -211,6 +214,12 @@ window.comPublicar = async () => {
     enlace_url: (document.getElementById('com-enlace').value || '').trim() || null,
     fijado: document.getElementById('com-fijar').checked,
   };
+  if (cu.on) {
+    const av = document.getElementById('com-avisar'), bien = await prGuardar('comunidad', cu.iso, { ...fila, avisar: !!(av && av.checked && !av.disabled) }).catch(() => false);
+    _com.publicando = false;
+    if (bien) routes.comunidad();
+    return;
+  }
   const { error } = await sb.from('comunidad_posts').insert(fila);
   _com.publicando = false;
   if (error) { toastError('No se pudo publicar: ' + (error.message || 'error')); return; }

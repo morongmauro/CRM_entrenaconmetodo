@@ -4,7 +4,7 @@
 // Los mensajes que tienes listos para la Comunidad, en orden. Los subes o
 // bajas con las flechas (la fecha se queda en su lugar: lo que se mueve es
 // el mensaje), los editas y, el día que toca, «Publicar» lo manda a tu
-// equipo como cualquier publicación. Nada sale solo.
+// equipo como cualquier publicación. Solo sale solo lo que programes (programados.js).
 //
 // Vive en comunidad_borradores (migraciones/comunidad-borradores.sql). Sin
 // esa tabla la tarjeta lo dice y lo demás de Comunidad sigue igual.
@@ -181,7 +181,7 @@ function ccalCajaHTML() {
 async function ccalPintar() {
   const caja = document.getElementById('com-calendario');
   if (!caja) return;
-  const d = await ccalCargar();
+  const [d] = await Promise.all([ccalCargar(), typeof prCargar === 'function' ? prCargar().catch(() => []) : null]);
   const cab = (extra = '') => `<div class="flex items-center justify-between gap-3"><h3 class="em-h3">Calendario de publicaciones</h3>${extra}</div>`;
   if (d.error) {
     caja.innerHTML = `${cab()}<div class="text-sm text-slate-600 mt-2">Falta preparar la base: corre <strong>migraciones/comunidad-borradores.sql</strong> en Supabase (SQL Editor) y vuelve a entrar.</div>`;
@@ -191,12 +191,12 @@ async function ccalPintar() {
   const hechos = d.filas.filter(f => f.publicado_en).sort((a, b) => (a.publicado_en < b.publicado_en ? 1 : -1));
   if (!d.filas.length) {
     caja.innerHTML = `${cab()}
-      <p class="text-xs text-slate-500 mt-1 mb-3">Tus mensajes listos, en orden. Los mueves, los editas y los publicas el día que toca. Nada sale solo.</p>
+      <p class="text-xs text-slate-500 mt-1 mb-3">Tus mensajes listos, en orden. Los mueves, los editas y los publicas el día que toca, o los programas para que salgan solos.</p>
       <button class="btn btn-primary btn-sm" data-ccal-cargar onclick="ccalCargarSugeridos()">Cargar los ${CCAL_SUGERIDOS.length} mensajes sugeridos</button>`;
     return;
   }
   const fila = (f, i) => {
-    const editando = _ccal.editando === f.id;
+    const editando = _ccal.editando === f.id, prog = typeof prDeBorrador === 'function' ? prDeBorrador(f.id) : null;
     const titulo = ccalPrimeraLinea(f.texto);
     const resto = String(f.texto || '').slice(String(f.texto || '').indexOf(titulo) + titulo.length).trim();
     return `<div class="mc-li mc-cal" data-ccal-fila="${f.id}">
@@ -210,16 +210,19 @@ async function ccalPintar() {
             : `<div class="mc-cal-t" data-ccal-titulo>${escapeHtml(titulo)}</div>
                <div class="mn-g mc-una">${escapeHtml(resto)}</div>
                <div class="flex flex-wrap items-center gap-4 mt-2">
-                 <button class="btn btn-primary btn-sm" data-ccal-publicar onclick="ccalPublicar('${f.id}')">Publicar</button>
+                 ${prog ? `<b data-ccal-programado>Sale solo el ${escapeHtml(prCuando(prog.sale_en))}</b>
+                 <button type="button" class="ca-l" onclick="prEditar('${prog.id}')">Cambiar</button>
+                 <button type="button" class="ca-l" onclick="prCancelar('${prog.id}')">No programar</button>` : `<button class="btn btn-primary btn-sm" data-ccal-publicar onclick="ccalPublicar('${f.id}')">Publicar</button>
+                 <button type="button" class="ca-l" data-ccal-programar onclick="prBorrador('${f.id}')">Programar</button>
                  <button type="button" class="ca-l" onclick="ccalEditar('${f.id}')">Ver y editar</button>
-                 <button type="button" class="ca-l" title="Lo archiva: no se borra" onclick="ccalQuitar('${f.id}')">Quitar</button>
+                 <button type="button" class="ca-l" title="Lo archiva: no se borra" onclick="ccalQuitar('${f.id}')">Quitar</button>`}
                </div>`}
         </div>
       </div>
     </div>`;
   };
   caja.innerHTML = `${cab(`<span class="text-xs text-slate-500">${pend.length} por publicar</span>`)}
-    <p class="text-xs text-slate-500 mt-1">Muévelos con las flechas: la fecha se queda en su lugar y cambia el mensaje. «Publicar» lo manda a tu equipo.</p>
+    <p class="text-xs text-slate-500 mt-1">Muévelos con las flechas: la fecha se queda en su lugar y cambia el mensaje. «Publicar» lo manda ya; «Programar», el día y la hora que elijas.</p>
     <div class="mc-cal-lista ${_ccal.todos ? 'todos' : ''}">${pend.length ? pend.map(fila).join('') : '<div class="text-sm text-slate-500 pt-3">Ya publicaste todos.</div>'}</div>
     ${pend.length > 3 ? `<button type="button" class="ca-l mt-3" data-ccal-todos onclick="_ccal.todos=!_ccal.todos;ccalPintar()">${_ccal.todos ? 'Ver solo los 3 que siguen' : `Ver los ${pend.length} mensajes`}</button>` : ''}
     ${hechos.length ? `<div class="mt-4 pt-3" style="border-top:1px solid #f1f5f9">
