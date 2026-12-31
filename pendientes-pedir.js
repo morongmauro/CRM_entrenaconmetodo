@@ -390,15 +390,29 @@ const PPV_ESTADO = {
   falta: ['#EFEDE7', '#55565B'], tarde: ['#FDECEA', '#B4321F'], entregado: ['#E6F2E9', '#2F7F45'],
   recibido: ['#EAF1FB', '#1E4E8C'], bien: ['#E6F2E9', '#2F7F45'], mejorar: ['#FCEBDD', '#B4541D'], mal: ['#FDECEA', '#B4321F'],
 };
+// Nada de esta ventana espera para siempre: si una lectura no contesta, se
+// sigue sin ella (o se dice, con «Intentar otra vez»).
+const PP_TOPE = 15000;
+const ppTope = (promesa, ms = PP_TOPE) => { let t; return Promise.race([promesa, new Promise((_, no) => { t = setTimeout(() => no(new Error('tarda')), ms); })]).finally(() => clearTimeout(t)); };
 window.ppVideos = async (id) => {
+  // La ventana sale en el mismo toque, y se llena cuando llega lo del cliente.
+  const mia = () => document.querySelector(`#modal:not(.hidden) :is([data-pp-videos="${id}"],[data-ppv-cargando="${id}"])`);
+  if (!document.querySelector(`#modal:not(.hidden) [data-pp-videos="${id}"]`)) openModal(modalShell('Videos', `<div data-ppv-cargando="${id}" class="space-y-3"><div class="sk sk-line" style="width:45%"></div><div class="sk sk-card"></div><div class="sk sk-line" style="width:70%"></div></div>`), { wide: true });
+  try { await ppVideosPintar(id, mia); } catch (e) {
+    console.warn('videos', e);
+    const caja = document.querySelector(`#modal:not(.hidden) [data-ppv-cargando="${id}"]`);
+    if (caja) caja.innerHTML = `<p style="font-size:15px;margin:0 0 14px">No cargaron sus videos: la conexión no contestó. Lo que guardaste no se pierde.</p><button type="button" class="btn btn-primary" data-ppv-reintentar onclick="ppVideos('${id}')">Intentar otra vez</button>`;
+  }
+};
+async function ppVideosPintar(id, mia) {
   const hoy = fmt.hoy();
   const dias = (f) => tqEntre(ppDia(f), hoy);
   const hace = (f) => { const d = dias(f); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`; };
-  const c = (_tq.datos && (_tq.datos.filas.find(x => String(x.c.id) === String(id)) || {}).c) || await db.clientes.get(id);
-  const [vids] = await Promise.all([
-    typeof vtDb !== 'undefined' ? vtDb.lista(id) : Promise.resolve([]),
-    typeof entDb !== 'undefined' ? entDb.ejercicios().catch(() => []) : null,
-  ]);
+  // Las vistas previas necesitan la galería y «de su ciclo» sus rutinas: si no contestan, la ventana sale sin eso.
+  const galeria = typeof entDb !== 'undefined' ? ppTope(entDb.ejercicios(), 8000).catch(() => []) : null;
+  const deCiclo = ppTope(ppEjerciciosCiclo(id), 8000).catch(() => []);
+  const c = (_tq.datos && (_tq.datos.filas.find(x => String(x.c.id) === String(id)) || {}).c) || await ppTope(db.clientes.get(id));
+  const [vids] = await Promise.all([typeof vtDb !== 'undefined' ? ppTope(vtDb.lista(id)) : [], galeria]);
   const filas = vids || [];
   const clave = (x) => x.ejercicio_id || `n:${String(x.ejercicio_nombre || '').toLowerCase()}`;
   const ult = {};
@@ -417,8 +431,6 @@ window.ppVideos = async (id) => {
   const faltan = pedidos.filter(o => o.x.estado === 'pedido' && !o.m && !o.fuera);
   const pausados = pedidos.filter(o => o.x.estado === 'pedido' && !o.m && o.fuera);
   const entregados = pedidos.filter(o => o.m || o.x.estado !== 'pedido');
-  // Las vistas previas necesitan los videos de la galería (aunque no hayas abierto el constructor).
-  try { if (typeof entDb !== 'undefined' && !(typeof _ent !== 'undefined' && (_ent.ejercicios || []).length)) await entDb.ejercicios(); } catch (e) { /* sin galería: «Sin video» */ }
   const prev = (ejId, nombre) => {
     const h = ejId && typeof entMiniPreviewHTML === 'function' ? entMiniPreviewHTML({ id: ejId }) : '';
     return `<div class="ppv-prev">${h || 'Sin video'}</div>`;
@@ -450,25 +462,12 @@ window.ppVideos = async (id) => {
       <div class="ppv-b">${btn}</div></div>`;
   };
   // De su ciclo, sin pedir (lo que no está esperando ni por revisar).
-  let ciclo = [];
-  try {
-    if (typeof entDb !== 'undefined') {
-      const fases = await entDb.fases(id);
-      const fase = typeof entCicloVigente === 'function' ? entCicloVigente(fases) : null;
-      const rutinas = fase ? await entDb.rutinasDeFase(fase.id) : [];
-      const porRutina = rutinas.length ? await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id)) : {};
-      const vistos = new Set();
-      rutinas.forEach(r => (porRutina[r.id] || []).forEach(re => {
-        if (!re.ejercicios || vistos.has(re.ejercicio_id) || ['calentamiento', 'estiramiento_pasivo', 'cardio'].includes(re.ejercicios.tipo)) return;
-        vistos.add(re.ejercicio_id);
-        const u = ult[re.ejercicio_id];
-        if (u && (u.estado === 'pedido' || u.estado === 'recibido')) return;
-        ciclo.push({ id: re.ejercicio_id, nombre: typeof entNombres === 'function' ? entNombres(re.ejercicios).grande : (re.ejercicios.nombre || 'Ejercicio'), u });
-      }));
-    }
-  } catch (e) { ciclo = []; }
+  const ciclo = (await deCiclo).map(e => ({ ...e, u: ult[e.id] })).filter(e => !(e.u && (e.u.estado === 'pedido' || e.u.estado === 'recibido')));
+  // La cerraste, o abriste otra mientras cargaba: no se te pone encima.
+  if (!mia()) return;
+  const marcadosYa = new Set([...document.querySelectorAll(`[data-pp-videos="${id}"] .ppv-chk:checked`)].map(i => i.value));   // lo que ya marcaste no se pierde al ponerse al día
   const filaCiclo = (e) => `<label class="ppv-f" data-ppv-ciclo="${e.id}" style="cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400">
-      <input type="checkbox" class="ppv-chk" value="${e.id}" data-nombre="${escapeHtml(e.nombre)}" style="width:18px;height:18px;flex:none">${prev(e.id, e.nombre)}
+      <input type="checkbox" class="ppv-chk" value="${e.id}"${marcadosYa.has(String(e.id)) ? ' checked' : ''} data-nombre="${escapeHtml(e.nombre)}" style="width:18px;height:18px;flex:none">${prev(e.id, e.nombre)}
       <div style="flex:1;min-width:0"><div class="ppv-n">${escapeHtml(e.nombre)}</div><div class="ppv-s">${e.u ? `Último video: <b>${escapeHtml(typeof VT_ESTADO !== 'undefined' && VT_ESTADO[e.u.estado] ? VT_ESTADO[e.u.estado].txt : e.u.estado)}</b> · ${hace(e.u.pedido_en)}` : 'Nunca le pediste video'}</div></div></label>`;
   const resumen = pedidos.length ? `${pedidos.length} pedido${pedidos.length === 1 ? '' : 's'} · <b style="color:#2F7F45">${entregados.length} entregado${entregados.length === 1 ? '' : 's'}</b>${faltan.length ? ` · <b style="color:#B4321F">${faltan.length} falta${faltan.length === 1 ? '' : 'n'}</b>` : ' · <b style="color:#2F7F45">todos enviados</b>'}${pausados.length ? ` · ${pausados.length} en pausa (fuera de su ciclo)` : ''}` : 'Todavía no le has pedido videos.';
   openModal(modalShell(`Videos · ${escapeHtml((c && c.nombre) || '')}`, `<div data-pp-videos="${id}">
@@ -479,12 +478,29 @@ window.ppVideos = async (id) => {
     `<button class="btn btn-secondary" onclick="closeModal()">Cerrar</button>
      ${faltan.length ? `<button class="btn btn-secondary" data-ppv-recordar onclick="ppRecordar('${id}','video')">Recordar los que faltan</button>` : ''}
      ${ciclo.length ? `<button class="btn btn-primary" data-ppv-pedir onclick="ppPedirMarcados('${id}')">Pedir los marcados</button>` : ''}`), { wide: true });
-};
+}
+// Los ejercicios de fuerza de su ciclo de hoy, una vez cada uno.
+async function ppEjerciciosCiclo(id) {
+  if (typeof entDb === 'undefined') return [];
+  const fases = await entDb.fases(id);
+  const fase = typeof entCicloVigente === 'function' ? entCicloVigente(fases) : null;
+  const rutinas = fase ? await entDb.rutinasDeFase(fase.id) : [];
+  const porRutina = rutinas.length ? await entDb.ejerciciosDeRutinas(rutinas.map(r => r.id)) : {};
+  const vistos = new Set(), ciclo = [];
+  rutinas.forEach(r => (porRutina[r.id] || []).forEach(re => {
+    if (!re.ejercicios || vistos.has(re.ejercicio_id) || ['calentamiento', 'estiramiento_pasivo', 'cardio'].includes(re.ejercicios.tipo)) return;
+    vistos.add(re.ejercicio_id);
+    ciclo.push({ id: re.ejercicio_id, nombre: typeof entNombres === 'function' ? entNombres(re.ejercicios).grande : (re.ejercicios.nombre || 'Ejercicio') });
+  }));
+  return ciclo;
+}
 // Lo de la ventana cambió: se repinta la fila y la ventana.
 async function ppRefrescarVideos(id) {
   _tq.datos = null; _tq.leido = 0;
-  if (_currentView === 'toques' && typeof rerenderView === 'function') await rerenderView();
-  if (document.querySelector(`[data-pp-videos="${id}"]`)) await ppVideos(id);
+  const fila = _currentView === 'toques' && typeof rerenderView === 'function' ? Promise.resolve(rerenderView()).catch(e => console.warn('toques', e)) : null;
+  if (document.querySelector(`#modal:not(.hidden) [data-pp-videos="${id}"]`)) await ppVideos(id);
+  // Con lo de Toques al día (marcas y «entregado»), la ventana se pone igual.
+  if (fila) fila.then(() => { if (document.querySelector(`#modal:not(.hidden) [data-pp-videos="${id}"]`)) ppVideos(id); });
 }
 // Ir a lo último que cargó: sus fotos o su peso y medidas, en Composición.
 window.ppVerCarga = async (id, tipo) => {
@@ -502,30 +518,42 @@ window.ppMejorar = async (id, filaId) => {
   let v = null;
   try { const { data } = await sb.from('videos_tecnica').select('*').eq('id', filaId); v = (data || [])[0] || null; } catch (e) { v = null; }
   if (!v) { toast('No encontré ese pedido'); return; }
-  openModal(modalShell(`Pedir de nuevo · ${escapeHtml(v.ejercicio_nombre || 'video')}`, `<div data-ppm-modal="${filaId}">
+  openModal(modalShell(`Pedir de nuevo · ${escapeHtml(v.ejercicio_nombre || 'video')}`, `<div data-ppm-modal="${filaId}" data-form-crm>
     <label class="block text-sm font-semibold text-slate-700 mb-1">Qué debe corregir (le sale en su app)</label>
     <textarea id="ppm-nota" class="input w-full" rows="3" placeholder="Ej.: Rodillas hacia afuera al subir; bajar más controlado">${escapeHtml(v.nota || '')}</textarea>
     <p class="text-xs text-slate-500 mt-2">Queda «Pedido de nuevo · debe mejorar» y en su app le sale que debe grabarlo otra vez, con esto que escribas.</p>
+    <p data-ppm-aviso hidden role="alert" style="margin:12px 0 0;font-size:15px;font-weight:600;color:#B2402B"></p>
   </div>`, `<button class="btn btn-secondary" onclick="ppVideos('${id}')">Volver</button><button class="btn btn-primary" data-ppm-confirmar onclick="ppMejorarConfirmar('${id}','${filaId}')">Pedir de nuevo</button>`));
 };
 window.ppMejorarConfirmar = async (id, filaId) => {
+  const caja = document.querySelector(`[data-ppm-modal="${filaId}"]`), btn = document.querySelector('[data-ppm-confirmar]');
+  if (!caja || !btn || btn.disabled) return;   // un segundo toque no lo pide dos veces
   const nota = (document.getElementById('ppm-nota')?.value || '').trim();
+  const aviso = caja.querySelector('[data-ppm-aviso]');
+  const ocupado = (si) => { btn.disabled = si; btn.setAttribute('aria-busy', String(si)); btn.textContent = si ? 'Guardando…' : 'Pedir de nuevo'; };
+  const noSe = (t) => { ocupado(false); aviso.textContent = t; aviso.hidden = false; };
+  ocupado(true); aviso.hidden = true;
   let v = null;
-  try { const { data } = await sb.from('videos_tecnica').select('*').eq('id', filaId); v = (data || [])[0] || null; } catch (e) { v = null; }
-  if (!v) { toast('No encontré ese pedido'); return; }
-  if (!(await vtDb.actualizar(filaId, { estado: v.estado === 'mal' ? 'mal' : 'mejorar', revisado_en: v.revisado_en || fmt.hoy(), nota: nota || null }))) return;
-  if (!(await vtDb.crear([{ cliente_id: id, ejercicio_id: v.ejercicio_id || null, ejercicio_nombre: v.ejercicio_nombre || null, estado: 'pedido', pedido_en: fmt.hoy(), pedido_de: v.id }]))) return;
-  const c = (_tq.datos && (_tq.datos.filas.find(x => String(x.c.id) === String(id)) || {}).c) || await db.clientes.get(id);
-  const nombre = String((c && c.nombre) || '').trim().split(/\s+/)[0] || '';
+  try {
+    v = ((await ppTope(sb.from('videos_tecnica').select('*').eq('id', filaId))).data || [])[0] || null;
+    if (!v) return noSe('No encontré ese pedido. Ciérralo y vuelve a abrir sus videos.');
+    // Si el intento anterior alcanzó a crearlo y se cortó, no se crea otro.
+    const ya = ((await ppTope(sb.from('videos_tecnica').select('*').eq('pedido_de', filaId))).data || []).length > 0;
+    if (!(await ppTope(vtDb.actualizar(filaId, { estado: v.estado === 'mal' ? 'mal' : 'mejorar', revisado_en: v.revisado_en || fmt.hoy(), nota: nota || null })))) return noSe('No se guardó. Lo que escribiste sigue aquí: toca «Pedir de nuevo» otra vez.');
+    if (!ya && !(await ppTope(vtDb.crear([{ cliente_id: id, ejercicio_id: v.ejercicio_id || null, ejercicio_nombre: v.ejercicio_nombre || null, estado: 'pedido', pedido_en: fmt.hoy(), pedido_de: v.id }])))) return noSe('No se guardó. Lo que escribiste sigue aquí: toca «Pedir de nuevo» otra vez.');
+  } catch (e) { return noSe('La conexión no contestó. Lo que escribiste sigue aquí: toca «Pedir de nuevo» otra vez.'); }
   const ej = v.ejercicio_nombre || 'ese ejercicio';
+  toast(`${ej}: pedido de nuevo · debe mejorar`);
+  // Ya quedó: se pasa a sus videos sin esperar a nada más.
+  if (document.contains(caja)) ppVideos(id).then(() => ppRefrescarVideos(id)); else ppRefrescarVideos(id);
+  let c = _tq.datos && (_tq.datos.filas.find(x => String(x.c.id) === String(id)) || {}).c;
+  if (!c) c = await ppTope(db.clientes.get(id)).catch(() => null);
+  const nombre = String((c && c.nombre) || '').trim().split(/\s+/)[0] || '';
   const texto = `Hola${nombre ? ' ' + nombre : ''}, revisé tu video de ${ej}. Hay detalles de técnica por mejorar${nota ? `: ${nota}` : ''}. Cuando puedas, grábalo de nuevo y me lo envías para revisarlo otra vez.`;
   const tel = String((c && c.telefono) || '').replace(/\D/g, '');
   if (tel) window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
   else { try { await navigator.clipboard.writeText(texto); toast('Mensaje copiado: pégalo en WhatsApp'); } catch (e) { /* nada */ } }
   if (typeof segRegistrar === 'function') segRegistrar(id, { origen: 'videos', titulo: 'Pedir video de nuevo', texto }).catch(() => {});
-  toast(`${ej}: pedido de nuevo · debe mejorar`);
-  await ppVideos(id);
-  await ppRefrescarVideos(id);
 };
 // Lo marcaste revisado por error: vuelve a «Por llegar» (sin la revisión ni su toque).
 window.ppDeshacerRevision = async (id, filaId) => {
@@ -626,3 +654,19 @@ window.ppEntrego = async (id, tipo, claveEj = null) => {
   .pp-ej .pp-b{padding:3px 9px;font-size:11px}`;
   document.head.appendChild(s);
 })();
+
+// Los botones de «Videos» dicen «Guardando…» apenas los tocas, y un segundo
+// toque no repite la acción. Si la conexión no contesta, vuelven y se avisa.
+['ppPedirMarcados', 'ppRecordar', 'ppDeshacerRevision', 'ppQuitarVideo', 'ppDesmarcar', 'ppEntrego'].forEach((n) => {
+  const hacer = window[n]; if (typeof hacer !== 'function') return;
+  window[n] = async (...a) => {
+    const ev = window.event, btn = ev && ev.type === 'click' && ev.target && ev.target.closest ? ev.target.closest('#modal-content button') : null;
+    if (!btn) return hacer(...a);
+    if (btn.disabled) return;
+    const antes = btn.textContent, p = hacer(...a);
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    try { return await ppTope(p, 20000); }
+    catch (e) { toastError('La conexión no contestó. Revisa si quedó guardado antes de repetirlo.'); }
+    finally { if (document.contains(btn)) { btn.disabled = false; btn.textContent = antes; } }
+  };
+});

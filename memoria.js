@@ -106,7 +106,7 @@
     const k = [quien, url, h.get('range'), h.get('accept'), h.get('prefer')].join('|');
     // Sin la señal de cancelar de quien pregunta primero: la respuesta es de todos.
     const { signal, ...op } = o || {};
-    const r = await leer(k, url, () => base(u, op).then(async r => ({ ok: r.ok, status: r.status, statusText: r.statusText, headers: [...r.headers.entries()], cuerpo: await r.text() })));
+    const r = await leer(k, url, () => base(u, { ...op, signal: AbortSignal.timeout(25000) }).then(async r => ({ ok: r.ok, status: r.status, statusText: r.statusText, headers: [...r.headers.entries()], cuerpo: await r.text() })));
     return new Response([204, 205, 304].includes(r.status) ? null : r.cuerpo, { status: r.status, statusText: r.statusText, headers: r.headers.filter(([n]) => !/^content-(encoding|length)$/i.test(n)) });
   };
   // Con qué abre: ajustes, clientes y pagos no se guardan, así que se piden

@@ -79,7 +79,8 @@
   // ── Traer de la base ──────────────────────────────────────────────────
   async function pedir(tabla, q, cuenta) {
     const h = { ...cab, accept: 'application/json' }; if (cuenta) h.prefer = 'count=exact';
-    const r = await base(`${dir}${tabla}?${q}`, { headers: h });
+    // Con tope: una lectura que nunca contesta dejaba esperando a todas las de su tabla.
+    const r = await base(`${dir}${tabla}?${q}`, { headers: h, signal: AbortSignal.timeout(25000) });
     if (!r.ok) { const e = new Error(tabla + ' ' + r.status); e.status = r.status; throw e; }
     return { filas: await r.json(), total: Number(((r.headers.get('content-range') || '').split('/')[1])) || null };
   }
