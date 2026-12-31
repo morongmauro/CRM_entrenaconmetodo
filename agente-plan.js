@@ -221,7 +221,7 @@ function agpNeto(l) {
   const partes = [], actividades = [];
   for (const k of ks) {
     const [t, id] = k.split('|'), x = _agp.filas[t].get(id), antes = _agp.base[t].get(id);
-    if (x.k !== 'cambio' || Object.keys(x.parche).some(c => !['dias_semana', 'dia_semana', 'updated_at', 'fechas_excluidas'].includes(c))) return null;
+    if (x.k !== 'cambio' || Object.keys(x.parche).some(c => !['dias_semana', 'dia_semana', 'updated_at', 'fechas_excluidas', 'fechas_quitadas'].includes(c))) return null;
     if (t !== 'fases' && x.parche.dias_semana) (t === 'rutinas' ? partes : actividades).push(`${antes.nombre || antes.titulo}: ${agpDeA(rutDiasDe(antes), x.parche.dias_semana)}`);
   }
   if (!partes.length && !actividades.length) return null;
@@ -681,6 +681,9 @@ Object.assign(RUT_HERRAMIENTAS, {
     const limpiar = async () => { const cam = await agpCambiosDia(f.id); for (const e of cam.extras.filter(z => String(z.fecha).slice(0, 10) === fecha)) await agpBorra('rutina_extras', e.id); };
     const quitarPlan = async () => { const { origen, ...q } = nueva; const cam = await agpCambiosDia(f.id); for (const e of cam.quitados.filter(z => String(z.fecha).slice(0, 10) === fecha)) await agpBorra('rutina_dias_quitados', e.id); agpNuevo('rutina_dias_quitados', { ...q, rutina_id: ahi.id, created_at: new Date().toISOString() }); };
     if (accion === 'quitar') {
+      // Un bloque complementario (una movilidad, un recovery): se quita él, no la fuerza de ese día.
+      const bq = rutina && typeof bqDelDia === 'function' ? rutBuscarRutina(bqDelDia(f, rutinas, fecha), rutina) : null;
+      if (bq) return rutProponer(`Quitar ${bq.nombre} del ${agpFecha(fecha)}`, 'Solo ese día', async () => { agpCambia('rutinas', bq.id, { fechas_quitadas: [...new Set([...bqQuitadas(bq), fecha])].sort() }); });
       if (!ahi) return { error: `El ${agpFecha(fecha)} no tiene rutina.` };
       return rutProponer(`Quitar ${ahi.nombre} del ${agpFecha(fecha)}`, 'Solo ese día', async () => { if (rd.extra(fecha)) await limpiar(); else await quitarPlan(); });
     }

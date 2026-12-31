@@ -810,7 +810,7 @@ summary.list-none { list-style: none; }
 .ent-chip-quitar:hover { color: #dc2626; }
 @media (hover: none) { .ent-chip-quitar { opacity: 1; } }
 .ent-chip-rutina { position: relative; }
-.ent-chip-rutina:hover .ent-chip-quitar { opacity: 1; }
+.ent-chip-rutina:hover .ent-chip-quitar, .ent-chip-bloque:hover .ent-chip-quitar { opacity: 1; }
 
 /* Cuánto dura la rutina (constructor). */
 .ent-tiempo { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; margin-top: .35rem; }

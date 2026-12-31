@@ -134,10 +134,25 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   ok(`${tag} · poner Lower los miércoles deja el bloque con sus 7 días`, JSON.parse(await dias(p, idDe('Lower Body + Core Training'))).includes('X') && (await dias(p, 'bq-elbow')) === '["L","M","X","J","V","S","D"]', `${await dias(p, idDe('Lower Body + Core Training'))} ${await dias(p, 'bq-elbow')}`);
   await p.evaluate(() => { try { closeModal(); } catch (e) {} });
 
+  // La ✕ del bloque en la casilla: solo ese día, y se puede deshacer.
+  const x24 = p.locator('.ent-celda[data-fecha="2026-09-24"] [data-quitar-bloque]');
+  await p.locator('.ent-celda[data-fecha="2026-09-24"] .ent-chip-bloque').hover();
+  ok(`${tag} · el bloque trae su ✕ en la casilla; el que ya hizo, no`, await x24.isVisible() && await p.locator('.ent-celda[data-fecha="2026-09-08"] [data-quitar-bloque]').count() === 0);
+  await p.screenshot({ path: path.join(CAPTURAS, `bloque-quitar-1-${tag}.png`) });
+  await x24.click(); await p.waitForSelector('[data-fz-solo]', { timeout: 5000 }); await p.waitForTimeout(300);
+  ok(`${tag} · pregunta: solo este día o todos los jueves`, await p.locator('[data-fz-solo]').count() === 1 && /Todos los jueves/.test(await p.locator('[data-fz-todos]').innerText()));
+  await p.screenshot({ path: path.join(CAPTURAS, `bloque-quitar-2-${tag}.png`) });
+  await p.locator('[data-fz-solo]').click(); await p.waitForTimeout(900);
+  ok(`${tag} · «Solo este día»: sale del 24 y sigue los otros jueves, con su fuerza intacta`, (await bloques(p, '2026-09-24')).length === 0 && (await bloques(p, '2026-09-17')).length === 1 && (await bloques(p, '2026-09-25')).length === 1 && (await dias(p, 'bq-elbow')) === '["L","M","X","J","V","S","D"]', await dias(p, 'bq-elbow'));
+  await p.locator('.ent-celda[data-fecha="2026-09-24"] .ent-celda-num').click(); await p.waitForSelector('[data-bq-devolver]', { timeout: 5000 });
+  await p.locator('[data-bq-devolver]').click(); await p.waitForTimeout(900);
+  ok(`${tag} · «Volver a ponerlo» lo devuelve`, (await bloques(p, '2026-09-24')).length === 1);
+
   // Quitar el bloque de los domingos desde el panel.
   await p.locator('.ent-celda[data-fecha="2026-09-20"] .ent-celda-num').click();
   await p.waitForSelector('[data-bq-quitar]', { timeout: 5000 });
   await p.locator('[data-bq-quitar]').click();
+  await p.locator('[data-fz-todos]').click();
   await p.waitForTimeout(900);
   ok(`${tag} · «Quitar» el bloque del domingo: deja los domingos y nada más`, (await dias(p, 'bq-elbow')) === '["L","M","X","J","V","S"]' && (await bloques(p, '2026-09-27')).length === 0 && (await bloques(p, '2026-09-26')).length === 1, await dias(p, 'bq-elbow'));
   // Y volver a ponerlo: «+ Añadir otro bloque a este día» → «Todos los domingos».
