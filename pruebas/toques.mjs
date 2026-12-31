@@ -90,6 +90,7 @@ async function abrir(ancho, alto, prueba = true) {
   const p = await ctx.newPage();
   const errores = [];
   p.on('pageerror', e => errores.push(e.message));
+  await ctx.addInitScript(() => { try { localStorage.setItem('crm:toques-completas', '1'); } catch (e) { /* nada */ } });
   await ctx.addInitScript(([t, on]) => { window.ABIERTOS = []; window.open = (u) => { window.ABIERTOS.push(String(u)); return null; }; window.TABLAS_FALSAS = t; if (on) localStorage.setItem('crm:prueba', '1'); }, [tablas(), prueba]);
   await p.route('**/*', (ruta) => {
     const u = ruta.request().url();
@@ -124,7 +125,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   await p.locator('[data-tq-tabla]').waitFor({ timeout: 15000 });
   const est = await p.locator('tr[data-tq-cliente]').evaluateAll(els => els.map(e => `${e.dataset.tqCliente}:${e.dataset.tqGrupo}`));
   ok(`${tag} · por urgencia: responder, te toca (más días primero), al día (${est})`, JSON.stringify(est) === JSON.stringify(['c1:responder', 'c2:toca', 'c4:toca', 'c0:aldia', 'c5:aldia']), JSON.stringify(est));
-  ok(`${tag} · la tabla completa: 10 columnas y todo lo de cada cliente en su fila`, (await p.locator('[data-tq-tabla] thead th').count()) === 10 && await p.locator('tr[data-tq-det] [data-tq="seguimiento"]').count() === 5 && await p.locator('tr[data-tq-det] [data-tq="dicho"]').count() === 5);
+  ok(`${tag} · la tabla completa: sus 9 columnas en 3 grupos y todo lo de cada cliente en su fila`, (await p.locator('[data-tq-tabla] thead tr:last-child th').count()) === 9 && (tag !== 'ancho' || (await p.locator('[data-tq-tabla] .tq-gr').innerText()).replace(/\s+/g, ' ').trim() === 'Contacto Su semana Lo que sigue') && await p.locator('tr[data-tq-det] [data-tq="seguimiento"]').count() === 5 && await p.locator('tr[data-tq-det] [data-tq="dicho"]').count() === 5);
   ok(`${tag} · sin el inactivo`, !/Pedro/.test(await p.locator('[data-tq-tabla]').innerText()));
   // Buscar por nombre: sin tildes ni mayúsculas, filtra al escribir y se borra con la ×.
   await p.locator('[data-tq-buscar]').fill('lucia');

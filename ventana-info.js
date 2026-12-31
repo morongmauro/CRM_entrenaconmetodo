@@ -36,7 +36,7 @@
     const el = e.target.closest && e.target.closest('[data-vi]');
     if (!el) return;
     clearTimeout(cierra); if (el === celda) return;
-    clearTimeout(abre); abre = setTimeout(() => mostrar(el), 160);
+    clearTimeout(abre); abre = setTimeout(() => mostrar(el), Number(el.dataset.viEspera) || 160);
   });
   document.addEventListener('mouseout', (e) => {
     const el = e.target.closest && e.target.closest('[data-vi]');

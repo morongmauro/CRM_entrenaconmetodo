@@ -96,7 +96,7 @@ function tpCeldaEntrenoHTML(id, S) {
 }
 function tpCeldaComidaHTML(id, S) {
   const K = S && S.K;
-  if (!K) return '<span class="tq-sub">Sin datos de su app</span>' + tpTemasHTML(id, TP_TEMAS.comida) + TP_VER;
+  if (!K) return tqTop(tqAro(0, '#B9B6AF', '–'), 'Sin datos de su app') + tpTemasHTML(id, TP_TEMAS.comida) + TP_VER;
   const base = K.base || 0, pctReg = base ? K.dias / base : 0;
   const color = pctReg >= 0.8 ? '#46965A' : pctReg >= 0.5 ? '#F2C94C' : '#D9483B';
   const mk = K.macros && K.macros.kcal, mp = K.macros && K.macros.p;

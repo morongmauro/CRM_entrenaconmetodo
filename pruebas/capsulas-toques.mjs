@@ -109,7 +109,7 @@ async function abrir(ancho, alto) {
   const p = await ctx.newPage();
   const errores = [];
   p.on('pageerror', e => errores.push(e.message));
-  await ctx.addInitScript((t) => { window.ABIERTOS = []; window.open = (u) => { window.ABIERTOS.push(String(u)); return null; }; window.TABLAS_FALSAS = t; }, tablas());
+  await ctx.addInitScript((t) => { try { localStorage.setItem('crm:toques-completas', '1'); } catch (e) { /* nada */ } window.ABIERTOS = []; window.open = (u) => { window.ABIERTOS.push(String(u)); return null; }; window.TABLAS_FALSAS = t; }, tablas());
   await p.route('**/*', (ruta) => {
     const u = ruta.request().url();
     if (u.startsWith(BASE)) return ruta.continue();

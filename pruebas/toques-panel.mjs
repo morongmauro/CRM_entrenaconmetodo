@@ -119,7 +119,7 @@ async function abrir(ancho, alto) {
   const abiertos = [];
   p.on('pageerror', e => errores.push(e.message));
   p.on('dialog', d => d.accept());
-  await ctx.addInitScript((t) => { window.TABLAS_FALSAS = t; window.open = (u) => { (window.__abiertos ||= []).push(u); return null; }; }, tablas());
+  await ctx.addInitScript((t) => { try { localStorage.setItem('crm:toques-completas', '1'); } catch (e) { /* nada */ } window.TABLAS_FALSAS = t; window.open = (u) => { (window.__abiertos ||= []).push(u); return null; }; }, tablas());
   await p.route('**/*', async (ruta) => {
     const u = ruta.request().url();
     if (u.startsWith(BASE + '/api/coach-insight')) return ruta.fulfill({ contentType: 'application/json', body: JSON.stringify({ pedidos: [
