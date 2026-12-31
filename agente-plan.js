@@ -419,7 +419,7 @@ async function agpCalcular() {
       };
       const R = await lado(fR, evR, false), P = await lado(fP, evP, true);
       const dias = new Set([...Object.keys(R.ev), ...Object.keys(P.ev)].filter(f => f >= hoy));
-      [...R.planes, ...P.planes].forEach(({ fase: f }) => { if (f.fecha_inicio && f.semanas) for (let i = 0; i < f.semanas * 7; i++) { const d = evtSumarDias(String(f.fecha_inicio).slice(0, 10), i); if (d >= hoy) dias.add(d); } });
+      [...R.planes, ...P.planes].forEach(({ fase: f }) => { if (f.fecha_inicio && f.semanas) for (let i = 0; i < faseDias(f); i++) { const d = evtSumarDias(String(f.fecha_inicio).slice(0, 10), i); if (d >= hoy) dias.add(d); } });
       const fechas = {}, igual = (a, b) => a.k === b.k && a.t === b.t;
       [...dias].sort().forEach(f => {
         const a = R.dia(f), b = P.dia(f), sale = a.filter(x => !b.some(y => igual(x, y))), entra = b.filter(x => !a.some(y => igual(x, y)));

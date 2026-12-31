@@ -96,7 +96,7 @@ function esLeer(c, lunes, op = {}) {
 }
 // El plan de cada ciclo, con lo movido.
 function esPlanes(vigentes, rutinas, cambiosDe) {
-  const fin = (f) => (f.fecha_inicio && f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null), planes = [];
+  const fin = (f) => (f.fecha_inicio && f.semanas ? evtSumarDias(f.fecha_inicio, faseDias(f) - 1) : null), planes = [];
   for (const f of vigentes) {
     const rs = rutinas.filter(r => r.fase_id === f.id && !r.archivada);
     const cambios = cambiosDe.get(f.id) || {};
@@ -117,7 +117,7 @@ function esEventos(evs, fasesPorId, planes, actividades) {
   return evtCardioConRutina(porFecha, evtSigueEn(planes), { hecho: (ev, f) => hechas.has(`${ev.id}:${f}`) });
 }
 const esVigentes = (fases, lunes) => {
-  const fin = (f) => (f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null), hasta = evtSumarDias(lunes, 6), desde = evtSumarDias(lunes, -35);
+  const fin = (f) => (f.semanas ? evtSumarDias(f.fecha_inicio, faseDias(f) - 1) : null), hasta = evtSumarDias(lunes, 6), desde = evtSumarDias(lunes, -35);
   return (fases || []).filter(f => f.estado !== 'archivada' && f.visible_cliente !== false && f.fecha_inicio && f.fecha_inicio <= hasta && (!fin(f) || fin(f) >= desde));
 };
 // La semana de VARIOS clientes en unas pocas consultas (la tabla de Toques).

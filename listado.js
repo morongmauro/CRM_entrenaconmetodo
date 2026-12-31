@@ -71,7 +71,7 @@ async function lisDatos() {
   if (!ids.length) return [];
   const hace60 = evtSumarDias(hoy, -60), hace28 = evtSumarDias(hoy, -28), hace35 = evtSumarDias(hoy, -35), hace90 = evtSumarDias(hoy, -90);
   const [fases, sesiones, segs, meds, encuestas, U, metasH, mtLista] = await Promise.all([
-    lisLeer(sb.from('fases').select('id, cliente_id, nombre, fecha_inicio, semanas, estado, visible_cliente, orden, created_at')),
+    lisLeer(sb.from('fases').select('*')),
     lisLeer(sb.from('sesiones').select('cliente_id, fecha, estado, duracion_seg, cerrada_auto, origen').gte('fecha', hace60).lte('fecha', hoy)),
     lisLeer(sb.from('seguimientos').select('cliente_id, semana, fecha, score_entreno, score_alim_metas, score_alim_registro, score_global').gte('fecha', hace35)),
     lisLeer(sb.from('mediciones_corporales').select('cliente_id, fecha, peso, grasa_pct').order('fecha', { ascending: true })),

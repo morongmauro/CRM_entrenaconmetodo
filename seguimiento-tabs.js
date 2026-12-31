@@ -375,7 +375,7 @@ async function stLeerRutinas(c) {
   const hoy = fmt.hoy();
   let fases = [], ruts = [];
   try { const r = await sb.from('fases').select('*').eq('cliente_id', c.id); fases = (r.data || []).filter(f => f.estado !== 'archivada' && f.fecha_inicio); } catch (e) { /* nada */ }
-  const fin = (f) => (f.semanas ? stSumar(f.fecha_inicio, f.semanas * 7 - 1) : null);
+  const fin = (f) => (f.semanas ? stSumar(f.fecha_inicio, faseDias(f) - 1) : null);
   const fase = fases.find(f => f.fecha_inicio <= hoy && (!fin(f) || fin(f) >= hoy) && f.estado !== 'borrador')
     || fases.slice().sort((a, b) => String(b.fecha_inicio).localeCompare(String(a.fecha_inicio)))[0] || null;
   if (fase) { try { const r = await sb.from('rutinas').select('*').eq('fase_id', fase.id); ruts = (r.data || []).filter(x => !x.archivada); } catch (e) { /* nada */ } }

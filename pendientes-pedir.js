@@ -52,7 +52,7 @@ async function ppCargar(clientes, vids) {
     leer(sb.from('pedidos_cliente').select('id, cliente_id, tipo, detalle, pedido_en, entregado_en, entregado_por').gte('pedido_en', desde)),
     leer(sb.from('fotos_progreso').select('cliente_id, fecha').gte('fecha', desde)),
     leer(sb.from('mediciones_corporales').select('cliente_id, fecha, peso').gte('fecha', desde)),
-    leer(sb.from('fases').select('id, cliente_id, nombre, fecha_inicio, semanas, estado, visible_cliente, orden')),
+    leer(sb.from('fases').select('*')),
   ]);
   // Lo que anota la app (app_uso): si ya le salió la ventana de la última
   // semana del ciclo (secciones.aviso_ciclo = id del ciclo).
@@ -113,12 +113,12 @@ function ppOcurrencias(evs, fases, vigente, desde, hasta) {
     if (!visible) return;
     if (ev.fecha) { const f = ppDia(ev.fecha); if (f >= desde && f <= hasta) out.push({ ev, f }); return; }
     if (!fase || !fase.fecha_inicio || !fase.semanas || ev.fase_id !== fase.id) return;
-    const quitados = new Set((ev.fechas_excluidas || []).map(ppDia));
+    const quitados = new Set((ev.fechas_excluidas || []).map(ppDia)), corte = faseDias(fase);
     for (let sem = 1; sem <= fase.semanas; sem++) {
       if (Array.isArray(ev.semanas) && ev.semanas.length && !ev.semanas.includes(sem)) continue;
       (ev.dias_semana || []).forEach(c => {
         const off = PP_DIAS_COD.indexOf(c);
-        if (off < 0) return;
+        if (off < 0 || (sem - 1) * 7 + off >= corte) return;
         const f = evtSumarDias(ppDia(fase.fecha_inicio), (sem - 1) * 7 + off);
         if (f >= desde && f <= hasta && !quitados.has(f)) out.push({ ev, f });
       });
@@ -272,14 +272,14 @@ function ppFaltanCiclo(c) {
   const R = _pp.crudo;
   const f = R && R.vigente ? R.vigente[String(c.id)] || R.vigente[c.id] : null;
   if (!f || !f.fecha_inicio) return null;
-  return tqEntre(fmt.hoy(), evtSumarDias(ppDia(f.fecha_inicio), Math.max(1, Number(f.semanas) || 1) * 7 - 1));
+  return tqEntre(fmt.hoy(), evtSumarDias(ppDia(f.fecha_inicio), faseDias(f, 1) - 1));
 }
 function ppCiclo(c) {
   const R = _pp.crudo;
   const f = R && R.vigente ? R.vigente[String(c.id)] || R.vigente[c.id] : null;
   if (!f || !f.fecha_inicio) return '<span class="tq-cero">Sin ciclo vigente</span>';
   const hoy = fmt.hoy(), ini = ppDia(f.fecha_inicio), n = Math.max(1, Number(f.semanas) || 1);
-  const fin = evtSumarDias(ini, n * 7 - 1), ultima = evtSumarDias(ini, (n - 1) * 7);
+  const fin = evtSumarDias(ini, faseDias(f, 1) - 1), ultima = evtSumarDias(ini, (n - 1) * 7);
   const sem = Math.min(n, Math.floor(tqEntre(ini, hoy) / 7) + 1);
   const faltan = tqEntre(hoy, fin);
   const diaSem = (x) => { const t = new Date(x + 'T12:00:00Z'); return `${TQ_DSEM[t.getUTCDay()]} ${t.getUTCDate()}`; };

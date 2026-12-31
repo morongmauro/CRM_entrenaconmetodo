@@ -23,7 +23,7 @@
 // ESPEJO de rutinaPorFecha en mealtracker/api/_entreno.js (hay una prueba que
 // compara las dos). `porDia`: { L: rutina|null, … } (el plan semanal).
 function entRutinaPorFechaDia(fase, porDia, movimientos = [], extras = [], quitados = []) {
-  const fin = fase?.fecha_inicio && fase?.semanas ? evtSumarDias(fase.fecha_inicio, fase.semanas * 7 - 1) : null;
+  const fin = fase?.fecha_inicio && fase?.semanas ? evtSumarDias(fase.fecha_inicio, faseDias(fase) - 1) : null;
   const base = (fecha) => {
     if (!fase?.fecha_inicio || fecha < fase.fecha_inicio || (fin && fecha > fin)) return null;
     return porDia[evtCodigoDe(fecha)] || null;
@@ -214,7 +214,7 @@ window.fzPreparar = async (fase, rutinas) => {
 
 const fzCorta = (f) => (fmt.fechaCorta ? fmt.fechaCorta(f) : f);
 const fzPlural = (codigo) => (typeof ENT_DIA_PLURAL !== 'undefined' && ENT_DIA_PLURAL[codigo]) || codigo;
-const fzFin = (fase) => (fase?.fecha_inicio && fase?.semanas ? evtSumarDias(fase.fecha_inicio, fase.semanas * 7 - 1) : null);
+const fzFin = (fase) => (fase?.fecha_inicio && fase?.semanas ? evtSumarDias(fase.fecha_inicio, faseDias(fase) - 1) : null);
 const fzEnFase = (fase, f) => !!fase?.fecha_inicio && f >= fase.fecha_inicio && (!fzFin(fase) || f <= fzFin(fase));
 // ¿Ese día ya entrenó (o está entrenando)? Eso no se mueve ni se quita.
 const fzEntreno = (f) => ((_ent.sesionesPorFecha || {})[f] || []).some(s => s.estado === 'completada' || s.estado === 'en_curso');

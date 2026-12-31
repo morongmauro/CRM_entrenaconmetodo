@@ -373,7 +373,7 @@ const entDb = {
     const enUso = new Map();
     const [{ data: clis }, { data: fases }] = await Promise.all([
       sb.from('clientes').select('id, estado'),
-      sb.from('fases').select('id, cliente_id, nombre, estado, fecha_inicio, semanas, visible_cliente, orden, created_at'),
+      sb.from('fases').select('*'),
     ]);
     const activos = new Set((clis || []).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo').map(c => c.id));
     const hoy = fmt.hoy();
@@ -383,7 +383,7 @@ const entDb = {
     const faseCli = new Map();
     const faseInfo = new Map();
     porCli.forEach((lista, cli) => {
-      const fin = (f) => f.fecha_inicio ? evtSumarDias(f.fecha_inicio, (Number(f.semanas) || 4) * 7 - 1) : null;
+      const fin = (f) => f.fecha_inicio ? evtSumarDias(f.fecha_inicio, faseDias(f, 4) - 1) : null;
       let vigentes = lista.filter(f => f.estado === 'activa' || f.visible_cliente
         || (f.fecha_inicio && f.fecha_inicio <= hoy && fin(f) >= hoy));
       if (!vigentes.length) {
@@ -493,13 +493,17 @@ const entDb = {
     return clienteId ? entCerrarCiclosPasados(await entAutoEnviarNuevos(data || [])) : (data || []);
   },
   async crearFase(row) {
-    const { data, error } = await sb.from('fases').insert(row).select().single();
+    // Los días sueltos van aparte: así el ciclo se crea aunque falte la columna.
+    const { duracion_dias: dd, ...base } = row;
+    const { data, error } = await sb.from('fases').insert(base).select().single();
+    if (!error && dd && dd !== Number(base.semanas) * 7) { const r = await faseGuardarDur(data.id, { duracion_dias: dd }); if (r.error) toast(r.error.message); else data.duracion_dias = dd; }
     if (error) { toast(error.message); return null; }
     return data;
   },
   async actualizarFase(id, row) {
-    const { error } = await sb.from('fases').update(row).eq('id', id);
+    const { error } = await ('duracion_dias' in row ? faseGuardarDur(id, row) : sb.from('fases').update(row).eq('id', id));
     if (error) toast(error.message);
+    return !error;
   },
   async borrarFase(id) {
     const { error } = await sb.from('fases').delete().eq('id', id);
@@ -2745,7 +2749,7 @@ function entEstadoCiclo(f, hoy = fmt.hoy()) {
   if (!f) return { txt: '', tono: 'gris' };
   const ini = String(f.fecha_inicio || '').slice(0, 10);
   if (!ini) return { txt: 'sin fecha de inicio', tono: 'ambar', nuevo: true };
-  const fin = f.semanas ? evtSumarDias(ini, f.semanas * 7 - 1) : null;
+  const fin = f.semanas ? evtSumarDias(ini, faseDias(f) - 1) : null;
   const dias = Math.round((Date.parse(ini + 'T12:00:00Z') - Date.parse(hoy + 'T12:00:00Z')) / 86400000);
   if (dias > 0) return { txt: `Nuevo · empieza ${dias === 1 ? 'mañana' : `el ${fmt.fechaCorta(ini)}`}`, tono: 'azul', nuevo: true };
   if (fin && fin < hoy) return { txt: `terminado el ${fmt.fechaCorta(fin)}`, tono: 'gris', viejo: true };
@@ -4018,8 +4022,7 @@ function entSemanaActual(fase) {
   const hoy = new Date(fmt.hoy() + 'T00:00:00');
   const dias = Math.floor((hoy - ini) / 86400000);
   if (dias < 0) return null;
-  const semana = Math.floor(dias / 7) + 1;
-  return semana > fase.semanas ? null : semana;
+  return dias >= faseDias(fase) ? null : Math.floor(dias / 7) + 1;
 }
 
 // ---------- El mes ----------
@@ -5040,7 +5043,7 @@ async function entCerrarCiclosPasados(fases) {
 
 function entFechaFin(f) {
   if (!f.fecha_inicio || !f.semanas) return null;
-  return evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1);
+  return evtSumarDias(f.fecha_inicio, faseDias(f) - 1);
 }
 
 function entTarjetaFase(f, rutinas) {
@@ -5068,7 +5071,7 @@ function entTarjetaFase(f, rutinas) {
             ${chipEnvio}
           </div>
           <div class="text-xs text-slate-500 mt-0.5">
-            ${f.semanas || '?'} semana${f.semanas === 1 ? '' : 's'}
+            ${f.semanas ? faseDurTexto(faseDias(f)) : '? semanas'}
             ${f.fecha_inicio ? ` · ${f.fecha_inicio}${fin ? ` → ${fin}` : ''}` : ' · sin fecha de inicio'}
             ${(f.dias_semana || []).length ? ` · ${f.dias_semana.join(' ')}` : ''}
           </div>
@@ -5115,26 +5118,17 @@ function entTarjetaFase(f, rutinas) {
 // ---------- Crear / editar fase ----------
 function entFormularioFase(f = {}, cliente = null) {
   const dias = f.dias_semana || cliente?.dias_entreno || [];
-  return `
-    <div class="mb-3"><label>Nombre *</label>
+  return `<div data-form-crm>
+    <div class="mb-3"><label for="fa-nombre">Nombre</label>
       <input id="fa-nombre" value="${escapeHtml(f.nombre || '')}" placeholder="Fase 1 · Adaptación anatómica"></div>
     <div class="mb-3"><label>Objetivo del bloque</label>
       <input id="fa-objetivo" value="${escapeHtml(f.objetivo || '')}" placeholder="Aprender los patrones y tolerar volumen"></div>
-    <div class="grid grid-cols-2 gap-3 mb-3">
-      <div><label>Duración (semanas) *</label>
-        <input id="fa-semanas" type="number" min="1" max="52" value="${f.semanas || 4}"></div>
-      <div><label>Fecha de inicio</label>
-        <input id="fa-inicio" type="date" value="${f.fecha_inicio || ''}"></div>
-    </div>
+    <div class="mb-3">${faseDurHTML('fa', { inicio: String(f.fecha_inicio || '').slice(0, 10), dias: faseDias(f, 4), faseId: f.id || '' })}</div>
     <div class="mb-3">
       <label>Días de entreno</label>
       <div class="flex flex-wrap gap-1 mt-1">
         ${ENT_DIAS.map(([id, lab]) => `
-          <label class="tag-pill cursor-pointer" style="${dias.includes(id) ? 'background:#d1fae5;color:#065f46' : ''}">
-            <input type="checkbox" class="fa-dia" value="${id}" ${dias.includes(id) ? 'checked' : ''}
-                   onchange="this.parentNode.style.cssText = this.checked ? 'background:#d1fae5;color:#065f46' : ''"
-                   style="margin-right:3px;vertical-align:middle">${lab}
-          </label>`).join('')}
+          <label class="day-chip cursor-pointer"><input type="checkbox" class="fa-dia" value="${id}" ${dias.includes(id) ? 'checked' : ''}><span>${lab}</span></label>`).join('')}
       </div>
       ${cliente && !f.id && (cliente.dias_entreno || []).length
         ? '<p class="text-xs text-slate-400 mt-1">Pre-marcados según la ficha del cliente.</p>' : ''}
@@ -5143,7 +5137,7 @@ function entFormularioFase(f = {}, cliente = null) {
       <select id="fa-estado">${entOpciones([['borrador','Borrador'],['activa','Activa'],['finalizada','Finalizada'],['archivada','Archivada']], f.estado || 'borrador', '—')}</select></div>
     <p class="text-xs text-slate-400 -mt-2 mb-3">El ciclo en curso lo decide la fecha de inicio: cuando arranca el siguiente (ya enviado), este pasa solo a «finalizada».</p>
     <div><label>Notas de coach</label><textarea id="fa-notas" rows="2">${escapeHtml(f.notas_coach || '')}</textarea></div>
-  `;
+  </div>`;
 }
 
 window.entNuevaFase = async () => {
@@ -5165,14 +5159,13 @@ window.entEditarFase = async (id) => {
 window.entGuardarFase = async (id) => {
   const nombre = $('#fa-nombre')?.value.trim();
   if (!nombre) { toast('La fase necesita un nombre'); return; }
-  const semanas = Number($('#fa-semanas')?.value);
-  if (!semanas || semanas < 1) { toast('La duración debe ser de al menos 1 semana'); return; }
+  const dur = fdLeer('fa');
+  if (dur.error) { toast(dur.error); return; }
 
   const row = {
     nombre,
     objetivo: $('#fa-objetivo')?.value.trim() || null,
-    semanas,
-    fecha_inicio: $('#fa-inicio')?.value || null,
+    ...dur,
     dias_semana: $$('.fa-dia:checked').map(i => i.value),
     estado: $('#fa-estado')?.value || 'borrador',
     notas_coach: $('#fa-notas')?.value.trim() || null,
@@ -5180,7 +5173,7 @@ window.entGuardarFase = async (id) => {
   };
 
   if (id) {
-    await entDb.actualizarFase(id, row);
+    if (await entDb.actualizarFase(id, row) === false) return;
   } else {
     const fases = await entDb.fases(_ent.clienteId);
     await entDb.crearFase({ ...row, cliente_id: _ent.clienteId, orden: fases.length + 1 });
@@ -5205,7 +5198,7 @@ window.entEnviarFase = async (id) => {
   const ok = confirm(
     `Enviar «${f.nombre}» al cliente.\n\n`
     + `A partir de ahora verá en su app:\n${dias}\n\n`
-    + `${f.fecha_inicio ? `Arranca el ${f.fecha_inicio} y dura ${f.semanas || '?'} semanas.\n\n` : ''}`
+    + `${f.fecha_inicio ? `Arranca el ${f.fecha_inicio} y dura ${f.semanas ? faseDurTexto(faseDias(f)) : '?'}.\n\n` : ''}`
     + `Lo que NO se envía: tus notas de coach, ni las de cada ejercicio.\n`
     + `Puedes retirarla cuando quieras sin borrar nada.`);
   if (!ok) return;

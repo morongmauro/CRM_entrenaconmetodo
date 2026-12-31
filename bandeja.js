@@ -491,7 +491,7 @@ async function bdjCargar(forzar = false) {
 
     const [clientes, fases, sesiones, notas, mediciones, actividades, registros, fotos] = await Promise.all([
       db.clientes.list(),
-      leer('fases', sb.from('fases').select('id,cliente_id,nombre,fecha_inicio,semanas,dias_semana,estado,visible_cliente').eq('estado', 'activa').eq('visible_cliente', true)),
+      leer('fases', sb.from('fases').select('*').eq('estado', 'activa').eq('visible_cliente', true)),
       leerTodo('sesiones', () => sb.from('sesiones').select('*').gte('fecha', desdeSeries).order('fecha', { ascending: false }).order('id')),
       leer('notas_entreno', sb.from('notas_entreno').select('*, ejercicios(nombre, alias, video_fuente, video_ref, video_inicio_seg, poster_url)').gte('fecha', desdeNotas).order('created_at', { ascending: false }).limit(500)),
       leerTodo('mediciones', () => sb.from('mediciones_corporales').select('*').gte('fecha', bdjSumarDias(hoy, -120)).order('fecha').order('id')),

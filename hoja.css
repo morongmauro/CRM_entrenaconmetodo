@@ -328,21 +328,21 @@ html body.estilo-p #view .ap-busca{width:200px!important;height:38px;padding:0 1
 
 /* ── Ficha del cliente y editar sus datos ── */
 body.estilo-p #modal-box [data-ficha] .sec,body.estilo-p #modal-box [data-cliente-form] .sec{background:#fff!important;border:1px solid #ECE9E2!important;border-radius:20px!important;padding:18px 20px!important;font-size:15px;color:#1F1F1F}
-body.estilo-p #modal-box [data-ficha] .sec-title,body.estilo-p #modal-box [data-cliente-form] .sec-title{font-size:18px!important;font-weight:800!important;letter-spacing:-.01em!important;text-transform:none!important;color:#1F1F1F!important;margin-bottom:12px}
+body.estilo-p #modal-box [data-form-crm] .sec-title,body.estilo-p #modal-box [data-ficha] .sec-title,body.estilo-p #modal-box [data-cliente-form] .sec-title{font-size:18px!important;font-weight:800!important;letter-spacing:-.01em!important;text-transform:none!important;color:#1F1F1F!important;margin-bottom:12px}
 body.estilo-p #modal-box [data-ficha] .text-xs,body.estilo-p #modal-box [data-cliente-form] .text-xs{font-size:14px!important;line-height:1.45}
-body.estilo-p #modal-box [data-cliente-form] label{text-transform:none!important;letter-spacing:0!important;font-size:14px!important;font-weight:600!important;color:#454B54!important;margin-bottom:5px}
-body.estilo-p #modal-box [data-cliente-form] :is(input:not([type=checkbox]):not([type=hidden]),select,textarea){min-height:44px;padding:9px 14px!important;border:1px solid #D9D5CA!important;border-radius:12px!important;background-color:#fff!important;font-size:16px!important;color:#1F1F1F!important;box-shadow:none!important}
-body.estilo-p #modal-box [data-cliente-form] :is(input,select,textarea):focus{border-color:#1F1F1F!important;outline:0}
-body.estilo-p #modal-box [data-cliente-form] ::placeholder{color:#8A8F98!important}
-body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip) input{display:none!important}
-body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip)>span{border:1px solid #D9D5CA;border-radius:999px;background:#fff;color:#1F1F1F;font-size:15px;padding:8px 14px}
-body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip) input:checked+span,body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip) input:checked+span:hover{background:#1F1F1F;border-color:#1F1F1F;color:#fff}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) label{text-transform:none!important;letter-spacing:0!important;font-size:14px!important;font-weight:600!important;color:#454B54!important;margin-bottom:5px}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(input:not([type=checkbox]):not([type=hidden]),select,textarea){min-height:44px;padding:9px 14px!important;border:1px solid #D9D5CA!important;border-radius:12px!important;background-color:#fff!important;font-size:16px!important;color:#1F1F1F!important;box-shadow:none!important}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(input,select,textarea):focus{border-color:#1F1F1F!important;outline:0}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) ::placeholder{color:#8A8F98!important}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip) input{display:none!important}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip)>span{border:1px solid #D9D5CA;border-radius:999px;background:#fff;color:#1F1F1F;font-size:15px;padding:8px 14px}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip) input:checked+span,body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip) input:checked+span:hover{background:#1F1F1F;border-color:#1F1F1F;color:#fff}
 body.estilo-p #modal-box [data-cliente-form] .sec :is(.bg-white,.ring-1){background:#FAF9F6!important;--tw-ring-color:transparent!important;border-radius:16px;padding:14px 16px}
 .cf-indice{position:sticky;top:-1px;z-index:5;display:flex;gap:4px;overflow-x:auto;margin:0 -4px;padding:8px 4px;background:rgba(247,246,243,.94);scrollbar-width:none}.cf-indice::-webkit-scrollbar{display:none}
 .cf-indice button{flex:none;border:0;background:none;border-radius:999px;padding:8px 12px;font:inherit;font-size:15px;font-weight:600;color:#454B54;cursor:pointer}.cf-indice button:hover{background:#ECE9E2;color:#1F1F1F}
 [data-cliente-form] .sec{scroll-margin-top:60px}
 body.estilo-p [data-ficha] .es-franja-k{text-transform:none!important;letter-spacing:0!important;font-size:15px!important;color:#1F1F1F!important}
-body.estilo-p #modal-box [data-cliente-form] :is(.obj-chip,.day-chip)>span span{all:unset}
+body.estilo-p #modal-box :is([data-cliente-form],[data-form-crm]) :is(.obj-chip,.day-chip)>span span{all:unset}
 
 /* ── Mi negocio, Comunidad y Equipo ── */
 .mn-g,html body.estilo-p #view .mn-g{font-size:15px!important;color:#5F5F64!important;font-weight:500;line-height:1.45}
@@ -385,3 +385,8 @@ html body.estilo-p #view .lis-tabla td.lis-nom{white-space:nowrap;min-width:210p
 .eq-usa{display:inline-block;font-size:15px;font-weight:600;margin-right:10px;white-space:nowrap}[data-eng-tabla] td:nth-child(5){min-width:200px}[data-eng-tabla] td:nth-child(6){min-width:180px}[data-eng-tabla] [data-eng-paso]{min-width:230px}[data-lis-col="nutri"]{min-width:330px!important}
 .em-com-grid>*{min-width:0}@media (max-width:1099px){.em-com-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.mn-c>strong{font-size:19px}}
+
+/* Duración de un ciclo: inicio, semanas y fin conectados */
+.fd-tres{display:grid;grid-template-columns:1fr 110px 1fr;gap:12px}
+.fd-nota{margin-top:9px;font-size:15px;color:#5F5F64}.fd-nota b{color:#1F1F1F;font-weight:700}.fd-ojo{color:#A8460B;font-weight:600}
+@media (max-width:480px){.fd-tres{grid-template-columns:1fr 1fr}.fd-tres>div:nth-child(2){order:3}}

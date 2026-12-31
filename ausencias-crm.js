@@ -197,7 +197,7 @@ const ausMesDe = (f) => String(f).slice(0, 7);
 const ausMasMes = (ym, n) => { let [y, m] = ym.split('-').map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
 const ausMesesEntre = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
 const ausCorte = (ym, dia) => { const [y, m] = ym.split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return `${ym}-${String(Math.min(dia, ult)).padStart(2, '0')}`; };
-const ausFin = (f) => (f && f.fecha_inicio && f.semanas ? AUS_SUMAR(f.fecha_inicio, f.semanas * 7 - 1) : null);
+const ausFin = (f) => (f && f.fecha_inicio && f.semanas ? AUS_SUMAR(f.fecha_inicio, faseDias(f) - 1) : null);
 const ausDiasDe = (a) => Math.round((Date.parse(a.hasta + 'T12:00:00Z') - Date.parse(a.desde + 'T12:00:00Z')) / 864e5) + 1;
 const AUS_MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const ausMesNombre = (ym) => AUS_MES_LARGO[Number(ym.slice(5, 7)) - 1];
@@ -242,7 +242,7 @@ async function ausPausaImpacto(a) {
   const semanas = Math.ceil(dias / 7);
   const [cr, fr] = await Promise.all([
     sb.from('clientes').select('id,nombre,estado,dia_pago,moneda').eq('id', a.cliente_id).single(),
-    sb.from('fases').select('id,nombre,fecha_inicio,semanas,estado').eq('cliente_id', a.cliente_id),
+    sb.from('fases').select('*').eq('cliente_id', a.cliente_id),
   ]);
   const c = cr.data || {};
   const fases = (fr.data || []).filter(f => f.fecha_inicio && f.semanas);
@@ -252,7 +252,7 @@ async function ausPausaImpacto(a) {
   if (fase) {
     const fin = ausFin(fase);
     const despues = fases.filter(f => f.id !== fase.id && f.fecha_inicio > fin);
-    ciclo = { fase_id: fase.id, nombre: fase.nombre || 'Su ciclo', semanas_antes: fase.semanas, semanas_mas: semanas,
+    ciclo = { fase_id: fase.id, nombre: fase.nombre || 'Su ciclo', semanas_antes: fase.semanas, semanas_mas: semanas, dias_antes: fase.duracion_dias ? faseDias(fase) : null,
       fin_antes: fin, fin_nuevo: AUS_SUMAR(fin, semanas * 7), corridas: despues.map(f => ({ id: f.id, nombre: f.nombre, desde: f.fecha_inicio, a: AUS_SUMAR(f.fecha_inicio, semanas * 7) })) };
   }
   // Fecha de corte: el próximo corte desde el inicio de la pausa, corrido los días de la pausa.
@@ -308,7 +308,7 @@ window.ausPausaAprobar = async (id) => {
     if (im.ciclo) {
       // Primero los que vienen después (del más lejano al más cercano), luego el suyo.
       for (const f of im.ciclo.corridas.slice().sort((x, y) => y.desde.localeCompare(x.desde))) err(await sb.from('fases').update({ fecha_inicio: f.a }).eq('id', f.id));
-      err(await sb.from('fases').update({ semanas: im.ciclo.semanas_antes + im.ciclo.semanas_mas }).eq('id', im.ciclo.fase_id));
+      err(await sb.from('fases').update(faseMasSemanas({ semanas: im.ciclo.semanas_antes, duracion_dias: im.ciclo.dias_antes }, im.ciclo.semanas_mas)).eq('id', im.ciclo.fase_id));
     }
     if (im.pago) await ausPagoAplicar(im.pago, { id: a.cliente_id, moneda: im.c.moneda }, `Pausa del plan (${ausRango(a)}): el cobro se corrió`);
     const ahora = new Date().toISOString();

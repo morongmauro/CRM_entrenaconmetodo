@@ -44,7 +44,7 @@ function engPlaneados(fases, desde, hasta, fuera = null) {
   let n = 0;
   for (let f = desde; f <= hasta; f = engSumar(f, 1)) {
     if (fuera && fuera.has(f)) continue;
-    const fa = fases.find(x => x.fecha_inicio && x.fecha_inicio <= f && engSumar(x.fecha_inicio, (Number(x.semanas) || 0) * 7 - 1) >= f);
+    const fa = fases.find(x => x.fecha_inicio && x.fecha_inicio <= f && engSumar(x.fecha_inicio, faseDias(x, 0) - 1) >= f);
     if (fa && (fa.dias_semana || []).map(String).includes(engLetra(f))) n++;
   }
   return n;
@@ -184,7 +184,7 @@ async function engDatosSin() {
   const leer = async (q) => { try { const { data, error } = await q; return error ? [] : (data || []); } catch (e) { return []; } };
   const [sesiones, fases, lista, uso] = await Promise.all([
     leer(sb.from('sesiones').select('cliente_id, fecha, estado').gte('fecha', d56).lte('fecha', hoy)),
-    leer(sb.from('fases').select('cliente_id, fecha_inicio, semanas, dias_semana, estado, visible_cliente')),
+    leer(sb.from('fases').select('*')),
     typeof mtApiGet === 'function' ? mtApiGet('/api/coach-data?action=list').catch(() => null) : null,
     typeof mtApiGet === 'function' ? mtApiGet('/api/coach-data?action=uso').catch(() => null) : null,
   ]);

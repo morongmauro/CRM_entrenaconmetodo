@@ -137,14 +137,14 @@ window.pzConfirmarReactivar = async () => {
     // Su ciclo: el que tenía el día en que se pausó se alarga; los siguientes se corren.
     if (r.semanas > 0 && info.desde) {
       if (window.lecturasFrescas) window.lecturasFrescas('fases');
-      const { data: fases } = await sb.from('fases').select('id,nombre,fecha_inicio,semanas,estado').eq('cliente_id', c.id);
+      const { data: fases } = await sb.from('fases').select('*').eq('cliente_id', c.id);
       const fs = (fases || []).filter(f => f.fecha_inicio && f.semanas);
       const fase = fs.find(f => f.fecha_inicio <= info.desde && ausFin(f) >= info.desde);
       if (fase) {
         const fin = ausFin(fase);
         const despues = fs.filter(f => f.id !== fase.id && f.fecha_inicio > fin).sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
         for (const f of despues) err(await sb.from('fases').update({ fecha_inicio: AUS_SUMAR(f.fecha_inicio, r.semanas * 7) }).eq('id', f.id));
-        err(await sb.from('fases').update({ semanas: fase.semanas + r.semanas }).eq('id', fase.id));
+        err(await sb.from('fases').update(faseMasSemanas(fase, r.semanas)).eq('id', fase.id));
       }
     }
     const fila = { estado: 'activo', pausa_info: null };

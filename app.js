@@ -8457,7 +8457,7 @@ window.fichaVerPestana = (k) => {
 // Su ciclo vigente: la píldora de arriba y el aro de entrenamiento del resumen.
 async function fichaCiclo(c) {
   if (typeof cicEstado !== 'function' || typeof entResumenCiclos !== 'function') return;
-  const { data } = await sb.from('fases').select('id, cliente_id, nombre, fecha_inicio, semanas, estado, visible_cliente, orden').eq('cliente_id', c.id);
+  const { data } = await sb.from('fases').select('*').eq('cliente_id', c.id);
   const e = cicEstado((data || []).filter(f => f.estado !== 'archivada'), fmt.hoy());
   const r = (await entResumenCiclos({ [c.id]: e }))[c.id];
   const pill = document.querySelector('[data-ficha-ciclo]');

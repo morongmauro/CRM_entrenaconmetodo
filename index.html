@@ -63,7 +63,7 @@
   <!-- Estilo Portafolio: filtros y botones sobrios, línea de cifras, ventanas con vidrio y ancho completo (la letra, Figtree). EL ÚLTIMO. -->
   <link rel="stylesheet" href="/estilo-portafolio.css?v=20261228a" />
   <!-- La hoja: la estructura que comparten Seguimiento, Toques, Bandeja, Journey, Rutinas y Pagos -->
-  <link rel="stylesheet" href="/hoja.css?v=20261231c" />
+  <link rel="stylesheet" href="/hoja.css?v=20261231d" />
   <!-- La piel: la misma cara de la app (menú claro, tarjetas, titulares, aros). Solo aspecto: no mueve ni quita nada. LA ÚLTIMA. -->
   <link rel="stylesheet" href="/piel.css?v=20261230a" />
 </head>
@@ -162,7 +162,7 @@
   <script src="/memoria.js?v=20261230w"></script>
   <!-- Comentarios: la columna de cada tabla, con su fecha y su historial. Sus funciones se usan al pintar. -->
   <script src="/comentarios.js?v=20261230x"></script>
-  <script src="/app.js?v=20261231c"></script>
+  <script src="/app.js?v=20261231d"></script>
   <script src="/telefonos.js?v=20261230x"></script>
   <script src="/clientes-app.js?v=20261230v"></script>
   <script src="/relojes-clientes.js?v=20261230x"></script>
@@ -176,7 +176,7 @@
   <!-- Sección Entrenamiento. DESPUÉS de app.js: usa sus funciones y se
        registra sola en el router y en la barra de navegación. -->
   <script src="/entreno-secciones.js?v=20261228a"></script>
-  <script src="/entrenamiento.js?v=20261228q"></script>
+  <script src="/entrenamiento.js?v=20261231d"></script>
   <!-- Galería: nombres en inglés y repetidos (usa entrenamiento.js; el
        diccionario nombres-ingles.js se carga solo al abrir la galería). -->
   <script src="/galeria-revision.js?v=20261108"></script>
@@ -201,7 +201,7 @@
   <!-- Bandeja del coach: todo lo que hicieron los clientes, ordenado. DESPUÉS
        de entrenamiento.js (usa sus lecturas de estancamiento y su lector de
        series). Se registra sola en el router y en la barra. -->
-  <script src="/bandeja.js?v=20261228r"></script>
+  <script src="/bandeja.js?v=20261231d"></script>
   <script src="/bandeja-cumples.js?v=20261228a"></script>
   <!-- Bandeja › Historial: lo que te escribieron y lo que respondiste. DESPUÉS de bandeja.js y ausencias-crm.js. -->
   <script src="/bandeja-historial.js?v=20261228m"></script>
@@ -222,14 +222,15 @@
   <!-- Eventos del calendario: natación, mediciones, citas. DESPUÉS de
        entrenamiento.js (usa su catálogo de días) y ANTES del agente de
        rutinas, que los crea por voz. -->
-  <script src="/eventos.js?v=20261228q"></script>
+  <script src="/fase-duracion.js?v=20261231d"></script>
+  <script src="/eventos.js?v=20261231d"></script>
   <script src="/cardio-opciones.js?v=20261104"></script>
   <!-- Duplicar un ciclo: tus días + lo que movió el cliente como pregunta.
        DESPUÉS de entrenamiento.js y eventos.js (usa evtSumarDias). -->
-  <script src="/entreno-ciclos.js?v=20261110a"></script>
+  <script src="/entreno-ciclos.js?v=20261231d"></script>
   <!-- La fuerza de UN solo día (mover, poner, quitar) y el lote de fuerza.
        DESPUÉS de entrenamiento.js y eventos.js. -->
-  <script src="/entreno-dias.js?v=20261228q"></script>
+  <script src="/entreno-dias.js?v=20261231d"></script>
   <script src="/entreno-bloques.js?v=20261110d"></script>
   <script src="/entreno-respaldo.js?v=20261228c"></script>
   <!-- Unir y separar rutinas (Push + Pull → Upper, Full Body → Upper / Lower…).
@@ -243,17 +244,17 @@
   <!-- «Esta semana» arriba de la ficha del cliente: cumplimiento, resumen
        escrito y mensajes con sus números. DESPUÉS de entreno-dias.js,
        eventos.js y dialogos.js. -->
-  <script src="/seguimiento-semana.js?v=20261230w"></script>
+  <script src="/seguimiento-semana.js?v=20261231d"></script>
   <!-- Seguimiento: % de entrenamiento y de alimentación del mes, con el
        mensaje para el cliente. DESPUÉS de seguimiento-semana.js. -->
-  <script src="/seguimiento-mes.js?v=20261230w"></script>
+  <script src="/seguimiento-mes.js?v=20261231d"></script>
   <script src="/seguimiento-areas.js?v=20261212a"></script>
   <script src="/oportunidades.js?v=20261109b"></script>
   <!-- Ausencias (viaje, enfermedad…) y bienestar cada 15 días: en Seguimiento,
        la Bandeja y «Hoy». DESPUÉS de seguimiento-areas.js. -->
-  <script src="/ausencias-crm.js?v=20261228f"></script>
+  <script src="/ausencias-crm.js?v=20261231d"></script>
   <!-- Pagos: pausar (vacaciones con fechas / sin fecha) y reactivar desde la etiqueta de estado. DESPUÉS de app.js y ausencias-crm.js. -->
-  <script src="/pagos-pausa.js?v=20261228f"></script>
+  <script src="/pagos-pausa.js?v=20261231d"></script>
   <script src="/pagos-corte.js?v=20261223a"></script>
   <!-- Pagos: clientes que no generan pagos. DESPUÉS de app.js. -->
   <script src="/pagos-sin-cobro.js?v=20261228d"></script>
@@ -263,15 +264,15 @@
   <script src="/puntos-app.js?v=20261104"></script>
   <script src="/tareas-coach.js?v=20261104"></script>
   <!-- Listado: todos los clientes desde varios ángulos (solo lee) -->
-  <script src="/listado.js?v=20261231a"></script>
-  <script src="/enganche.js?v=20261231c"></script>
+  <script src="/listado.js?v=20261231d"></script>
+  <script src="/enganche.js?v=20261231d"></script>
   <!-- CRM en prueba: «Hoy» y «Cartera» (gestión por excepción). Solo se
        ve si prendes «Probar el CRM nuevo» arriba. DESPUÉS de bandeja.js,
        composicion.js, seguimiento-areas.js y enganche.js. -->
-  <script src="/crm-prueba.js?v=20261231c"></script>
+  <script src="/crm-prueba.js?v=20261231d"></script>
   <!-- Toques de la semana (matriz por cliente). DESPUÉS de crm-prueba.js y videos-tecnica.js -->
   <script src="/toques.js?v=20261230w"></script>
-  <script src="/pendientes-pedir.js?v=20261228a"></script>
+  <script src="/pendientes-pedir.js?v=20261231d"></script>
   <!-- Cápsulas que le pides leer a cada cliente (Toques). DESPUÉS de toques.js -->
   <script src="/capsulas-toques.js?v=20261230u"></script>
   <!-- Mensajes enviados (registro de todo lo enviado; retirar de su app). DESPUÉS de toques.js -->
@@ -284,7 +285,7 @@
   <script src="/toques-marcas.js?v=20261230u"></script>
   <script src="/anotar.js?v=20261228i"></script>
   <!-- Seguimiento: pestañas por tema, selector de cliente, lo clave de lo anotado y Timeline. DESPUÉS de anotar.js. -->
-  <script src="/seguimiento-tabs.js?v=20261227c"></script>
+  <script src="/seguimiento-tabs.js?v=20261231d"></script>
   <!-- Equipo: Cartera, Listado y Enganche en una sola lista con vistas. DESPUÉS de listado.js, enganche.js y crm-prueba.js -->
   <script src="/equipo.js?v=20261231a"></script>
   <!-- Encuesta de la app: NPS y respuestas por cliente, en Inicio -->
@@ -295,7 +296,7 @@
   <script src="/dialogo-tipo.js?v=20261104"></script>
   <!-- Asistencia al armar rutinas + Trainerize al lado de lo tuyo. DESPUÉS
        de entrenamiento.js (usa su capa de datos y sus lecturas). -->
-  <script src="/entreno-asistencia.js?v=20261226a"></script>
+  <script src="/entreno-asistencia.js?v=20261231d"></script>
   <!-- Serie por serie (Seguimiento y constructor). DESPUÉS de entreno-asistencia.js y seguimiento-semana.js -->
   <script src="/progresion-series.js?v=20261228c"></script>
   <!-- Seguimiento › Entrenamiento: el tablero (cómo viene, cómo progresa, novedades). DESPUÉS de seguimiento-tabs.js y progresion-series.js. -->
@@ -305,7 +306,7 @@
   <script src="/progreso-fuerza.js?v=20261104"></script>
   <!-- Ciclos: cuándo empieza y termina el de cada cliente, y aviso cuando
        vence. DESPUÉS de entrenamiento.js (pestaña «Ciclos» y aviso en Inicio). -->
-  <script src="/ciclos-vencen.js?v=20261228e"></script>
+  <script src="/ciclos-vencen.js?v=20261231d"></script>
   <!-- Rutinas con la hoja de Seguimiento: la lista, un cliente y sus rutinas. DESPUÉS de hoja.js, entrenamiento.js, entreno-respaldo.js y ciclos-vencen.js. -->
   <script src="/rutinas-hoja.js?v=20261230v"></script>
   <!-- Asistente: responde preguntas leyendo tus propios datos. Va al final
@@ -316,7 +317,7 @@
        su calendario) y de asistente.js (usa su motor de conversación). -->
   <script src="/asistente-rutinas.js?v=20261230b"></script>
   <!-- El borrador del agente: una confirmación, gris y amarillo en la página -->
-  <script src="/agente-plan.js?v=20261230u"></script>
+  <script src="/agente-plan.js?v=20261231d"></script>
   <!-- Mesa de trabajo en 4 columnas. DESPUÉS del agente, la asistencia y las alternativas. -->
   <script src="/entreno-mesa4.js?v=20261110c"></script>
   <!-- Íconos de línea en el menú y en el inicio (en vez de emojis). -->
@@ -334,7 +335,7 @@
   <!-- Nota de la semana (Seguimiento) y quién apagó avisos (Seguimiento y Toques). DESPUÉS de seguimiento-tabs.js, bandeja.js y toques.js. -->
   <script src="/nota-semana.js?v=20261230a"></script>
   <script src="/version-nueva.js?v=20261227c"></script>
-  <script src="/journey.js?v=20261228b"></script>
+  <script src="/journey.js?v=20261231d"></script>
   <script src="/marca-app.js?v=20261223b"></script>
   <!-- Íconos de línea en todo el CRM (en vez de emojis). -->
   <script src="/iconos-linea.js?v=20261104"></script>

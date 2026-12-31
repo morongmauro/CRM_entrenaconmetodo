@@ -24,6 +24,7 @@ const ctxCrm = vm.createContext({ console });
 vm.runInContext(
   trozo(`${raiz}/entrenamiento.js`, '// ---------- Fechas, en local ----------',
                                     '// En qué semana de la fase estamos hoy')
+  + readFileSync(`${raiz}/fase-duracion.js`, 'utf8').split('// ── Las tres casillas')[0]
   + trozo(`${raiz}/eventos.js`, '// Días quitados a mano de un evento que se repite',
                                 '// =====================================================\n// CAPA DE DATOS')
   + '\nglobalThis.evtFechasDe = evtFechasDe;', ctxCrm);

@@ -25,7 +25,7 @@ const _sm = { elegido: {}, cache: {}, ultimo: null };
 // Días de comida que manda la app (api/coach-data › month_days).
 const SM_DIAS_COMIDA = 120;
 
-const smFin = (f) => (f.fecha_inicio && Number(f.semanas) > 0 ? evtSumarDias(f.fecha_inicio, Number(f.semanas) * 7 - 1) : null);
+const smFin = (f) => (f.fecha_inicio && Number(f.semanas) > 0 ? evtSumarDias(f.fecha_inicio, faseDias(f) - 1) : null);
 const smNombre = (f) => String((f && f.nombre) || 'el ciclo').trim();
 
 // Sus ciclos (los que ve en su app), del más viejo al más nuevo, hasta el

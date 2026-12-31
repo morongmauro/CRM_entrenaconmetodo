@@ -94,13 +94,14 @@ function evtFechasDe(ev, fase) {
   if (!dias.length || !fase?.fecha_inicio || !fase?.semanas) return [];
 
   // Los días que le quitaste (o moviste) a la serie no cuentan.
-  const quitados = evtQuitados(ev);
+  const quitados = evtQuitados(ev), corte = faseDias(fase);
   const fechas = [];
   for (let semana = 1; semana <= fase.semanas; semana++) {
     if (ev.semanas && ev.semanas.length && !ev.semanas.includes(semana)) continue;
     for (const codigo of dias) {
       const off = EVT_CODIGO_DIA.indexOf(codigo);
-      if (off < 0) continue;
+      // El último pedazo de un ciclo que no completa la semana.
+      if (off < 0 || (semana - 1) * 7 + off >= corte) continue;
       const f = evtSumarDias(fase.fecha_inicio, (semana - 1) * 7 + off);
       if (!quitados.has(f)) fechas.push(f);
     }
@@ -482,7 +483,7 @@ const evtRango = (desde, hasta, dias) => {
 
 window.evtLote = (ctx, accion = 'agregar', que = 'act') => {
   const fase = ctx.fase;
-  const fin = fase?.fecha_inicio && fase?.semanas ? evtSumarDias(fase.fecha_inicio, fase.semanas * 7 - 1) : '';
+  const fin = fase?.fecha_inicio && fase?.semanas ? evtSumarDias(fase.fecha_inicio, faseDias(fase) - 1) : '';
   const hoy = fmt.hoy();
   const desde = fase?.fecha_inicio && fase.fecha_inicio > hoy ? fase.fecha_inicio : hoy;
   // Lo que ya tiene puesto, para elegir qué quitar o mover.
@@ -698,6 +699,6 @@ function evtLoteFilas(base, pl, fase, fases) {
       if (fechas.length === pl.fechas.length && fechas.every((f, i) => f === pl.fechas[i])) return [prueba];
     }
   }
-  const faseDe = (f) => (fases || []).find(x => x.fecha_inicio && x.semanas && f >= x.fecha_inicio && f <= evtSumarDias(x.fecha_inicio, x.semanas * 7 - 1));
+  const faseDe = (f) => (fases || []).find(x => x.fecha_inicio && x.semanas && f >= x.fecha_inicio && f <= evtSumarDias(x.fecha_inicio, faseDias(x) - 1));
   return pl.fechas.map(f => ({ ...base, fase_id: (faseDe(f) || fase)?.id || null, fecha: f, dias_semana: [], semanas: null }));
 }

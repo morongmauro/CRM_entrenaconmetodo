@@ -146,7 +146,7 @@ async function cpDatos(forzar = false) {
       leer(sb.from('metas_historial').select('*').order('fecha', { ascending: false })),
       leer(sb.from('seguimiento_pedidos').select('*').gte('fecha', evtSumarDias(hoy, -90))),
       leer(sb.from('seguimiento_mensajes').select('cliente_id, fecha, origen').gte('fecha', evtSumarDias(hoy, -120))),
-      leer(sb.from('fases').select('id, cliente_id, nombre, fecha_inicio, semanas, dias_semana, estado, visible_cliente')),
+      leer(sb.from('fases').select('*')),
     ]);
     const clientes = (await db.clientes.list()).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
     // Ausencias y bienestar (ausencias-crm.js).
@@ -250,7 +250,7 @@ function cpEstado({ c, hoy, vistos, descartes, bdj, eng, fases, sesiones, metas,
   pedidos.filter(p => p.estado !== 'cumplio').forEach(p => { const k = cpNorm(p.texto); (porTexto[k] ||= []).push(p); });
   Object.values(porTexto).filter(l => new Set(l.map(p => p.fecha)).size >= 2).forEach(l => add('intervenir', `ped:${cpNorm(l[0].texto)}`, `<b>Le pediste «${escapeHtml(l[0].texto)}» ${l.length} veces</b>: cambia la estrategia, no repitas el pedido`, { t: 'Ver lo que le pedí', fn: `cpSeguimiento('${id}','pedi')` }));
   // 6. Su ciclo termina: hay que armar el siguiente.
-  const fin = (f) => evtSumarDias(f.fecha_inicio, (Number(f.semanas) || 0) * 7 - 1);
+  const fin = (f) => evtSumarDias(f.fecha_inicio, faseDias(f, 0) - 1);
   const vig = fases.filter(f => f.fecha_inicio && f.semanas && f.fecha_inicio <= hoy && fin(f) >= hoy).sort((a, b) => fin(b).localeCompare(fin(a)))[0];
   const siguiente = vig && fases.some(f => f.fecha_inicio > hoy);
   const queda = vig ? Math.round((new Date(fin(vig) + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000) : null;

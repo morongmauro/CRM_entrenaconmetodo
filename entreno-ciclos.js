@@ -185,7 +185,7 @@ window.entDuplicarCiclo = async (faseId) => {
   const f = fases.find(x => x.id === faseId);
   if (!f) return;
   const rutinas = await entDb.rutinasDeFase(faseId);
-  const fin = f.fecha_inicio && f.semanas ? evtSumarDias(f.fecha_inicio, f.semanas * 7 - 1) : null;
+  const fin = f.fecha_inicio && f.semanas ? evtSumarDias(f.fecha_inicio, faseDias(f) - 1) : null;
   const hoy = fmt.hoy();
   const [movimientos, sesiones, actividades, eventos] = await Promise.all([
     cicloLeer(sb.from('rutina_movimientos').select('rutina_id,desde,hasta,origen').eq('fase_id', faseId)),
@@ -216,14 +216,13 @@ window.entDuplicarCiclo = async (faseId) => {
   _dc.copiarEv = Object.fromEntries(_dc.eventos.map(e => [e.id, true]));
 
   openModal(modalShell(`Duplicar «${escapeHtml(f.nombre)}»`, `
-    <div data-duplicar-ciclo>
+    <div data-duplicar-ciclo data-form-crm>
       <p class="text-sm text-slate-600 mb-3">Se copian todas las rutinas con sus ejercicios, para que ajustes lo que quieras.
         El ciclo nuevo queda en <b>borrador</b>: tu cliente no lo ve hasta que lo envíes.</p>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+      <div class="mb-3">
         <div><label>Nombre</label><input id="dc-nombre" value="${escapeHtml(cicloSiguienteNombre(f.nombre))}"></div>
-        <div><label>Empieza</label><input id="dc-inicio" type="date" value="${fin ? evtSumarDias(fin, 1) : ''}"></div>
-        <div><label>Semanas</label><input id="dc-semanas" type="number" min="1" max="52" value="${f.semanas || 4}"></div>
       </div>
+      <div class="mb-4">${faseDurHTML('dc', { inicio: fin ? evtSumarDias(fin, 1) : '', dias: faseDias(f, 4), faseId: f.id })}</div>
       <div class="sec-title">Los días de cada rutina</div>
       <p class="text-xs text-slate-500 mb-2">Vienen como los armaste tú en este ciclo. Cámbialos aquí si quieres.</p>
       <div id="dc-dias"></div>
@@ -314,7 +313,9 @@ window.entDcGuardar = async () => {
   const f = _dc.fase;
   const nombre = ($('#dc-nombre')?.value || '').trim();
   if (!nombre) return toast('El ciclo necesita un nombre');
-  const semanas = Number($('#dc-semanas')?.value) || f.semanas || 4;
+  const dur = fdLeer('dc');
+  if (dur.error) return toast(dur.error);
+  const { semanas, duracion_dias } = dur;
   // Las de respaldo no llevan día: no es un olvido.
   const sinDias = _dc.rutinas.filter(r => !r.respaldo && !(_dc.dias[r.id] || []).length);
   if (sinDias.length && !confirm(`${sinDias.map(r => `«${r.nombre}»`).join(', ')} ${sinDias.length === 1 ? 'queda' : 'quedan'} sin día. ¿Duplicar igual?`)) return;
@@ -334,7 +335,7 @@ window.entDcGuardar = async () => {
   await entDb.actualizarFase(nueva, {
     // Los días de entreno de la fase son los de la FUERZA: un bloque
     // complementario diario no los vuelve siete.
-    semanas, dias_semana: cicloOrden(_dc.rutinas.filter(r => !r.bloque).flatMap(r => _dc.dias[r.id] || [])),
+    semanas, duracion_dias, dias_semana: cicloOrden(_dc.rutinas.filter(r => !r.bloque).flatMap(r => _dc.dias[r.id] || [])),
     estado: 'borrador', updated_at: new Date().toISOString(),
   });
   // El cardio, los deportes y los eventos: los que se repiten, con sus
@@ -459,6 +460,8 @@ window.cicloCopiarAOtro = async (faseId, clienteDestino, inicio, nombre) => {
   const origen = _cp.fase;
   const nueva = await entDb.copiarFase(faseId, clienteDestino || null, inicio || null, nombre || null);
   if (!nueva) return null;
+  // La copia del servidor trae las semanas; los días sueltos, aquí.
+  if (origen && faseDias(origen) % 7) { const r = await faseGuardarDur(nueva, { duracion_dias: faseDias(origen) }); if (r.error) toast(r.error.message); }
 
   // Los días de fuerza, tal como están en el ciclo original (por si la copia
   // del servidor viniera sin ellos).

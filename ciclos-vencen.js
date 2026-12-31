@@ -18,7 +18,7 @@ const CIC_AVISO_DIAS = 7;       // «próximo a vencer»
 const CIC_URGENTE_DIAS = 3;     // y ya urgente
 
 const cicDias = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
-const cicFin = (f) => evtSumarDias(f.fecha_inicio, (Number(f.semanas) || 4) * 7 - 1);
+const cicFin = (f) => evtSumarDias(f.fecha_inicio, faseDias(f, 4) - 1);
 const cicFecha = (iso) => {
   if (!iso) return '—';
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
@@ -29,7 +29,7 @@ const cicNombre = (f) => String(f?.nombre || 'Ciclo').replace(/\bcycle\b/i, 'Cic
 async function cicDatos() {
   const [clis, fasesR] = await Promise.all([
     db.clientes.list(),
-    sb.from('fases').select('id, cliente_id, nombre, fecha_inicio, semanas, estado, visible_cliente, orden, created_at'),
+    sb.from('fases').select('*'),
   ]);
   const activos = (clis || []).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
   const porCli = new Map(activos.map(c => [c.id, []]));
@@ -304,7 +304,7 @@ function cicListaDias(filas, hoy) {
     const sub = a ? `${escapeHtml(cicNombre(a))}, semana ${f.semana} de ${Number(a.semanas) || 4}`
       : venc ? `${escapeHtml(cicNombre(u))} fue el último` : s ? `${escapeHtml(cicNombre(s))} es el primero` : 'Todavía no le has armado uno';
     const fin = a ? `Termina el ${cicFecha(a.fin)}` : venc ? `Terminó el ${cicFecha(u.fin)}` : s ? `Empieza el ${cicFecha(s.fecha_inicio)}` : '';
-    const total = a ? (Number(a.semanas) || 4) * 7 : 0;
+    const total = a ? faseDias(a, 4) : 0;
     const pct = a ? Math.min(100, Math.round(((cicDias(a.fecha_inicio, hoy) + 1) / total) * 100)) : venc ? 100 : 0;
     const tag = a && !a.visible_cliente ? hjTag('El que va no está enviado', 'r')
       : s ? (listo ? hjTag(`${escapeHtml(cicNombre(s))} listo`, 'v') : hjTag(`${escapeHtml(cicNombre(s))} sin enviar`, 'n'))
@@ -345,7 +345,7 @@ window.cicVista = async () => {
       ${filas.map(f => {
         const t = CIC_TONO[f.tono];
         const a = f.actual;
-        const pct = a ? Math.round(Math.min(100, Math.max(0, (cicDias(a.fecha_inicio, hoy) + 1) / ((Number(a.semanas) || 4) * 7) * 100))) : null;
+        const pct = a ? Math.round(Math.min(100, Math.max(0, (cicDias(a.fecha_inicio, hoy) + 1) / (faseDias(a, 4)) * 100))) : null;
         return `
         <button type="button" class="cic-c" data-ciclo-cliente="${f.cliente.id}" data-tono="${f.tono}"
                 onclick="_ent.tab='clientes'; entVerCliente('${f.cliente.id}'); routes.entrenamiento()">

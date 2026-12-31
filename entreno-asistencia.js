@@ -54,7 +54,7 @@ function asiDatos(clienteId, force = false) {
 async function asiLeerDatos(clienteId) {
 
   const { data: fases } = await sb.from('fases')
-    .select('id, nombre, fecha_inicio, semanas, orden, estado, visible_cliente, created_at')
+    .select('*')
     .eq('cliente_id', clienteId);
   const fasesOrd = (fases || []).filter(f => f.estado !== 'archivada').sort((a, b) =>
     String(a.fecha_inicio || '').localeCompare(String(b.fecha_inicio || '')) || (a.orden || 0) - (b.orden || 0)

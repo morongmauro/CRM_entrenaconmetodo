@@ -67,7 +67,7 @@ function jnAuto(c, D, hoy) {
     for (let i = 4; i < dias.length; i++) if ((Date.parse(dias[i]) - Date.parse(dias[i - 4])) / 864e5 <= 6) { pon('comida5', dias[i]); break; }
   }
   pon('meta', primera(D.metas.map(m => m.fecha)) || (c.meta_calorias ? c.created_at || hoy : null));
-  const fases = D.fases.filter(f => f.fecha_inicio && f.semanas).map(f => ({ ...f, ini: f10(f.fecha_inicio), fin: evtSumarDias(f10(f.fecha_inicio), Number(f.semanas) * 7 - 1) }));
+  const fases = D.fases.filter(f => f.fecha_inicio && f.semanas).map(f => ({ ...f, ini: f10(f.fecha_inicio), fin: evtSumarDias(f10(f.fecha_inicio), faseDias(f) - 1) }));
   pon('ciclo1', primera(D.fases.filter(f => f.visible_cliente).map(f => f.publicada_en || f.fecha_inicio || f.created_at)));
   pon('peso', primera(D.meds.map(m => m.fecha)));
   pon('fotos', primera(D.fotos.map(m => m.fecha)));
