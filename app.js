@@ -609,6 +609,7 @@ function cargarLecturasCentro() {
   if (_centroPendiente) return _centroPendiente;
   const headers = { apikey: CENTRO_SUPA_KEY, Authorization: `Bearer ${CENTRO_SUPA_KEY}` };
   const pedir = (cols) => fetch(`${CENTRO_SUPA_URL}/rest/v1/reading_state?select=${cols}`, { headers });
+  const cuando = centroCuando(headers);   // a la vez, para no esperar dos veces
   _centroPendiente = (async () => {
     try {
       // `*` primero: la vista puede tener una fecha (y queremos saber CUÁNDO
@@ -617,7 +618,8 @@ function cargarLecturasCentro() {
       let r = await pedir('*');
       if (!r.ok) r = await pedir('client_name,source,section_key,section_label');
       if (!r.ok) r = await pedir('client_name,source,section_key');
-      _centroLecturas = r.ok ? await r.json() : [];
+      const filas = r.ok ? await r.json() : [];
+      _centroLecturas = centroPonerFechas(filas, await cuando);
     } catch (e) {
       _centroLecturas = null; // sin conexión al centro
     }
@@ -627,18 +629,65 @@ function cargarLecturasCentro() {
   return _centroPendiente;
 }
 
+// CUÁNDO leyó cada cosa. `reading_state` es un resumen y no siempre trae la
+// fecha; `reading_events` guarda cada lectura con su día y su hora. De ahí sale
+// la PRIMERA vez de cada pieza: al estrenar celular, el centro vuelve a mandar
+// lo que ya había leído, y con la última vez parecería leído ese día.
+async function centroCuando(headers) {
+  const base = `${CENTRO_SUPA_URL}/rest/v1/reading_events?select=client_name,source,section_key,created_at`;
+  const lista = async (r) => { const j = r.ok ? await r.json() : []; return Array.isArray(j) ? j : []; };
+  // El servidor entrega de a 1.000: con el total en la primera, el resto va a la vez.
+  const piezas = async () => {
+    const pag = (n) => fetch(`${base}&source=in.(hub,guia,ga,capsula,podcast)&order=created_at.asc&limit=1000&offset=${n * 1000}`, { headers: n ? headers : { ...headers, Prefer: 'count=exact' } });
+    const r = await pag(0), out = await lista(r);
+    if (out.length < 1000) return out;
+    const total = Number(String(r.headers.get('content-range') || '').split('/')[1]) || 0;
+    if (total) return out.concat(...await Promise.all(Array.from({ length: Math.min(40, Math.ceil(total / 1000)) - 1 }, (_, i) => pag(i + 1).then(lista))));
+    for (let n = 1; n < 40; n++) { const x = await lista(await pag(n)); out.push(...x); if (x.length < 1000) break; }
+    return out;
+  };
+  const [ev, ent] = await Promise.all([
+    piezas().catch(() => []),
+    fetch(`${base}&source=in.(entrada,avance)&order=created_at.desc&limit=1000`, { headers }).then(lista).catch(() => []),
+  ]);
+  return { ev, ent };
+}
+const centroLlave = (f) => `${normalizeName(f.client_name)}|${f.source === 'ga' ? 'guia' : f.source}|${f.section_key}`;
+function centroPonerFechas(filas, { ev = [], ent = [] } = {}) {
+  const prim = new Map(), ult = new Map(), minuto = new Map();
+  for (const e of ev) {
+    if (!e.created_at) continue;
+    const k = centroLlave(e), a = prim.get(k);
+    if (!a || e.created_at < a) prim.set(k, e.created_at);
+  }
+  // Cuatro piezas o más de la misma persona en el mismo minuto: no las leyó en
+  // ese minuto, las subió juntas su celular. Esa fecha es «ese día o antes».
+  const min = (k, t) => `${k.split('|')[0]}|${String(t).slice(0, 16)}`;
+  prim.forEach((t, k) => minuto.set(min(k, t), (minuto.get(min(k, t)) || 0) + 1));
+  for (const e of ent) { const k = centroLlave(e); if (e.created_at && !(ult.get(k) >= e.created_at)) ult.set(k, e.created_at); }
+  for (const f of filas) {
+    const k = centroLlave(f), t = prim.get(k);
+    if (t) { f._cuando = t; f._aprox = minuto.get(min(k, t)) >= 4; } else if (ult.has(k)) f._cuando = ult.get(k);
+  }
+  return filas;
+}
+// Día y hora de aquí (el centro guarda en hora universal: lo que se lee en la
+// noche quedaba con la fecha del día siguiente).
+function centroMomento(f) {
+  let v = f && f._cuando;
+  if (!v && f) for (const k of ['first_at', 'first_read_at', 'last_at', 'last_read_at', 'updated_at', 'created_at', 'seen_at', 'read_at', 'fecha', 'ts']) if (f[k]) { v = f[k]; break; }
+  if (!v) return null;
+  const t = String(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return { fecha: t, hora: '', iso: t, aprox: !!f._aprox };
+  const d = new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(t) ? t : `${t.replace(' ', 'T')}Z`);
+  if (isNaN(d)) return null;
+  const p = (n) => String(n).padStart(2, '0');
+  return { fecha: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, hora: `${d.getHours() % 12 || 12}:${p(d.getMinutes())} ${d.getHours() < 12 ? 'a. m.' : 'p. m.'}`, iso: d.toISOString(), aprox: !!f._aprox };
+}
+
 // La fecha de una fila, venga con el nombre de columna que venga. Devuelve
 // 'YYYY-MM-DD' o null si la vista no expone ninguna fecha.
-function centroFechaFila(f) {
-  for (const k of ['last_at', 'updated_at', 'created_at', 'first_at', 'seen_at', 'read_at', 'fecha', 'ts']) {
-    const v = f && f[k];
-    if (v) {
-      const t = String(v).slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-    }
-  }
-  return null;
-}
+function centroFechaFila(f) { const m = centroMomento(f); return m ? m.fecha : null; }
 
 // Devuelve TODO lo que el centro sabe de un cliente: los hitos que usa el
 // journey y, además, el detalle de cápsulas y podcast para la trazabilidad.
@@ -675,20 +724,23 @@ async function fetchLecturasCentro(cliente) {
   // Cruza un catálogo con lo que el cliente vio. Devuelve el catálogo
   // completo marcado, más lo que vio y no está en el catálogo (publicaste
   // algo nuevo allá y no lo copiaste aquí): eso no se pierde, va a "Otras".
+  const momento = (m) => ({ fecha: m ? m.fecha : null, hora: m && !m.aprox ? m.hora : '', iso: m ? m.iso : '', aprox: !!(m && m.aprox) });
   const cruzar = (catalogo, fuente, prefijo) => {
     const vistas = new Map();
     filas.filter(f => fuente.includes(f.source)).forEach(f => {
       const id = String(f.section_key || '').replace(prefijo, '');
-      if (id) vistas.set(id, { label: f.section_label || null, fecha: centroFechaFila(f) });
+      if (!id) return;
+      const m = centroMomento(f), a = vistas.get(id);   // si está dos veces, la primera
+      if (!a || (m && (!a.m || m.iso < a.m.iso))) vistas.set(id, { label: f.section_label || (a && a.label) || null, m });
     });
     const lista = catalogo.map(c => ({
       id: c.id, cat: c.cat, title: c.title,
       vista: vistas.has(c.id),
-      fecha: vistas.get(c.id)?.fecha || null,
+      ...momento(vistas.get(c.id)?.m),
     }));
     vistas.forEach((v, id) => {
       if (!catalogo.some(c => c.id === id)) {
-        lista.push({ id, cat: 'Otras', title: v.label || id, vista: true, fecha: v.fecha });
+        lista.push({ id, cat: 'Otras', title: v.label || id, vista: true, ...momento(v.m) });
       }
     });
     return lista;
@@ -711,15 +763,18 @@ async function fetchLecturasCentro(cliente) {
   // La última señal de vida en el centro, sea de lo que sea.
   const fechas = filas.map(centroFechaFila).filter(Boolean).sort();
   const ultima = fechas.length ? fechas[fechas.length - 1] : null;
+  // Y la última vez que LEYÓ algo (entrar al centro no es leer).
+  const ultimaLectura = filas.filter(f => ['hub', 'guia', 'ga', 'capsula', 'podcast'].includes(f.source)).map(centroFechaFila).filter(Boolean).sort().pop() || null;
 
   return {
+    ultimaLectura,
     onboarding: filas.some(f => f.source === 'hub' && f.section_key === 'programa'),
     faq: filas.some(f => f.source === 'hub' && f.section_key === 'faq'),
     guia: guiaVistos > 0,
     entro: filas.some(f => f.source === 'entrada'),
     // Detalle para el panel de trazabilidad y para el módulo de aprendizaje
     hub,
-    hubFechas: Object.fromEntries(hubFilas.map(f => [f.section_key, centroFechaFila(f)])),
+    hubFechas: Object.fromEntries(hubFilas.map(f => [f.section_key, momento(centroMomento(f))])),
     hubTotal: 5,
     guiaCaps: guiaVistos,      // nombre histórico: lo usa el panel de la ficha
     guiaDetalle: guia,

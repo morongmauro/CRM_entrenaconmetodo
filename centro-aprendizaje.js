@@ -60,7 +60,7 @@ function apBloques() {
     { k: 'hub',     label: 'Onboarding', icono: '🚀',
       catalogo: (typeof CENTRO_HUB_SECCIONES !== 'undefined' ? CENTRO_HUB_SECCIONES : [])
         .map(([id, title]) => ({ id, title, cat: 'Onboarding' })),
-      lee: (lec) => (lec.hub || []).map(id => ({ id, vista: true, fecha: (lec.hubFechas || {})[id] || null })) },
+      lee: (lec) => (lec.hub || []).map(id => ({ id, vista: true, ...((lec.hubFechas || {})[id] || { fecha: null }) })) },
     { k: 'guia',    label: 'Guía de alimentación', icono: '📖',
       catalogo: typeof CENTRO_GUIA !== 'undefined' ? CENTRO_GUIA : [],
       lee: (lec) => lec.guiaDetalle || [] },
@@ -170,7 +170,7 @@ function apVistaClientes(soloActivos = '') {
     { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'aprendizaje') },
     ...bs.map(b => ({ k: b.k, t: b.label, sub: `de ${b.catalogo.length}`, orden: f => f.av[b.k].pct, html: f => { const a = f.av[b.k]; return viCelda('ap', `${f.c.id}|${b.k}`, tbCelda(String(a.vistas), a.vistas ? `${a.pct} %` : 'nada aún', tono(a.pct))); } })),
     { k: 'foco', t: 'Lo que más lee', sub: 'tema', ayuda: 'El tema del que más contenidos ha visto', orden: f => (f.temas[0] ? f.temas[0][0] : null), html: f => viCelda('ap', `${f.c.id}|todo`, f.temas[0] ? tbCelda(escapeHtml(f.temas[0][0]), `${f.temas[0][1]} vista${f.temas[0][1] === 1 ? '' : 's'}`, 'blanco') : tbCelda('—', 'sin lecturas')) },
-    { k: 'ult', t: 'Lo último que vio', orden: f => f.lec.ultima || null, html: f => { const u = f.leidas[0]; return viCelda('ap', `${f.c.id}|todo`, u ? `<div class="ap-ult"><b>${escapeHtml(u.title)}</b><small>${u.fecha ? apFecha(u.fecha) : 'sin fecha'}</small></div>` : tbCelda('—', 'nada aún')); } },
+    { k: 'ult', t: 'Lo último que vio', orden: f => f.lec.ultima || null, html: f => { const u = f.leidas[0]; return viCelda('ap', `${f.c.id}|todo`, u ? `<div class="ap-ult"><b>${escapeHtml(u.title)}</b><small>${apCuando(u, false)}</small></div>` : tbCelda('—', 'nada aún')); } },
     { k: 'tot', t: 'Total', sub: `de ${filas[0].tot.total}`, orden: f => f.tot.pct, html: f => tbCelda(`${f.tot.pct} %`, f.tot.vistas ? `${f.tot.vistas} vista${f.tot.vistas === 1 ? '' : 's'}` : 'nada aún', tono(f.tot.pct)) },
   ];
   _tb.filas.ap = filas;
@@ -178,13 +178,16 @@ function apVistaClientes(soloActivos = '') {
   const ab = filas.find(f => f.c.id === _ap.abierto);
   const hace7 = evtSumarDias(fmt.hoy(), -6);
   _tb.defs.ap = [['todos', 'Todos', () => true],
-    ['semana', 'Leyeron esta semana', f => f.lec.ultima && f.lec.ultima >= hace7, '', 'En los últimos 7 días'],
-    ['hace', 'Hace más de 7 días', f => f.tot.vistas > 0 && !(f.lec.ultima && f.lec.ultima >= hace7), '#9A5B12', 'Han leído, pero no esta semana'],
+    ['semana', 'Leyeron esta semana', f => f.lec.ultimaLectura && f.lec.ultimaLectura >= hace7, '', 'En los últimos 7 días'],
+    ['hace', 'Hace más de 7 días', f => f.tot.vistas > 0 && !(f.lec.ultimaLectura && f.lec.ultimaLectura >= hace7), '#9A5B12', 'Han leído, pero no esta semana'],
     ['nada', 'Sin abrir nada', f => f.tot.vistas === 0, '#B2402B']];
   return `${ab ? apDetalle(ab.c, ab.lec) : ''}<div class="tb-linea">${tbFiltrosHTML('ap')}${soloActivos}</div><div data-tb-cuerpo="ap">${tbTablaHTML('ap')}</div>`;
 }
 
-const apFecha = (f) => (f ? fmt.fechaCorta(f) : '');
+const apFecha = (f) => (f ? `${fmt.fechaCorta(f)}${String(f).slice(0, 4) !== fmt.hoy().slice(0, 4) ? ` de ${String(f).slice(0, 4)}` : ''}` : '');
+// Cuándo leyó una pieza: su día y su hora. «o antes»: su celular la subió ese
+// día junto con otras, así que la leyó ese día o antes.
+const apCuando = (x, hora = true) => (x && x.fecha ? `${apFecha(x.fecha)}${x.aprox ? ' o antes' : hora && x.hora ? `<small>${x.hora}</small>` : ''}` : 'sin fecha');
 // De qué tema es. El onboarding no tiene tema: es la bienvenida.
 const apTema = (x) => (x.k === 'hub' || !x.cat || x.cat === 'Otras' ? '' : x.k === 'guia' ? 'Nutrición' : x.cat);
 // Todo lo que vio, lo más reciente primero, con su bloque, su tema y su fecha.
@@ -192,27 +195,27 @@ function apLeidas(lec, bloque = 'todo') {
   return apBloques().filter(b => bloque === 'todo' || b.k === bloque).flatMap(b => {
     const nom = new Map(b.catalogo.map(c => [c.id, c]));
     return b.lee(lec).filter(x => x.vista !== false).map(x => ({ ...(nom.get(x.id) || {}), ...x, title: (nom.get(x.id) || {}).title || x.title || x.id, k: b.k, bloque: b.label }));
-  }).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || a.title.localeCompare(b.title));
+  }).sort((a, b) => String(b.iso || b.fecha || '').localeCompare(String(a.iso || a.fecha || '')) || a.title.localeCompare(b.title));
 }
 // La ventana al pararse sobre una celda: qué leyó, de qué tema y cuándo.
 viRegistrar('ap', (id) => {
   const [cid, k] = id.split('|'), d = (_ap.datos || []).find(x => String(x.cliente.id) === cid); if (!d) return '';
   const b = apBloques().find(x => x.k === k), xs = apLeidas(d.lec, k), falta = b ? b.catalogo.length - apAvanceBloque(d.lec, b).vistas : 0;
   return `<div class="vi-h"><b>${b ? b.label : 'Todo lo que ha visto'}</b><span>${escapeHtml(d.cliente.nombre)}</span></div>
-    ${xs.length ? `<ol class="vi-lista" data-ap-leidas>${xs.map(x => `<li><span><b>${escapeHtml(x.title)}</b><small>${escapeHtml([b ? '' : x.bloque, apTema(x)].filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).join(', '))}</small></span><time>${x.fecha ? apFecha(x.fecha) : 'sin fecha'}</time></li>`).join('')}</ol>` : '<p class="vi-que">Todavía no ha visto nada de aquí.</p>'}
+    ${xs.length ? `<ol class="vi-lista" data-ap-leidas>${xs.map(x => `<li><span><b>${escapeHtml(x.title)}</b><small>${escapeHtml([b ? '' : x.bloque, apTema(x)].filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).join(', '))}</small></span><time>${apCuando(x)}</time></li>`).join('')}</ol>` : '<p class="vi-que">Todavía no ha visto nada de aquí.</p>'}
     ${falta ? `<div class="vi-pie"><span>Le ${falta === 1 ? 'falta 1' : `faltan ${falta}`}</span><button type="button" class="btn btn-secondary btn-sm" onclick="apCopiarPendientes('${cid}','${k}')">Copiar lo que falta</button></div>` : ''}`;
 });
 
 // Pieza por pieza, de un cliente: se abre al tocar su fila.
 function apDetalle(cliente, lec) {
-  const avances = apBloques().map(b => ({ b, a: apAvanceBloque(lec, b), f: new Map(b.lee(lec).map(x => [x.id, x.fecha])) }));
+  const avances = apBloques().map(b => ({ b, a: apAvanceBloque(lec, b), f: new Map(b.lee(lec).map(x => [x.id, x])) }));
   return `<div class="ap-det" data-ap-detalle="${cliente.id}">
     <div class="ap-det-h"><h3>${escapeHtml(cliente.nombre)}</h3>
       <button class="btn btn-secondary btn-sm" onclick="apCopiarPendientes('${cliente.id}','todo')">Copiar todo lo que le falta</button>
       <button class="btn btn-secondary btn-sm" onclick="verCliente('${cliente.id}')">Abrir su ficha</button>
       <button class="btn btn-secondary btn-sm" onclick="apAbrir('${cliente.id}')">Cerrar</button></div>
     <div class="ap-det-g">${avances.map(({ b, a, f }) => `<section><h4>${escapeHtml(b.label)} <span>${a.vistas} de ${a.total}</span></h4>
-      ${b.catalogo.map(c => { const v = a.ids.has(c.id); return `<div class="ap-pz${v ? ' si' : ''}"><i>${v ? '✓' : ''}</i><span>${escapeHtml(c.title)}</span><time>${v && f.get(c.id) ? apFecha(f.get(c.id)) : ''}</time></div>`; }).join('')}
+      ${b.catalogo.map(c => { const v = a.ids.has(c.id); return `<div class="ap-pz${v ? ' si' : ''}"><i>${v ? '✓' : ''}</i><span>${escapeHtml(c.title)}</span><time>${v ? apCuando(f.get(c.id)) : ''}</time></div>`; }).join('')}
       ${a.vistas < a.total ? `<button type="button" class="ca-l" onclick="apCopiarPendientes('${cliente.id}','${b.k}')">Copiar lo que le falta (${a.total - a.vistas})</button>` : '<small class="ap-todo">Lo vio todo</small>'}</section>`).join('')}</div>
   </div>`;
 }
@@ -346,9 +349,9 @@ routes.aprendizaje = async () => {
     ? Math.round(lista.reduce((s, d) => s + apAvanceTotal(d.lec).pct, 0) / lista.length) : 0;
   const totalPiezas = lista.length ? apAvanceTotal(lista[0].lec).total : 0;
 
-  const hace7 = evtSumarDias(fmt.hoy(), -6), semana = lista.filter(d => d.lec.ultima && d.lec.ultima >= hace7).length;
+  const hace7 = evtSumarDias(fmt.hoy(), -6), semana = lista.filter(d => d.lec.ultimaLectura && d.lec.ultimaLectura >= hace7).length;
   const pie = tbPieHTML(`Leyeron en los últimos 7 días: <b>${semana} de ${lista.length}</b>. Han abierto algo alguna vez: <b>${conAlgo} de ${lista.length}</b>. En promedio han visto el <b>${promedio} %</b> de ${totalPiezas} contenidos.`,
-    `${_ap.tab === 'clientes' ? 'Párate sobre un número para ver qué leyó y cuándo. Toca la fila para ver pieza por pieza y copiar lo que le falta. ' : ''}Se registra solo cuando abren cada contenido.`);
+    `${_ap.tab === 'clientes' ? 'Párate sobre un número para ver qué leyó y cuándo. Toca la fila para ver pieza por pieza y copiar lo que le falta. ' : ''}Se registra solo, con el día y la hora de la primera vez que lo leyó. «O antes»: su celular subió varias lecturas juntas ese día.`);
 
   // Aviso de nombres que no cuadran. Es la causa número uno de "aparece en
   // cero y yo sé que sí lo vio".

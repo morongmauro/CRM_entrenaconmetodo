@@ -35,8 +35,8 @@ const LECT = [lect(0, 'hub', 'programa', 40), lect(0, 'capsula', 'cap:nut-07-cad
 
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 let mal = 0; const ok = (n, c, x = '') => { if (!c) mal++; console.log(`  ${c ? 'ok ' : 'MAL'}  ${n}${c ? '' : '  ' + (typeof x === 'string' ? x : JSON.stringify(x))}`); };
-async function abrir(ancho, alto = 960, antes = '') {
-  const ctx = await b.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: Number(process.env.ESCALA || 1) }), p = await ctx.newPage(), errores = [];
+async function abrir(ancho, alto = 960, antes = '', centro = {}) {
+  const ctx = await b.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: Number(process.env.ESCALA || 1), ...(centro.zona ? { timezoneId: centro.zona } : {}) }), p = await ctx.newPage(), errores = [];
   p.on('pageerror', e => errores.push(e.message));
   await ctx.addInitScript(([t, a]) => { window.TABLAS_FALSAS = t; if (a) eval(a); }, [tablas(), antes]);
   const J = (x) => ({ contentType: 'application/json', body: JSON.stringify(x) });
@@ -47,7 +47,12 @@ async function abrir(ancho, alto = 960, antes = '') {
     if (u.includes('supabase-js')) return ruta.fulfill({ contentType: 'text/javascript', body: falso });
     if (u.startsWith('https://mt.prueba/api/coach-auth')) return ruta.fulfill(J({ token: 't', expiresAt: Date.now() + 3600e3 }));
     if (u.startsWith('https://mt.prueba/api/coach-data')) return ruta.fulfill(J(u.includes('action=list') ? lista : {}));
-    if (u.includes('/rest/v1/reading_state')) return ruta.fulfill(J(LECT));
+    if (u.includes('/rest/v1/reading_state')) return ruta.fulfill(J(centro.resumen || LECT));
+    if (u.includes('/rest/v1/reading_events') && centro.eventos) {
+      const q = new URL(u).searchParams, f = q.get('source').slice(4, -1).split(','), des = Number(q.get('offset') || 0); centro.pedidos.push(des);
+      const l = centro.eventos.filter(e => f.includes(e.source)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)); if (/desc/.test(q.get('order'))) l.reverse();
+      return ruta.fulfill({ ...J(l.slice(des, des + 1000)), headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Range', 'content-range': `${des}-${des + 999}/${l.length}` } });
+    }
     if (u.includes('fonts.')) return ruta.abort();
     return ruta.fulfill(J(u.includes('/rest/v1/') ? [] : {}));
   });
@@ -127,4 +132,29 @@ for (const v of await p.evaluate(() => [...document.querySelectorAll('.nav-item[
 }
 ok('sin errores', !errores.length, errores); await ctx.close();
 { const { p, errores } = await abrir(390, 800); await p.evaluate(() => navigate('clientes')); await p.locator('[data-tb-tabla="cli"]').waitFor(); await p.waitForTimeout(500); ok('teléfono: la tabla se desliza dentro, la página no', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); if (process.env.OUT) await p.screenshot({ path: `${process.env.OUT}/cli-tel.png` }); ok('sin errores en teléfono', !errores.length, errores); }
+console.log('Cuándo leyó cada cosa');
+{
+  const ev = (i, source, section_key, created_at) => ({ client_name: N[i], source, section_key, created_at });
+  // El resumen del centro, sin ninguna fecha. En los registros: la misma pieza
+  // dos veces (estrenó celular), una de noche, y varias subidas en el mismo minuto.
+  const resumen = [[0, 'capsula', 'cap:ent-04-subir-peso'], [0, 'hub', 'programa'], [0, 'guia', 'como-leer-esta-guia'], [2, 'capsula', 'cap:ent-01-capacidades'], ...['programa', 'app', 'journey', 'faq'].map(k => [1, 'hub', k])].map(([i, source, section_key]) => ({ client_name: N[i], source, section_key }));
+  const relleno = Array.from({ length: 2300 }, (_, n) => ev(5, 'podcast', 'pod:relleno-' + n, `2026-01-${String(1 + n % 28).padStart(2, '0')}T${String(n % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}:00+00:00`));
+  const eventos = [...relleno, ev(0, 'capsula', 'cap:ent-04-subir-peso', '2026-11-11T02:10:00+00:00'), ev(0, 'capsula', 'cap:ent-04-subir-peso', '2026-12-20T15:00:00+00:00'), ev(0, 'hub', 'programa', '2025-12-03T18:05:00+00:00'),
+    ...['programa', 'app', 'journey', 'faq'].map((k, n) => ev(1, 'hub', k, `2026-10-05T14:30:0${n}+00:00`)), ev(0, 'entrada', 'entrada', iso(1) + 'T15:00:00+00:00')];
+  const centro = { zona: 'America/Bogota', resumen, eventos, pedidos: [] }, { p, errores } = await abrir(1440, 900, '', centro);
+  await p.evaluate(() => navigate('aprendizaje')); await p.locator('[data-tb-tabla="ap"]').waitFor({ timeout: 15000 });
+  const lee = (n) => p.evaluate(async (n) => { const l = await fetchLecturasCentro(n); return { todo: apLeidas(l).map(x => `${x.id}: ${apCuando(x).replace(/<[^>]+>/g, ' ').trim()}`), ultima: l.ultimaLectura }; }, n);
+  const a = await lee(N[0]), b1 = await lee(N[1]), c = await lee(N[2]);
+  ok('la primera vez, no la última que lo reenvió; lo de la noche, con el día de aquí y su hora', a.todo.some(x => /^ent-04-subir-peso: 10 de nov\s+9:10 p\. m\.$/.test(x)), a.todo);
+  ok('de otro año, lo dice', a.todo.some(x => /^programa: 3 de dic de 2025\s+1:05 p\. m\.$/.test(x)), a.todo);
+  ok('subidas juntas: «ese día o antes», sin una hora falsa', b1.todo.length === 4 && b1.todo.every(x => / 5 de oct o antes$/.test(x)), b1.todo);
+  ok('si el centro de verdad no la tiene, «sin fecha»', a.todo.some(x => /: sin fecha$/.test(x)) && c.todo.every(x => /sin fecha$/.test(x)), [a.todo, c.todo]);
+  ok('entrar al centro no cuenta como leer esta semana', a.ultima === '2026-11-10', a.ultima);
+  ok('trae todas las páginas del registro', [0, 1000, 2000].every(n => centro.pedidos.includes(n)), centro.pedidos);
+  await p.locator('[data-vi="ap:c0|capsula"]').hover(); await p.waitForTimeout(350); if (process.env.OUT) await p.screenshot({ path: `${process.env.OUT}/fecha-1.png` });
+  ok('en la ventana: día y hora', /10 de nov\s*9:10 p\. m\./.test(await p.locator('.vi').innerText().catch(() => '')) || /9:10 p\. m\./.test(await p.evaluate(() => document.body.innerText)), '');
+  await p.mouse.move(5, 5); await p.evaluate(() => apAbrir('c0')); await p.waitForTimeout(400); if (process.env.OUT) await p.screenshot({ path: `${process.env.OUT}/fecha-2.png` });
+  ok('pieza por pieza, también', /10 de nov/.test(await p.locator('[data-ap-detalle="c0"]').innerText()));
+  ok('sin errores (fechas)', !errores.length, errores);
+}
 await b.close(); servidor.close(); console.log(mal ? `${mal} MAL` : 'todo bien'); process.exit(mal ? 1 : 0);
