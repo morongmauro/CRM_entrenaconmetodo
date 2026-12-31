@@ -469,13 +469,13 @@ routes.cartera = async () => {
       <tbody>${filas.map(f => { const [bg, col, t] = CP_TONO[f.estado]; return `<tr data-cp-fila="${f.c.id}" onclick="cpSeguimiento('${f.c.id}')" style="cursor:pointer">
         <td class="lis-nom">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></td>
         <td>${cmCelda(f.c.id, 'equipo')}</td>
-        <td style="min-width:240px;max-width:320px"><span class="cp-pill" style="background:${bg};color:${col}">${t}</span><div style="font-size:12.5px;color:#55565B;margin-top:4px;line-height:1.35">${f.pausa && typeof ausRango === 'function' ? `${ausMotivo(f.pausa.motivo)} · ${ausRango(f.pausa)}${f.senales.length ? ' · ' : ''}` : ''}${f.senales.slice(0, 2).map(s => s.texto.replace(/<[^>]+>/g, '')).join(' · ') || (f.pausa ? '' : 'Todo en orden')}</div></td>
+        <td class="eq-est"><div class="tb-c" style="background:${bg};color:${col}"><b>${t}</b></div><div class="eq-por">${f.pausa && typeof ausRango === 'function' ? `${ausMotivo(f.pausa.motivo)} · ${ausRango(f.pausa)}${f.senales.length ? ' · ' : ''}` : ''}${f.senales.slice(0, 2).map(s => s.texto.replace(/<[^>]+>/g, '')).join(' · ') || (f.pausa ? '' : 'Todo en orden')}</div></td>
         <td>${cpBarras(f.semanas)}</td>
-        <td>${f.eng ? `${f.eng.comida28} días` : '—'}</td>
-        <td>${f.eng ? (f.eng.sinActividad == null ? 'nunca' : f.eng.sinActividad === 0 ? 'hoy' : `${f.eng.sinActividad} días`) : '—'}</td>
+        <td class="eq-n">${f.eng ? `<b>${f.eng.comida28}</b> días` : '—'}</td>
+        <td class="eq-n">${f.eng ? (f.eng.sinActividad == null ? 'nunca' : f.eng.sinActividad === 0 ? 'hoy' : `${f.eng.sinActividad} días`) : '—'}</td>
         <td>${typeof tqUltimoHTML === 'function' ? tqUltimoHTML(ultToque(f), { prefijo: '' }) : hace(ultToque(f))}</td>
-        <td><span style="font-weight:600;font-size:13px">${escapeHtml(f.proxima)}</span></td>
-        <td>${f.ciclo ? `${escapeHtml(f.ciclo.nombre)}<div style="font-size:12px;color:#737373">${f.ciclo.queda} días</div>` : '—'}</td>
+        <td class="eq-prox"><b>${escapeHtml(f.proxima)}</b></td>
+        <td>${f.ciclo ? `${escapeHtml(f.ciclo.nombre)}<div class="eq-por">${f.ciclo.queda} días</div>` : '—'}</td>
         <td>${f.pago === undefined ? '—' : typeof pagoPunto === 'function' ? pagoPunto(!!(f.pago && f.pago.due), f.pago && f.pago.due ? 'vencido' : '') : (f.pago && f.pago.due ? 'Vencido' : 'Al día')}</td></tr>`; }).join('')}</tbody></table>
       ${filas.length ? '' : D.fallo && !D.filas.length ? cpFalloHTML() : '<p class="text-sm text-slate-500" style="padding:0 16px 16px">Nadie en este filtro.</p>'}
     </div>`;

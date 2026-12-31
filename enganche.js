@@ -232,7 +232,7 @@ function engBarras(f) {
   }
   return `<div style="display:flex;gap:2px;align-items:flex-end;height:28px">${out.join('')}</div>`;
 }
-const engTag = (k) => { const [bg, c] = ENG_TONO[k]; return `<span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;margin:2px 3px 2px 0;background:${bg};color:${c}">${ENG_SECC.find(x => x[0] === k)[1]}</span>`; };
+const engTag = (k) => { const [, c] = ENG_TONO[k]; return `<span class="eq-usa" style="color:${c}">${ENG_SECC.find(x => x[0] === k)[1]}</span>`; };
 const engHace = (d) => (d == null ? 'sin actividad' : d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`);
 
 function engKpis(D) {
@@ -286,7 +286,7 @@ function engLista() {
             <td style="max-width:220px">${f.usa.length ? f.usa.map(engTag).join('') : '<span style="font-size:13px;color:#737373">nada</span>'}</td>
             <td>${f.abiertas.length} abierta${f.abiertas.length === 1 ? '' : 's'} · ${f.cocinadas.length} cocinada${f.cocinadas.length === 1 ? '' : 's'}<span style="display:block;font-size:12.5px;color:#737373">${f.menus} menú${f.menus === 1 ? '' : 's'} creado${f.menus === 1 ? '' : 's'}</span></td>
             <td>${f.fluidez != null ? `${f.fluidez} %<span style="display:block;font-size:12.5px;color:#737373">${f.sinTerminar ? `${f.sinTerminar} sin terminar` : 'todos terminados'}</span>` : '—<span style="display:block;font-size:12.5px;color:#737373">sin entrenos</span>'}</td>
-            <td data-eng-paso><span style="display:inline-block;font-weight:600;font-size:13.5px;background:#F7F4EE;border-radius:12px;padding:7px 10px;line-height:1.3">${escapeHtml(engPaso(f))}</span></td>
+            <td data-eng-paso><b class="eq-paso">${escapeHtml(engPaso(f))}</b></td>
           </tr>`; }).join('')}</tbody>
       </table>` : '<p class="text-sm text-slate-500" style="padding:0 16px 16px">Nadie en este filtro.</p>'}
     </div>

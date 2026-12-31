@@ -175,14 +175,14 @@ async function ccalCargar() {
 }
 
 function ccalCajaHTML() {
-  return `<div class="card" id="com-calendario"><h3 class="font-bold text-slate-900">Calendario de publicaciones</h3><div class="text-sm text-slate-500 mt-2">Cargando…</div></div>`;
+  return `<div class="card" id="com-calendario"><h3 class="em-h3">Calendario de publicaciones</h3><div class="text-sm text-slate-500 mt-2">Cargando…</div></div>`;
 }
 
 async function ccalPintar() {
   const caja = document.getElementById('com-calendario');
   if (!caja) return;
   const d = await ccalCargar();
-  const cab = (extra = '') => `<div class="flex items-center justify-between gap-3"><h3 class="font-bold text-slate-900">Calendario de publicaciones</h3>${extra}</div>`;
+  const cab = (extra = '') => `<div class="flex items-center justify-between gap-3"><h3 class="em-h3">Calendario de publicaciones</h3>${extra}</div>`;
   if (d.error) {
     caja.innerHTML = `${cab()}<div class="text-sm text-slate-600 mt-2">Falta preparar la base: corre <strong>migraciones/comunidad-borradores.sql</strong> en Supabase (SQL Editor) y vuelve a entrar.</div>`;
     return;
@@ -199,23 +199,20 @@ async function ccalPintar() {
     const editando = _ccal.editando === f.id;
     const titulo = ccalPrimeraLinea(f.texto);
     const resto = String(f.texto || '').slice(String(f.texto || '').indexOf(titulo) + titulo.length).trim();
-    return `<div class="pt-3" style="border-top:1px solid #f1f5f9" data-ccal-fila="${f.id}">
+    return `<div class="mc-li mc-cal" data-ccal-fila="${f.id}">
       <div class="flex items-start gap-3">
-        <div class="flex flex-col gap-1 flex-shrink-0">
-          <button class="btn btn-secondary btn-sm" style="padding:2px 9px" title="Subir" aria-label="Subir" data-ccal-subir onclick="ccalMover('${f.id}', -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
-          <button class="btn btn-secondary btn-sm" style="padding:2px 9px" title="Bajar" aria-label="Bajar" data-ccal-bajar onclick="ccalMover('${f.id}', 1)" ${i === pend.length - 1 ? 'disabled' : ''}>↓</button>
-        </div>
         <div class="flex-1 min-w-0">
-          <div class="text-xs font-semibold text-slate-500" data-ccal-fecha>${i + 1} · ${escapeHtml(ccalFecha(f.fecha))}</div>
+          <div class="mc-cal-h"><span class="mn-g" data-ccal-fecha>${escapeHtml(ccalFecha(f.fecha))}</span>
+            <span class="mc-flechas"><button type="button" title="Subir" aria-label="Subir" data-ccal-subir onclick="ccalMover('${f.id}', -1)" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" title="Bajar" aria-label="Bajar" data-ccal-bajar onclick="ccalMover('${f.id}', 1)" ${i === pend.length - 1 ? 'disabled' : ''}>↓</button></span></div>
           ${editando
             ? `<textarea id="ccal-edit-${f.id}" rows="12" class="w-full border border-slate-200 rounded-xl p-3 text-sm mt-1">${escapeHtml(f.texto)}</textarea>
                <div class="flex gap-2 mt-2"><button class="btn btn-primary btn-sm" onclick="ccalGuardar('${f.id}')">Guardar</button><button class="btn btn-secondary btn-sm" onclick="ccalEditar(null)">Cancelar</button></div>`
-            : `<div class="text-sm font-semibold text-slate-900 mt-0.5" data-ccal-titulo>${escapeHtml(titulo)}</div>
-               <div class="text-xs text-slate-500 mt-1" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(resto)}</div>
-               <div class="flex flex-wrap gap-2 mt-2">
+            : `<div class="mc-cal-t" data-ccal-titulo>${escapeHtml(titulo)}</div>
+               <div class="mn-g mc-una">${escapeHtml(resto)}</div>
+               <div class="flex flex-wrap items-center gap-4 mt-2">
                  <button class="btn btn-primary btn-sm" data-ccal-publicar onclick="ccalPublicar('${f.id}')">Publicar</button>
-                 <button class="btn btn-secondary btn-sm" onclick="ccalEditar('${f.id}')">Ver y editar</button>
-                 <button class="btn btn-ghost btn-sm" title="Lo archiva: no se borra" onclick="ccalQuitar('${f.id}')">Quitar</button>
+                 <button type="button" class="ca-l" onclick="ccalEditar('${f.id}')">Ver y editar</button>
+                 <button type="button" class="ca-l" title="Lo archiva: no se borra" onclick="ccalQuitar('${f.id}')">Quitar</button>
                </div>`}
         </div>
       </div>
@@ -223,7 +220,8 @@ async function ccalPintar() {
   };
   caja.innerHTML = `${cab(`<span class="text-xs text-slate-500">${pend.length} por publicar</span>`)}
     <p class="text-xs text-slate-500 mt-1">Muévelos con las flechas: la fecha se queda en su lugar y cambia el mensaje. «Publicar» lo manda a tu equipo.</p>
-    <div class="space-y-3 mt-1">${pend.length ? pend.map(fila).join('') : '<div class="text-sm text-slate-500 pt-3">Ya publicaste todos.</div>'}</div>
+    <div class="mc-cal-lista ${_ccal.todos ? 'todos' : ''}">${pend.length ? pend.map(fila).join('') : '<div class="text-sm text-slate-500 pt-3">Ya publicaste todos.</div>'}</div>
+    ${pend.length > 3 ? `<button type="button" class="ca-l mt-3" data-ccal-todos onclick="_ccal.todos=!_ccal.todos;ccalPintar()">${_ccal.todos ? 'Ver solo los 3 que siguen' : `Ver los ${pend.length} mensajes`}</button>` : ''}
     ${hechos.length ? `<div class="mt-4 pt-3" style="border-top:1px solid #f1f5f9">
       <button class="btn btn-ghost btn-sm" onclick="_ccal.verPublicados=!_ccal.verPublicados;ccalPintar()">${_ccal.verPublicados ? 'Ocultar' : 'Ver'} publicados (${hechos.length})</button>
       ${_ccal.verPublicados ? `<div class="space-y-1 mt-2">${hechos.map(f => `<div class="text-xs text-slate-500" data-ccal-publicado><strong class="text-slate-700">${escapeHtml(ccalPrimeraLinea(f.texto))}</strong> · publicado ${escapeHtml(comFecha(f.publicado_en))}</div>`).join('')}</div>` : ''}

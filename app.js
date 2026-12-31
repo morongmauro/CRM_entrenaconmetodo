@@ -8695,6 +8695,25 @@ window.togglePendienteFicha = async (id, estado, clienteId) => {
   await volverTrasGuardarCliente(clienteId, 'pendientes');
 };
 
+// Porcentajes por semana, de 0 a 100: la línea gruesa de la app, cada valor
+// legible y el nombre de la serie al lado de su último punto.
+function mnLinea(series, semanas) {
+  const W = window.innerWidth < 700 ? 350 : 620, H = 214, x0 = 26, x1 = W - 26, y0 = 34, y1 = 170, n = semanas.length;
+  const X = (i) => x0 + (x1 - x0) * i / Math.max(1, n - 1), Y = (v) => y1 - (y1 - y0) * v / 100;
+  const hay = (v) => v !== null && v !== undefined && isFinite(v);
+  if (!series.some(s => s.y.some(hay))) return '<p class="mn-g">Todavía no hay datos de estas semanas.</p>';
+  const cual = series.map((s, k) => {
+    const pts = s.y.map((v, i) => (hay(v) ? [X(i), Y(v), v, i] : null)).filter(Boolean);
+    return `<polyline points="${pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" fill="none" stroke="${s.col}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      ${pts.map(([x, y, v, i], j) => {
+        const otra = series[1 - k] && series[1 - k].y[i], abajo = hay(otra) && (otra > v || (otra === v && k === 1)), fin = j === pts.length - 1;
+        return `<g><title>${s.t}, ${escapeHtml(semanas[i])}: ${Math.round(v)}%</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${fin ? 6.5 : 4}" fill="${s.col}" stroke="#fff" stroke-width="2"/>
+          <text x="${x.toFixed(1)}" y="${(y + (abajo ? 23 : -12)).toFixed(1)}" text-anchor="middle" fill="${s.tx}" style="font-size:${fin ? 18 : 15}px;font-weight:${fin ? 800 : 600}">${Math.round(v)}${fin ? '%' : ''}</text></g>`; }).join('')}`; }).join('');
+  return `${series.length > 1 ? `<div class="mn-ley">${series.map(s => `<span><i style="background:${s.col}"></i>${s.t}</span>`).join('')}</div>` : ''}
+    <svg class="mn-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${series.map(s => s.t).join(' y ')} por semana, en porcentaje"><line x1="${x0}" x2="${x1}" y1="${y1}" y2="${y1}" stroke="#E6E2D8" stroke-width="2"/>${cual}
+    ${semanas.map((l, i) => (i % 2 && i !== n - 1) || (n - 1 - i === 1) ? '' : `<text x="${X(i).toFixed(1)}" y="${H - 14}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" fill="#5F5F64" style="font-size:15px;font-weight:500">${escapeHtml(l)}</text>`).join('')}</svg>`;
+}
+
 // =====================================================
 // VIEW: MI NEGOCIO
 // =====================================================
@@ -8786,10 +8805,7 @@ routes.negocio = async () => {
     if (typeof landingPintar === 'function') { if (typeof landingRefrescar === 'function') landingRefrescar(); landingPintar('negocio-landing'); }
   }, 0);
   view.innerHTML = `
-    <div class="mb-5">
-      <h2 class="text-2xl font-bold text-slate-900">Mi negocio</h2>
-      <p class="text-sm text-slate-500">Indicadores del coaching · ${_pagosYear}</p>
-    </div>
+    <div class="tb-h"><h2>Mi negocio</h2><span class="mn-g">Año ${_pagosYear}</span></div>
     <div class="em-inicio-fila mb-4" data-negocio-equipo>
       <div class="card" data-equipo>
         <h3 class="em-h3" style="margin-bottom:12px">Cómo va tu equipo</h3>
@@ -8805,51 +8821,17 @@ routes.negocio = async () => {
       <div id="negocio-landing" class="text-sm text-slate-500">Calculando…</div>
     </div>
 
-    <div class="em-par-kpis">
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Cobrado este mes</div>
-        <div class="text-2xl font-bold text-emerald-600">${fmt.moneyCop(cobradoMesActual)}</div>
-        <div class="text-xs mt-1 ${crecMes >= 0 ? 'text-emerald-600' : 'text-red-600'}">${crecMes >= 0 ? '+' : ''}${crecMes}% vs mes ant.</div>
-      </div>
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Acumulado año</div>
-        <div class="text-2xl font-bold">${fmt.moneyCop(cobradoAnio)}</div>
-        <div class="text-xs text-slate-500 mt-1">${pagosAnio.filter(p => p.pagado).length} pagos</div>
-      </div>
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Retención mensual</div>
-        <div class="text-2xl font-bold ${retencion === null ? 'text-slate-400' : retencion >= 80 ? 'text-emerald-600' : retencion >= 60 ? 'text-amber-600' : 'text-red-600'}">${retencion === null ? '—' : retencion + '%'}</div>
-        <div class="text-xs text-slate-500 mt-1">${retenidos} de ${pagaronAnt.size} siguen</div>
-      </div>
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Adherencia global</div>
-        <div class="text-2xl font-bold ${adhGlobal === null ? 'text-slate-400' : adhGlobal >= 7.5 ? 'text-emerald-600' : adhGlobal >= 5 ? 'text-amber-600' : 'text-red-600'}">${adhGlobal === null ? '—' : adhGlobal.toFixed(1) + '/10'}</div>
-        <div class="text-xs text-slate-500 mt-1">${adhUltimas.length} registros</div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Activos</div>
-        <div class="text-3xl font-bold">${activos.length}</div>
-        <div class="text-xs text-slate-500 mt-1">+${nuevosMes} este mes</div>
-      </div>
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">En pausa</div>
-        <div class="text-3xl font-bold text-orange-600">${clientes.filter(c => c.estado === 'pausa').length}</div>
-      </div>
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">LTV promedio</div>
-        <div class="text-2xl font-bold">${ltv === null ? '—' : fmt.moneyCop(ltv)}</div>
-        <div class="text-xs text-slate-500 mt-1">histórico · ${ltvVals.length} finalizados</div>
-      </div>
-      <div class="card">
-        <div class="text-xs font-semibold text-slate-500 uppercase mb-1">Renuevan en 7d</div>
-        <div class="text-3xl font-bold text-amber-600">${proxRenovar.length}</div>
-        <div class="text-xs text-slate-500 mt-1">próximos pagos</div>
-      </div>
-    </div>
+    <div class="card mn-cifras mb-4" data-negocio-cifras>
+      ${[
+        ['Cobrado este mes', fmt.moneyCop(cobradoMesActual), `<b class="${crecMes >= 0 ? 'mn-v' : 'mn-r'}">${crecMes >= 0 ? '+' : ''}${crecMes}%</b> vs mes ant.`],
+        ['Acumulado año', fmt.moneyCop(cobradoAnio), `${pagosAnio.filter(p => p.pagado).length} pagos`],
+        ['Retención mensual', retencion === null ? '—' : retencion + '%', `${retenidos} de ${pagaronAnt.size} siguen`, retencion === null ? 'mn-g' : retencion >= 80 ? 'mn-v' : retencion >= 60 ? 'mn-n' : 'mn-r'],
+        ['Adherencia global', adhGlobal === null ? '—' : adhGlobal.toFixed(1) + '/10', `${adhUltimas.length} registros`, adhGlobal === null ? 'mn-g' : adhGlobal >= 7.5 ? 'mn-v' : adhGlobal >= 5 ? 'mn-n' : 'mn-r'],
+        ['Activos', activos.length, `+${nuevosMes} este mes`],
+        ['En pausa', clientes.filter(c => c.estado === 'pausa').length, 'clientes'],
+        ['LTV promedio', ltv === null ? '—' : fmt.moneyCop(ltv), `histórico, ${ltvVals.length} finalizado${ltvVals.length === 1 ? '' : 's'}`],
+        ['Renuevan en 7 días', proxRenovar.length, 'próximos pagos'],
+      ].map(([t, n, nota, tono]) => `<div class="mn-c"><span>${t}</span><strong class="${tono || ''}">${n}</strong><small>${nota}</small></div>`).join('')}
     </div>
 
     ${(() => {
@@ -8874,80 +8856,46 @@ routes.negocio = async () => {
         return activos.length > 0 ? Math.round((con / activos.length) * 100) : 0;
       });
       return `
-      <div class="em-par-graficas">
-      <div class="card mb-6">
-        <div class="flex items-baseline justify-between mb-3 flex-wrap gap-2">
-          <h3 class="font-bold text-slate-900">Tendencia de cumplimiento · 8 semanas (%)</h3>
-          <div>
-            ${legendDot('#3b82f6', 'Entreno')}
-            ${legendDot('#10b981', 'Alimentación')}
-          </div>
-        </div>
-        ${lineChart([
-          { label: 'Entreno', color: '#3b82f6', points: promPorSem('score_entreno', 'adherencia_entreno') },
-          { label: 'Alimentación', color: '#10b981', points: promPorSem('score_alim_metas', 'adherencia_alimentacion') },
-        ], labelsSem, { width: 640, height: 220, escalaFija: true, yMin: 0, yMax: 100, unidad: '%', decimales: 0, area: false })}
+      <div class="em-par-graficas mb-4">
+      <div class="card">
+        <h3 class="em-h3">Cumplimiento, 8 semanas</h3>
+        <p class="mn-g">Promedio de quienes registraron cada semana</p>
+        ${mnLinea([
+          { t: 'Entreno', col: '#3C7BD6', tx: '#2F6CC4', y: promPorSem('score_entreno', 'adherencia_entreno') },
+          { t: 'Alimentación', col: '#46965A', tx: '#2F7A43', y: promPorSem('score_alim_metas', 'adherencia_alimentacion') },
+        ], labelsSem)}
       </div>
-
-      <div class="card mb-6">
-        <div class="flex items-baseline justify-between mb-3 flex-wrap gap-2">
-          <h3 class="font-bold text-slate-900">% de clientes con seguimiento semanal</h3>
-          <span class="text-xs text-slate-500">cuántos de tus ${activos.length} activos tuvieron registro cada semana</span>
-        </div>
-        ${lineChart([
-          { label: 'Cumplimiento', color: '#f59e0b', points: pctCumplimiento },
-        ], labelsSem, { width: 640, height: 210, escalaFija: true, yMin: 0, yMax: 100, unidad: '%', decimales: 0 })}
+      <div class="card">
+        <h3 class="em-h3">Clientes con seguimiento semanal</h3>
+        <p class="mn-g">Cuántos de tus ${activos.length} activos tuvieron registro cada semana</p>
+        ${mnLinea([{ t: 'Con registro', col: '#1F1F1F', tx: '#1F1F1F', y: pctCumplimiento }], labelsSem)}
       </div>
       </div>
       `;
     })()}
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="card">
-        <h3 class="font-bold text-slate-900 mb-4">Conversión por canal <span class="text-xs font-normal text-slate-400">(ingreso histórico)</span></h3>
-        ${canalesOrdenados.length === 0 ? '<p class="text-sm text-slate-500">Sin datos.</p>' :
-          canalesOrdenados.map(([canal, info]) => {
-            const pct = clientes.length > 0 ? Math.round((info.count / clientes.length) * 100) : 0;
-            return `
-              <div class="mb-3">
-                <div class="flex justify-between text-sm mb-1">
-                  <span class="font-medium capitalize">${canal}</span>
-                  <span class="text-slate-500"><strong>${info.count}</strong> clientes · ${fmt.moneyCop(info.ingreso)}</span>
-                </div>
-                <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full" style="width:${pct}%"></div>
-                </div>
-              </div>
-            `;
-          }).join('')}
+    <div class="em-par-graficas" style="align-items:start">
+      <div class="card" data-negocio-canales>
+        <h3 class="em-h3">Conversión por canal</h3>
+        <p class="mn-g">Ingreso histórico de cada uno</p>
+        ${canalesOrdenados.length === 0 ? '<p class="mn-g">Sin datos.</p>' :
+          canalesOrdenados.map(([canal, info]) => `<div class="mn-canal"><b>${escapeHtml(canal[0].toUpperCase() + canal.slice(1))}</b><span>${info.count} cliente${info.count === 1 ? '' : 's'}</span><strong>${fmt.moneyCop(info.ingreso)}</strong>
+            <i><u style="width:${clientes.length > 0 ? Math.round((info.count / clientes.length) * 100) : 0}%"></u></i></div>`).join('')}
       </div>
 
-      ${plateau.length > 0 ? `
-      <div class="card">
-        <h3 class="font-bold text-slate-900 mb-4 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Clientes en plateau (4 sem)</h3>
-        <div class="space-y-2">
-          ${plateau.map(c => `
-            <div class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl cursor-pointer" onclick="verCliente('${c.id}')">
-              ${helpers.avatar(c.nombre, 9)}
-              <div class="flex-1"><div class="font-medium text-sm">${escapeHtml(c.nombre)}</div></div>
-              <button class="btn btn-secondary btn-sm">Ver</button>
-            </div>`).join('')}
-        </div>
-      </div>` : ''}
-
+      ${plateau.length || proxRenovar.length ? `<div class="space-y-4">
       ${proxRenovar.length > 0 ? `
       <div class="card">
-        <h3 class="font-bold text-slate-900 mb-4 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Próximos a renovar (7 días)</h3>
-        <div class="space-y-2">
-          ${proxRenovar.map(c => `
-            <div class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl">
-              ${helpers.avatar(c.nombre, 9)}
-              <div class="flex-1">
-                <div class="font-medium text-sm">${escapeHtml(c.nombre)}</div>
-                <div class="text-xs text-slate-500">Día ${c.dia_pago} · ${fmt.money(c.monto, c.moneda)}</div>
-              </div>
-            </div>`).join('')}
-        </div>
+        <h3 class="em-h3">Próximos a renovar</h3>
+        <p class="mn-g">En los próximos 7 días</p>
+        <div class="mn-gente">${proxRenovar.map(c => `<div>${entAvatar(c.nombre)}<span><b>${escapeHtml(c.nombre)}</b><small>Día ${c.dia_pago}, ${fmt.money(c.monto, c.moneda)}</small></span></div>`).join('')}</div>
+      </div>` : ''}
+      ${plateau.length > 0 ? `
+      <div class="card">
+        <h3 class="em-h3">Clientes en plateau</h3>
+        <p class="mn-g">Su adherencia no se mueve hace 4 semanas. Toca uno para ver su ficha.</p>
+        <div class="mn-gente">${plateau.map(c => `<button type="button" onclick="verCliente('${c.id}')">${entAvatar(c.nombre)}<span><b>${escapeHtml(c.nombre)}</b></span></button>`).join('')}</div>
+      </div>` : ''}
       </div>` : ''}
     </div>
   `;

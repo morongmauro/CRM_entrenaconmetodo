@@ -87,10 +87,10 @@ function encInicioHTML(filas, activos, hoy, clientes = [], uso = null) {
   const conMotivo = uso ? sinResp.map(c => ({ c, m: encMotivo(c, uso, hoy) })).sort((a, b) => a.m.orden - b.m.orden || String(a.c.nombre).localeCompare(String(b.c.nombre), 'es')) : [];
   const TONO = { na: ['#FDEFD9', '#9A5B12'], ro: ['#FBE3DE', '#B2402B'], gr: ['#F1EEE8', '#5A5A5F'], az: ['#EAF1FB', '#1E4E8C'] };
   const ignoran = conMotivo.filter(x => x.m.k === 'luego' || x.m.k === 'vista').length;
-  const lista = conMotivo.length ? `<div class="enc-motivos" data-enc-motivos>
-      <div class="enc-mot-t">Quién no la ha respondido y por qué${ignoran ? ` · <b>${ignoran} la vi${ignoran === 1 ? 'o' : 'eron'} y no respondi${ignoran === 1 ? 'ó' : 'eron'}</b>` : ''}</div>
-      ${conMotivo.map(({ c, m }) => `<div class="enc-mot" data-enc-motivo="${m.k}"><b>${escapeHtml(c.nombre)}</b><span style="background:${TONO[m.tono][0]};color:${TONO[m.tono][1]}">${escapeHtml(m.txt)}</span></div>`).join('')}
-    </div>` : '';
+  const lista = conMotivo.length ? `<details class="enc-motivos ca-ver" data-enc-motivos ${conMotivo.length <= 5 ? 'open' : ''}>
+      <summary class="enc-mot-t">Quién no la ha respondido y por qué (${conMotivo.length})${ignoran ? ` · <b>${ignoran} la vi${ignoran === 1 ? 'o' : 'eron'} y no respondi${ignoran === 1 ? 'ó' : 'eron'}</b>` : ''}</summary>
+      ${conMotivo.map(({ c, m }) => `<div class="enc-mot" data-enc-motivo="${m.k}"><b>${escapeHtml(c.nombre)}</b><span style="color:${TONO[m.tono][1]}">${escapeHtml(m.txt)}</span></div>`).join('')}
+    </details>` : '';
   const pie = `<div class="enc-pie">${elegibles.length ? `Respondieron ${elegibles.length - faltan.length} de ${elegibles.length} clientes activos desde su segunda semana (${resp}%).` : 'Todavía ningún cliente activo llegó a su segunda semana.'}
     ${!uso && faltan.length ? ` Le falta a: ${faltan.slice(0, 8).map(c => escapeHtml(c.nombre)).join(', ')}${faltan.length > 8 ? ` y ${faltan.length - 8} más` : ''}.` : ''}</div>${lista}`;
   if (!N) return `<div class="text-sm text-slate-500" data-enc-vacia>Todavía nadie la ha respondido. A cada cliente le sale una sola vez al abrir la app, desde su segunda semana.</div>${pie}`;

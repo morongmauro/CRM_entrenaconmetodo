@@ -62,6 +62,18 @@ const comFecha = (iso) => {
 };
 const comCorto = (txt, n = 60) => { const t = String(txt || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
+// ¿La leen? Lo que dicen las últimas cinco publicaciones, en una frase. Solo
+// tus clientes activos, y solo las que ya llevan dos días afuera.
+function comAlcanceHTML(d, activos) {
+  const ids = new Set(activos.map(c => c.id)), dos = new Date(Date.now() - 2 * 864e5).toISOString();
+  const ps = d.posts.filter(p => p.publicado_en && p.publicado_en < dos).sort((a, b) => (a.publicado_en < b.publicado_en ? 1 : -1)).slice(0, 5);
+  if (!ps.length || !ids.size) return '';
+  const gente = (lista, p) => new Set(lista.filter(x => x.post_id === p.id && ids.has(x.cliente_id)).map(x => x.cliente_id)).size;
+  const prom = (f) => Math.round(ps.reduce((a, p) => a + f(p), 0) / ps.length / ids.size * 100);
+  const ven = prom(p => gente(d.vistas, p)), resp = prom(p => gente([...d.reacciones, ...d.comentarios], p));
+  return `<p class="mc-frase" data-com-frase>${ps.length === 1 ? 'Tu última publicación la vio' : `Tus últimas ${ps.length} publicaciones las vio en promedio`} el <b>${ven}%</b> de tus clientes activos, y el <b>${resp}%</b> reaccionó o comentó.</p>`;
+}
+
 routes.comunidad = async () => {
   cargando('Leyendo tu comunidad…');
   const d = await comCargar();
@@ -83,44 +95,29 @@ routes.comunidad = async () => {
       `<div class="flex items-start justify-between gap-3" data-com-nuevo="comentario">
         <div class="text-sm"><strong>${escapeHtml(nombre(c.cliente_id))}</strong> comentó en «${escapeHtml(tituloDe(c.post_id))}»:
           <div class="text-slate-700 mt-0.5" style="white-space:pre-wrap">${escapeHtml(c.texto)}</div></div>
-        <button class="btn btn-secondary btn-sm flex-shrink-0" onclick="comBorrarComentario('${c.id}')">Borrar</button>
+        <button type="button" class="ca-l flex-shrink-0" onclick="comBorrarComentario('${c.id}')">Borrar</button>
       </div>` })),
     ...d.reacciones.filter(r => esNuevo(r.creado_en)).map(r => ({ cuando: r.creado_en, html:
       `<div class="text-sm" data-com-nuevo="reaccion"><strong>${escapeHtml(nombre(r.cliente_id))}</strong> reaccionó ${(COM_REACCIONES.find(x => x[0] === r.tipo) || ['', '·'])[1]} a «${escapeHtml(tituloDe(r.post_id))}»</div>` })),
   ].sort((a, b) => (a.cuando < b.cuando ? 1 : -1));
 
   view.innerHTML = `
-    <div class="mb-5">
-      <h2 class="text-2xl font-bold text-slate-900">Comunidad</h2>
-      <p class="text-sm text-slate-500">Lo que publicas aquí le sale a todo tu equipo en su app. Solo tú publicas; ellos reaccionan y comentan. Los comentarios los lee todo el equipo, pero el aviso solo te llega a ti.</p>
-    </div>
+    <div class="tb-h"><h2>Comunidad</h2></div>
+    ${d.error ? '' : comAlcanceHTML(d, activos)}
     ${d.error ? `<div class="card text-sm text-slate-600">Falta preparar la base: corre <strong>carga/migracion-comunidad.sql</strong> en Supabase (SQL Editor) y vuelve a entrar.</div>` : `
     <div class="em-com-grid">
       <div class="space-y-3" id="com-izq">
         <div class="card" id="com-lo-nuevo">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="font-bold text-slate-900">Lo nuevo</h3>
-            <span class="text-xs text-slate-500">desde tu última visita</span>
+            <h3 class="em-h3">Lo nuevo</h3>
+            <span class="mn-g">desde tu última visita</span>
           </div>
-          ${nuevos.length ? `<div class="space-y-3">${nuevos.slice(0, 30).map(n => `<div class="pt-3" style="border-top:1px solid #f1f5f9">${n.html}</div>`).join('')}</div>`
+          ${nuevos.length ? `<div>${nuevos.slice(0, 30).map(n => `<div class="mc-li">${n.html}</div>`).join('')}</div>`
             : '<div class="text-sm text-slate-500">Nada nuevo. Cuando alguien comente o reaccione, te aparece aquí.</div>'}
         </div>
-        <div class="card" id="com-bienvenida">
-          <h3 class="font-bold text-slate-900">Mensaje de bienvenida</h3>
-          <p class="text-xs text-slate-500 mt-1 mb-3">Le sale a cada persona la primera vez que entra a la app nueva (una sola vez), en una ventana con el fondo de la marca y el botón «Ver la comunidad».</p>
-          ${d.bienvenida && d.bienvenida.sinTabla ? `<div class="text-sm text-slate-600">Falta preparar la base: corre <strong>carga/migracion-comunidad-bienvenida.sql</strong> en Supabase (SQL Editor) y vuelve a entrar.</div>` : `
-          <input id="com-bv-titulo" maxlength="80" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="Título (ej.: Bienvenido a la comunidad)" value="${escapeHtml((d.bienvenida && d.bienvenida.titulo) || '')}">
-          <textarea id="com-bv-texto" rows="5" maxlength="1200" class="w-full border border-slate-200 rounded-xl p-3 text-sm mt-2" placeholder="Lo que quieres decirles al entrar por primera vez.">${escapeHtml((d.bienvenida && d.bienvenida.texto) || '')}</textarea>
-          <label class="flex items-center gap-2 mt-2 text-sm"><input type="checkbox" id="com-bv-activa" ${!d.bienvenida || d.bienvenida.activa !== false ? 'checked' : ''}> Mostrarla a quien entre por primera vez</label>
-          <div class="flex items-center gap-3 mt-3">
-            <button class="btn btn-primary btn-sm" id="com-bv-guardar" onclick="comGuardarBienvenida()">${d.bienvenida ? 'Guardar cambios' : 'Guardar bienvenida'}</button>
-            ${d.bienvenida ? `<span class="text-xs text-slate-500">Última edición: ${comFecha(d.bienvenida.editado_en)}</span>` : ''}
-          </div>`}
-        </div>
-        ${typeof ccalCajaHTML === 'function' ? ccalCajaHTML() : ''}
         <div class="card" id="com-nuevo">
-          <h3 class="font-bold text-slate-900 mb-3">Nueva publicación</h3>
-          <textarea id="com-texto" rows="6" class="w-full border border-slate-200 rounded-xl p-3 text-sm" placeholder="Ej.: Esta semana el reto es dormir 7 horas. Lo demás se acomoda."></textarea>
+          <h3 class="em-h3 mb-3">Nueva publicación</h3>
+          <textarea id="com-texto" rows="4" class="w-full border border-slate-200 rounded-xl p-3 text-sm" placeholder="Ej.: Esta semana el reto es dormir 7 horas. Lo demás se acomoda."></textarea>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
             <input id="com-imagen" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" placeholder="Imagen (enlace, opcional)">
             <input id="com-enlace" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" placeholder="Enlace para abrir (opcional)">
@@ -135,6 +132,19 @@ routes.comunidad = async () => {
             <span class="text-xs text-slate-500">Le llega a tus ${activos.length} clientes activos.</span>
           </div>
         </div>
+        ${typeof ccalCajaHTML === 'function' ? ccalCajaHTML() : ''}
+        <details class="card cmz-mas-info mc-bv" id="com-bienvenida" ${d.bienvenida && !d.bienvenida.sinTabla ? '' : 'open'}>
+          <summary><h3 class="em-h3">Mensaje de bienvenida</h3></summary>
+          <p class="mn-g mt-1 mb-3">Le sale a cada persona la primera vez que entra a la app nueva (una sola vez), en una ventana con el fondo de la marca y el botón «Ver la comunidad».</p>
+          ${d.bienvenida && d.bienvenida.sinTabla ? `<div class="text-sm text-slate-600">Falta preparar la base: corre <strong>carga/migracion-comunidad-bienvenida.sql</strong> en Supabase (SQL Editor) y vuelve a entrar.</div>` : `
+          <input id="com-bv-titulo" maxlength="80" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="Título (ej.: Bienvenido a la comunidad)" value="${escapeHtml((d.bienvenida && d.bienvenida.titulo) || '')}">
+          <textarea id="com-bv-texto" rows="5" maxlength="1200" class="w-full border border-slate-200 rounded-xl p-3 text-sm mt-2" placeholder="Lo que quieres decirles al entrar por primera vez.">${escapeHtml((d.bienvenida && d.bienvenida.texto) || '')}</textarea>
+          <label class="flex items-center gap-2 mt-2 text-sm"><input type="checkbox" id="com-bv-activa" ${!d.bienvenida || d.bienvenida.activa !== false ? 'checked' : ''}> Mostrarla a quien entre por primera vez</label>
+          <div class="flex items-center gap-3 mt-3">
+            <button class="btn btn-primary btn-sm" id="com-bv-guardar" onclick="comGuardarBienvenida()">${d.bienvenida ? 'Guardar cambios' : 'Guardar bienvenida'}</button>
+            ${d.bienvenida ? `<span class="text-xs text-slate-500">Última edición: ${comFecha(d.bienvenida.editado_en)}</span>` : ''}
+          </div>`}
+        </details>
       </div>
       <div class="space-y-3" id="com-lista">
         ${d.posts.length ? d.posts.map(p => {
@@ -147,36 +157,34 @@ routes.comunidad = async () => {
           return `
           <div class="card" data-com-post="${p.id}">
             <div class="flex items-start justify-between gap-3">
-              <div class="text-xs text-slate-500">${comFecha(p.publicado_en)}${p.editado_en ? ' · editada' : ''}${p.fijado ? ' · <strong class="text-amber-700">Fijado</strong>' : ''}</div>
-              <div class="flex gap-2 flex-shrink-0">
-                ${editando ? '' : `<button class="btn btn-secondary btn-sm" data-com-editar onclick="comEditar('${p.id}')">Editar</button>`}
-                <button class="btn btn-secondary btn-sm" onclick="comFijar('${p.id}', ${!p.fijado})">${p.fijado ? 'Desfijar' : 'Fijar'}</button>
-                <button class="btn btn-secondary btn-sm" onclick="comBorrar('${p.id}')">Borrar</button>
+              <div class="mn-g">${p.fijado ? '<b class="mc-fijado">Fijada</b>' : ''}${comFecha(p.publicado_en)}${p.editado_en ? ', editada' : ''}</div>
+              <div class="flex gap-4 flex-shrink-0">
+                ${editando ? '' : `<button type="button" class="ca-l" data-com-editar onclick="comEditar('${p.id}')">Editar</button>`}
+                <button type="button" class="ca-l" onclick="comFijar('${p.id}', ${!p.fijado})">${p.fijado ? 'Desfijar' : 'Fijar'}</button>
+                <button type="button" class="ca-l" onclick="comBorrar('${p.id}')">Borrar</button>
               </div>
             </div>
             ${editando ? `
               <textarea id="com-edit-${p.id}" rows="5" class="w-full border border-slate-200 rounded-xl p-3 text-sm mt-2">${escapeHtml(p.texto)}</textarea>
               <div class="flex gap-2 mt-2"><button class="btn btn-primary btn-sm" data-com-guardar onclick="comGuardarEdicion('${p.id}')">Guardar</button>
                 <button class="btn btn-secondary btn-sm" onclick="comEditar(null)">Cancelar</button></div>`
-              : `<div class="text-sm text-slate-800 mt-2" data-com-texto style="white-space:pre-wrap">${escapeHtml(p.texto)}</div>`}
+              : `<div class="mc-texto" data-com-texto>${escapeHtml(p.texto)}</div>`}
             ${p.imagen_url ? `<img src="${escapeHtml(p.imagen_url)}" alt="" class="mt-3 rounded-xl max-h-60">` : ''}
             ${p.enlace_url ? `<div class="mt-2 text-xs"><a class="underline" target="_blank" rel="noopener" href="${escapeHtml(p.enlace_url)}">${escapeHtml(p.enlace_url)}</a></div>` : ''}
-            <div class="mt-3 pt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" style="border-top:1px solid #f1f5f9">
-              <span data-com-alcance><strong>${vistos.size}</strong> de ${activos.length} la vieron (${pct}%)</span>
-              ${COM_REACCIONES.map(([t, e]) => `<span>${e} <strong>${rx.filter(r => r.tipo === t).length}</strong></span>`).join('')}
-              <span>💬 <strong>${coms.length}</strong></span>
+            <div class="mc-cifras">
+              <span data-com-alcance><i class="mc-barra"><u style="width:${Math.min(100, pct)}%"></u></i><strong>${vistos.size}</strong> de ${activos.length} la vieron (${pct}%)</span>
+              ${COM_REACCIONES.map(([t, e]) => { const n = rx.filter(r => r.tipo === t).length; return `<span class="${n ? '' : 'cero'}">${e} <strong>${n}</strong></span>`; }).join('')}
+              <span class="${coms.length ? '' : 'cero'}">💬 <strong>${coms.length}</strong></span>
+              ${quienes.length ? `<span class="mn-g">Reaccionaron: ${escapeHtml(quienes.join(', '))}</span>` : ''}
             </div>
-            ${quienes.length ? `<div class="text-xs text-slate-500 mt-1">Reaccionaron: ${escapeHtml(quienes.join(', '))}</div>` : ''}
-            <div class="mt-3 space-y-2" data-com-comentarios>
+            <div data-com-comentarios>
               ${coms.map(c => `
-                <div class="flex items-start gap-2" data-com-comentario="${c.id}">
-                  <div class="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm ${c.cliente_id ? 'bg-slate-50' : 'bg-amber-50'}${c.cliente_id && esNuevo(c.creado_en) ? ' ring-1 ring-amber-300' : ''}">
-                    <div class="text-xs font-bold text-slate-700">${c.cliente_id ? escapeHtml(nombre(c.cliente_id)) : 'Tú (coach)'} <span class="font-normal text-slate-400">· ${comFecha(c.creado_en)}</span></div>
-                    <div class="text-slate-800" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(c.texto)}</div>
-                  </div>
-                  <button class="btn btn-secondary btn-sm flex-shrink-0" title="Borrar el comentario" onclick="comBorrarComentario('${c.id}')">Borrar</button>
+                <div class="mc-li mc-com" data-com-comentario="${c.id}">
+                  <div class="flex-1 min-w-0"><b>${c.cliente_id ? escapeHtml(nombre(c.cliente_id)) : 'Tú (coach)'}</b> <span class="mn-g">${comFecha(c.creado_en)}</span>${c.cliente_id && esNuevo(c.creado_en) ? ' <b class="mc-nuevo">Nuevo</b>' : ''}
+                    <div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(c.texto)}</div></div>
+                  <button type="button" class="ca-l" title="Borrar el comentario" onclick="comBorrarComentario('${c.id}')">Borrar</button>
                 </div>`).join('')}
-              <div class="flex gap-2 pt-1">
+              <div class="flex items-center gap-2 mt-3">
                 <input id="com-resp-${p.id}" data-com-responder class="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-sm" maxlength="600" placeholder="Responder en esta publicación…"
                   onkeydown="if(event.key==='Enter'){event.preventDefault();comResponder('${p.id}')}">
                 <button class="btn btn-secondary btn-sm" onclick="comResponder('${p.id}')">Responder</button>
@@ -185,7 +193,8 @@ routes.comunidad = async () => {
           </div>`;
         }).join('') : '<div class="card text-sm text-slate-500 text-center py-8">Todavía no has publicado nada.</div>'}
       </div>
-    </div>`}
+    </div>
+    <div class="tb-pie"><p>Lo que publicas aquí le sale a todo tu equipo en su app. Solo tú publicas; ellos reaccionan y comentan. Los comentarios los lee todo el equipo, pero el aviso solo te llega a ti. «La vieron» cuenta a quien la tuvo en pantalla en Comunidad.</p></div>`}
   `;
   if (!d.error) comMarcarVisto();
   if (!d.error && typeof ccalPintar === 'function') ccalPintar();
