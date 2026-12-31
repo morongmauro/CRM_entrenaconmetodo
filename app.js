@@ -1610,7 +1610,7 @@ let _segModo = (() => { try { return localStorage.getItem('crm:segModo') === 'di
 let _segMesa = (() => { try { return localStorage.getItem('crm:segMesa') === '1'; } catch (e) { return false; } })();   // en el teléfono, Seguimiento muestra la lista o el cliente
 // ¿Se está viendo la versión móvil? (movil.js pone la clase)
 const enMovil = () => document.body.classList.contains('modo-movil');
-let _pagosView = 'cobrar'; // cobrar | todos | tabla (pagos-hoja.js)
+let _pagosView = 'tabla'; // tabla | cobrar | todos (pagos-hoja.js; en el teléfono abre en «Por cobrar»)
 // Lo que la app del cliente le está mostrando AHORA sobre su pago. Se pide al
 // Mealtracker en una sola llamada (no una por cliente) y se guarda aquí.
 let _avisosApp = null;      // { [nombre]: {due, motivo, meses, visto, …} }
@@ -6330,18 +6330,19 @@ function sortByEstado(a, b) {
   return d !== 0 ? d : a.nombre.localeCompare(b.nombre, 'es');
 }
 
-// La tabla va en miles (320 = 320.000): el valor completo sale al pasar el mouse.
-const pagMiles = (n) => (Number(n) / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+// Las cifras completas, sin abreviar (320.000).
+const pagCifra = (n) => Math.round(Number(n) || 0).toLocaleString('es-CO');
 // La etiqueta de estado es un selector: en la tabla y en el detalle.
 const pagEstadoSelect = (c) => `<select class="status-pill pay-estado ${c.estado === 'activo' ? 'status-active' : c.estado === 'pausa' ? 'status-hold' : 'status-end'}" data-pagos-estado="${c.id}" onchange="pagCambiarEstado('${c.id}', this.value, this)" title="Cambiar el estado de ${escapeHtml(c.nombre)}">${[['activo', 'Activo'], ['pausa', 'En pausa'], ['finalizado', 'Finalizado']].map(([v, t]) => `<option value="${v}" ${c.estado === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
 
 function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMesT = {}, faltaMesT = {}) {
-  // Los que no generan pagos van al final, con una raya: se ven, pero no cuentan.
-  const activos = clientes.filter(c => c.estado !== 'finalizado').sort((a, b) => (a.sin_cobro ? 1 : 0) - (b.sin_cobro ? 1 : 0) || sortByEstado(a, b));
+  // Por fecha, desde hoy (pgToca, en pagos-hoja.js). Los que están en pausa y los
+  // que no generan pagos van al final.
+  const activos = clientes.filter(c => c.estado !== 'finalizado').sort(pgOrdenFecha);
   const diaHoy = new Date().getDate();
   const mesHoy = fmt.mesActual();
   $('#pagos-content').innerHTML = `
-    ${hjCab('12 meses', 'en miles de COP', '', `<span data-pagos-rango class="pg-rango"><span class="hj-nav">
+    ${hjCab('12 meses', 'en pesos; primero quien debe y quien paga más pronto desde hoy', '', `<span data-pagos-rango class="pg-rango"><span class="hj-nav">
         <button type="button" onclick="pagMoverMeses(-3)" title="3 meses atrás">‹</button>
         <b data-pagos-rango-texto>${fmt.mesEs(meses[0])} ${meses[0].slice(0, 4)} – ${fmt.mesEs(meses[11])} ${meses[11].slice(0, 4)}</b>
         <button type="button" onclick="pagMoverMeses(3)" title="3 meses adelante">›</button></span>
@@ -6368,7 +6369,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
                   const p = map[c.id]?.[m];
                   const monthNum = i + 1;
                   const monedaCel = (p && p.moneda) || c.moneda || 'COP';
-                  const fmtVal = (n) => monedaCel === 'USD' ? `$${Number(n).toFixed(0)}` : pagMiles(n);
+                  const fmtVal = (n) => monedaCel === 'USD' ? `USD ${Number(n).toFixed(0)}` : pagCifra(n);
                   let cls, val, titleExtra = '';
                   if (p && p.pagado) {
                     cls = 'pay-paid';
@@ -6429,14 +6430,14 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
                   <tr class="${c.sin_cobro ? 'pay-row-nopaga' : ''}" ${c.sin_cobro ? 'data-pagos-nopaga' : ''}>
                     <td class="name-cell pg-fijo">
                       <a class="cursor-pointer hover:underline" onclick="verCliente('${c.id}')">${escapeHtml(c.nombre)}</a>
-                      <div class="text-xs text-slate-400 font-normal">${c.sin_cobro ? '<span class="pay-nopaga-tag" title="No genera pagos: no cuenta en los totales ni se le cobra">No paga</span>' : c.moneda}</div>
+                      <div class="text-xs text-slate-400 font-normal">${c.sin_cobro ? '<span class="pay-nopaga-tag" title="No genera pagos: no cuenta en los totales ni se le cobra">No paga</span>' : pgTocaHTML(c) || c.moneda}</div>
                     </td>
                     <td class="px-2">${pagEstadoSelect(c)}</td>
                     <td class="px-2 text-center text-slate-600" data-pagos-dia="${c.id}">${c.sin_cobro ? '—' : pagosDiaBoton(c)}</td>
                     ${celdaAvisoApp(c)}
                     <td class="px-2" data-pagos-comentario="${c.id}">${cmCelda(c.id, 'pagos')}</td>
                     ${celdas}
-                    <td class="total-cell" title="${fmt.moneyCop(totalFila)}">${c.sin_cobro && !totalFila ? '—' : pagMiles(totalFila)}</td>
+                    <td class="total-cell" title="${fmt.moneyCop(totalFila)}">${c.sin_cobro && !totalFila ? '—' : pagCifra(totalFila)}</td>
                   </tr>
                 `;
               }).join('')}
@@ -6444,8 +6445,8 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
               const fila = (titulo, vals, total, clase, attr) => `
             <tr class="${clase}" ${attr}>
               <td class="pg-pie" colspan="5">${titulo}</td>
-              ${meses.map(m => `<td class="pg-num" title="${fmt.moneyCop(vals[m] || 0)}">${vals[m] > 0 ? pagMiles(vals[m]) : '—'}</td>`).join('')}
-              <td class="pg-num" title="${fmt.moneyCop(total)}">${pagMiles(total)}</td>
+              ${meses.map(m => `<td class="pg-num" title="${fmt.moneyCop(vals[m] || 0)}">${vals[m] > 0 ? pagCifra(vals[m]) : '—'}</td>`).join('')}
+              <td class="pg-num" title="${fmt.moneyCop(total)}">${pagCifra(total)}</td>
             </tr>`;
               const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
               return fila('Ya pagaron', pagadoMesT, sum(pagadoMesT), 'pagos-fila-pagado', 'data-pagos-fila="pagado"')
@@ -6456,7 +6457,7 @@ function renderPagosTabla(clientes, map, meses, totalesMes, totalAnio, pagadoMes
         </table>
       </div>
       <details class="hj-ver pg-ayuda"><summary>Cómo leer la tabla</summary><div>
-        Haz clic en cualquier celda para registrar o editar el pago. Los pesos van en miles: 320 es COP 320.000. Conversión USD→COP a tasa ${_settings.usd_cop_rate.toLocaleString('es-CO')}.
+        Haz clic en cualquier celda para registrar o editar el pago. Las cifras van completas, en pesos. Conversión USD→COP a tasa ${_settings.usd_cop_rate.toLocaleString('es-CO')}.
         Convención: una celda del mes en curso pasa de <strong>Pendiente</strong> a <strong>Vencido</strong> al día siguiente del día de pago del cliente — el mismo día en que le empieza a salir el recordatorio en su Mealtracker.
         <div class="mt-2 pt-2 border-t border-slate-200">
           <strong>En su app</strong>: se lo pregunta a la app del cliente, no lo calcula el CRM — es literalmente lo que él está viendo.

@@ -66,6 +66,25 @@ await p.goto(BASE + '/');
 await p.locator('#app-screen').waitFor({ state: 'visible', timeout: 20000 });
 await p.waitForTimeout(600);
 await p.evaluate(() => navigate('pagos'));
+await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 });
+ok('Pagos abre en la tabla, y es la primera pestaña', (await p.locator('[data-pagos-totales]').count()) === 0 && /^Tabla 12 meses/.test(await p.locator('[data-pagos-vistas] button').first().innerText()) && await p.evaluate(() => _pagosView) === 'tabla');
+// El orden, con la fecha de HOY en cualquier día del mes: quien debe primero
+// (el más atrasado arriba), luego el que paga más pronto; en pausa y «no paga» al final.
+const orden = await p.evaluate(async () => {
+  const dias = {}, Real = Date, D0 = _pg.d, mes0 = fmt.mesActual;
+  for (const f of ['2026-12-31', '2027-01-03', '2027-02-14']) {
+    const mes = f.slice(0, 7), ant = pagSumarMes(mes, -1), hoy = +f.slice(8);
+    window.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [f + 'T10:00:00'])); } };
+    const c = (id, dia_pago, extra = {}) => ({ id, nombre: id, estado: 'activo', dia_pago, dias_gracia: 0, moneda: 'COP', ...extra });
+    const todos = [c('noPaga', 1, { sin_cobro: true }), c('pausa', 1, { estado: 'pausa' }), c('sinFecha', null), c('alDia', hoy), c('hoy', hoy), c('atrasado', 31), c('vencido', Math.max(1, hoy - 2)), c('manana', hoy === 31 ? 1 : hoy + 1)];
+    const map = { atrasado: { [ant]: { monto: 5, pagado: false } }, alDia: { [mes]: { monto: 5, pagado: true } } }; if (hoy === 31) map.manana = { [mes]: { monto: 5, pagado: true } };
+    _pg.d = { ...D0, map, mesActual: mes, meses: [ant] }; _pg.debe = {};
+    dias[f] = todos.sort(pgOrdenFecha).map(x => x.id).join(' '); dias[f + ' texto'] = pgTocaHTML(todos.find(x => x.id === 'manana')).replace(/<[^>]+>/g, '');
+  }
+  window.Date = Real; _pg.d = D0; _pg.debe = {}; return dias;
+});
+ok('ordena por la fecha de hoy: atrasados, hoy, mañana…, y al final sin fecha, pausa y no paga', ['2026-12-31', '2027-01-03', '2027-02-14'].every(f => orden[f] === 'atrasado vencido hoy manana alDia sinFecha pausa noPaga') && /paga mañana$/i.test(orden['2026-12-31 texto']), JSON.stringify(orden));
+await p.evaluate(() => switchPagView('cobrar'));
 await p.locator('[data-pagos-totales]').waitFor({ timeout: 15000 });
 await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 });
 // Carla no tenía cobro del mes: Pagos lo crea solo (sin preguntar) y se refresca.
@@ -85,8 +104,8 @@ const r = await p.evaluate(() => ({
 }));
 // La tabla muestra 12 meses seguidos desde 2 meses atrás: el mes en curso es
 // la 3.ª columna de meses (después del título).
-// En la tabla van en miles; el valor completo está en el título de la casilla.
-ok('tabla en miles: 280.000 se ve como 280', (await p.locator('.pay-table tbody tr', { hasText: 'Ana COP' }).locator('.pay-paid').first().innerText()).trim() === '280');
+// Las cifras van completas, sin abreviar.
+ok('la tabla muestra la cifra completa: 280.000', (await p.locator('.pay-table tbody tr', { hasText: 'Ana COP' }).locator('.pay-paid').first().innerText()).trim() === '280.000');
 const col = await p.evaluate((mes) => [...document.querySelectorAll('.pay-table thead th[data-pagos-mes]')].findIndex(th => th.dataset.pagosMes === mes) + 1, MES);
 ok('tabla: 12 meses seguidos, con el mes en curso en la 3.ª columna', col === 3 && (await p.locator('.pay-table thead th[data-pagos-mes]').count()) === 12, String(col));
 ok('Ya pagaron: 280.000', num(r.cobrado) === 280000, r.cobrado);

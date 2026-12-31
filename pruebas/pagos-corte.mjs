@@ -70,6 +70,7 @@ const abrir = async (id) => { await p.locator(`[data-pagos-corte-editar="${id}"]
 const poner = async (f) => { await p.locator('#pc-fecha').fill(f); await p.waitForTimeout(300); return (await p.locator('[data-pc-res]').innerText()).replace(/\s+/g, ' '); };
 const guardar = async () => { await p.locator('[data-pc-guardar]').click(); await p.waitForTimeout(1500); await p.locator('[data-pagos-corte-editar="a"]').waitFor({ timeout: 8000 }); };
 
+await p.evaluate(() => switchPagView('cobrar')); await p.locator('[data-pagos-cobrar-item]').first().waitFor({ timeout: 8000 });
 ok('«Para cobrar hoy»: se ve el nombre de quién debe', await p.locator('[data-pagos-cobrar-item]').first().evaluate(d => d.querySelector('.m b').getBoundingClientRect().width > 60 && /Ana Prueba/.test(d.textContent)));
 await p.locator('#pagos-cobrar').screenshot({ path: path.join(CAPTURAS, 'pagos-cobrar.png') });
 // 1. Mismo mes: Ana debe diciembre (corte 7) y pasa al 28.

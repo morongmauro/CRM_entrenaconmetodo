@@ -184,7 +184,7 @@ await foto('ventana-equipo.png');
 await p.locator('[data-eq-vista="angulos"]').hover(); await p.waitForTimeout(450);
 ok('la pestaña crece y dice qué hay adentro', await p.locator('[data-eq-vista="angulos"]').evaluate(e => { const a = getComputedStyle(e, '::after'); return /13 formas/.test(a.content) && getComputedStyle(e).transform !== 'none'; }));
 await foto('pestanas-crecen.png');
-await p.evaluate(() => navigate('pagos')); await p.locator('[data-pagos-cliente]').first().waitFor({ timeout: 15000 });
+await p.evaluate(() => navigate('pagos')); await p.locator('[data-pagos-fila="total"]').waitFor({ timeout: 15000 }); await p.evaluate(() => switchPagView('cobrar')); await p.locator('[data-pagos-cliente]').first().waitFor({ timeout: 15000 });
 t = await abre('[data-pagos-cliente]'); ok('Pagos: sus meses y el corte', /^Pagos de \S+ .*Abrir sus pagos/.test(t), t);
 await foto('ventana-pagos.png');
 await p.evaluate(() => navigate('nutricion')); await p.locator('[data-tb-tabla="nut"]').waitFor({ timeout: 15000 }); await p.waitForTimeout(500);

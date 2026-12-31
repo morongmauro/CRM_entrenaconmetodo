@@ -8,7 +8,7 @@
 // Carga DESPUÉS de app.js, hoja.js, pagos-pausa.js y pagos-sin-cobro.js.
 // =====================================================
 
-const _pg = { d: null, sel: null, ausencias: null };
+const _pg = { debe: {}, d: null, sel: null, ausencias: null };
 const pgVista = () => (enMovil() && _pagosView === 'tabla' ? 'cobrar' : _pagosView);
 const pgNombre1 = (c) => escapeHtml(String(c.nombre || '').trim().split(/\s+/)[0]);
 const pgDias = (n) => `${n} día${n === 1 ? '' : 's'}`;
@@ -35,6 +35,32 @@ const pgAviso = (c) => { const v = _avisosApp && _avisosApp[c.nombre]; return v 
 // Vencidos primero (el que más días lleva), luego por día de corte.
 const pgOrden = (a, b) => { const x = pgEstado(a), y = pgEstado(b); return x.grupo - y.grupo || (y.dias || 0) - (x.dias || 0) || (a.dia_pago || 99) - (b.dia_pago || 99) || String(a.nombre).localeCompare(String(b.nombre), 'es'); };
 
+// Cuándo le toca pagar, contando desde HOY: lo más viejo que debe; si no debe
+// nada, el corte de este mes; y si ya pagó este mes, el del siguiente.
+function pgCorteDe(ym, dia) { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(Math.min(dia, new Date(y, m, 0).getDate())).padStart(2, '0')}`; }
+function pgToca(c) {
+  if (c.sin_cobro) return { nivel: 3 };
+  if (c.estado !== 'activo') return { nivel: 2 };
+  if (!c.dia_pago) return { nivel: 1 };
+  const D = _pg.d, M = D.map[c.id] || {}, mes = D.mesActual, hoy = new Date();
+  // Con la tabla corrida a otros meses, los atrasados no se leen: vale lo último que se vio.
+  const ve = D.meses[0] < mes, debe = ve ? Object.keys(M).filter(m => m < mes && !M[m].pagado && Number(M[m].monto) > 0).sort()[0] : _pg.debe[c.id];
+  if (ve) _pg.debe[c.id] = debe;
+  const p = M[mes], listo = p && (p.pagado || Number(p.monto) === 0);
+  const f = pgCorteDe(debe || (listo ? pagSumarMes(mes, 1) : mes), c.dia_pago);
+  const d = Math.round((new Date(f + 'T00:00:00') - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+  return { nivel: 0, d, listo: !debe && listo };
+}
+function pgTocaHTML(c) {
+  const t = pgToca(c);
+  if (t.nivel) return '';
+  if (t.d < 0) return `<span class="${-t.d > (c.dias_gracia || 0) ? 'pg-v' : 'pg-c'}">Venció hace ${pgDias(-t.d)}</span>`;
+  const cuando = t.d === 0 ? 'hoy' : t.d === 1 ? 'mañana' : `en ${pgDias(t.d)}`;
+  return `<span class="${t.d <= 7 ? 'pg-c' : 'pg-l'}">${t.listo ? 'Al día; paga' : 'Paga'} ${cuando}</span>`;
+}
+// La tabla: vencidos (el más atrasado primero), luego el que paga más pronto.
+const pgOrdenFecha = (a, b) => { const x = pgToca(a), y = pgToca(b); return x.nivel - y.nivel || (x.d || 0) - (y.d || 0) || String(a.nombre).localeCompare(String(b.nombre), 'es'); };
+
 function pgCabecera() {
   const n = _pg.d.cobrar.length, v = pgVista();
   return `<div class="hj-h"><h2>Pagos</h2>
@@ -42,9 +68,9 @@ function pgCabecera() {
       <button type="button" class="hj-b" onclick="verHistorialPago()" title="Ver a quiénes y qué día se enviaron recordatorios de pago">Historial</button>
       <button type="button" class="hj-b" onclick="generarMesActual()" title="Crea los cobros pendientes del mes actual con el último monto de cada cliente">Generar mes</button></div>
     ${hjTabs([
+      !enMovil() && { t: 'Tabla 12 meses', on: v === 'tabla', fn: "switchPagView('tabla')", attrs: 'data-pagos-vista="tabla"' },
       { t: 'Por cobrar', n, on: v === 'cobrar', fn: "switchPagView('cobrar')", attrs: 'data-pagos-vista="cobrar"' },
       { t: 'Todos', n: _pg.d.todos.length, on: v === 'todos', fn: "switchPagView('todos')", attrs: 'data-pagos-vista="todos"' },
-      !enMovil() && { t: 'Tabla 12 meses', on: v === 'tabla', fn: "switchPagView('tabla')", attrs: 'data-pagos-vista="tabla"' },
     ], 'data-pagos-vistas')}`;
 }
 
