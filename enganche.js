@@ -245,8 +245,9 @@ function engKpis(D) {
   const recTop = Object.entries(top).sort((a, b) => b[1] - a[1])[0];
   const emp = F.reduce((a, f) => a + (f.fluidez != null ? f.hechos28 + f.sinTerminar : 0), 0), terminados = F.reduce((a, f) => a + (f.fluidez != null ? f.hechos28 : 0), 0);
   const dif = tres - tresAntes;
-  const caja = (num, de, txt, pie, color = '#6B6B6B') => `<div class="card" style="padding:16px 18px;margin:0"><b style="display:block;font-size:28px;letter-spacing:-.02em;color:#1F1F1F">${num}${de ? `<span style="font-size:17px;color:#737373"> ${de}</span>` : ''}</b><span style="display:block;font-size:13.5px;color:#6B6B6B;line-height:1.35;margin-top:3px">${txt}</span>${pie ? `<span style="display:block;font-size:13px;font-weight:700;color:${color};margin-top:4px">${pie}</span>` : ''}</div>`;
-  return `<div data-eng-kpis style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px">
+  // Una frase por dato, al pie de la tabla (antes eran ocho cuadros arriba).
+  const caja = (num, de, txt, pie, color = '#55565B') => `<p class="tb-res"><b>${num}${de ? ` ${de}` : ''}</b> ${txt}${pie ? `. <span style="color:${color}">${pie}</span>` : ''}</p>`;
+  return `<div data-eng-kpis class="tb-pie">
     ${caja(tres, `de ${n}`, 'usaron la app 3 o más días (últimos 7)', dif ? `${dif > 0 ? '+' : ''}${dif} vs los 7 días anteriores` : 'igual que los 7 días anteriores', dif > 0 ? '#2F7F45' : dif < 0 ? '#B4541D' : '#6B6B6B')}
     ${caja(frios, '', 'se están enfriando: 5 o más días sin actividad', frios ? 'Escríbeles hoy' : 'Nadie por ahora', frios ? '#B4541D' : '#2F7F45')}
     ${caja(conRecetas, `de ${n}`, `abrieron o cocinaron recetas (28 días) · ${conMenus} crearon menús`, recTop ? `Receta top: ${escapeHtml(recTop[0])}` : '')}
@@ -271,10 +272,9 @@ function engLista() {
   const filas = D.filas.filter(filtro[2]).sort((a, b) => (a.score - b.score) || String(a.c.nombre).localeCompare(String(b.c.nombre)));
   view.innerHTML = `
     <div class="mb-4"><h2 class="text-2xl font-bold text-slate-900">Enganche</h2><p class="text-sm text-slate-500">Quién usa la app, qué usa y quién se está enfriando. Los que más necesitan tu atención, primero.</p></div>
-    ${engAvisoUso(D)}
-    ${engKpis(D)}
-    <div class="card lis-tabla-caja" data-eng-tabla style="padding-top:14px">
-      <div class="flex gap-1.5 flex-wrap" style="padding:0 16px 10px">${ENG_FILTROS.map(([id, t, fn]) => `<button type="button" class="chip ${_eng.filtro === id ? 'active' : ''}" data-eng-filtro="${id}" onclick="engFiltro('${id}')">${t} · ${D.filas.filter(fn).length}</button>`).join('')}</div>
+    ${!D.conApp || D.sinTabla ? engAvisoUso(D) : ''}
+    <div class="tb-filtros">${ENG_FILTROS.map((d) => tbChip([d[0], d[1], d[2], ['frio', 'bajando'].includes(d[0]) ? '#B2402B' : ['recetas', 'comida'].includes(d[0]) ? '#9A5B12' : ''], D.filas.filter(d[2]).length, _eng.filtro === d[0], `engFiltro('${d[0]}')`, 'data-eng-filtro')).join('')}</div>
+    <div class="card lis-tabla-caja" data-eng-tabla>
       ${filas.length ? `<table class="lis-tabla">
         <thead><tr><th class="lis-nom">Cliente</th><th>Comentario</th><th>Enganche</th><th>Días en la app (28)</th><th>Qué usa (14 días)</th><th>Recetas</th><th>Fluidez</th><th>Siguiente paso</th></tr></thead>
         <tbody>${filas.map(f => { const [col, niv] = engNivel(f.score); const t = f.tendencia; return `
@@ -289,7 +289,8 @@ function engLista() {
             <td data-eng-paso><span style="display:inline-block;font-weight:600;font-size:13.5px;background:#F7F4EE;border-radius:12px;padding:7px 10px;line-height:1.3">${escapeHtml(engPaso(f))}</span></td>
           </tr>`; }).join('')}</tbody>
       </table>` : '<p class="text-sm text-slate-500" style="padding:0 16px 16px">Nadie en este filtro.</p>'}
-    </div>`;
+    </div>
+    ${engKpis(D)}${D.conApp && !D.sinTabla ? engAvisoUso(D) : ''}`;
 }
 
 function engDetalle(id) {

@@ -150,10 +150,10 @@ function apPunto(vista) {
 }
 
 // ── Pestaña: POR CLIENTE ───────────────────────────────────────────────
-function apVistaClientes() {
+function apVistaClientes(soloActivos = '') {
   const lista = apFiltrados();
   if (!lista.length) {
-    return `<div class="card text-sm text-slate-500">Ningún cliente coincide con el filtro.</div>`;
+    return `<div class="tb-filtros">${soloActivos}</div><div class="card text-sm text-slate-500">Ningún cliente coincide con el filtro.</div>`;
   }
   const bs = apBloques();
   const filas = lista.map(({ cliente, lec }) => {
@@ -176,8 +176,12 @@ function apVistaClientes() {
   _tb.filas.ap = filas;
   if (!_tb.orden.ap) _tb.orden.ap = { k: 'tot', asc: true };
   const ab = filas.find(f => f.c.id === _ap.abierto);
-  return `${ab ? apDetalle(ab.c, ab.lec) : ''}<div data-tb-cuerpo="ap">${tbTablaHTML('ap')}</div>
-    <div class="tb-pie">Párate sobre un número para ver qué leyó y cuándo. Toca la fila para ver pieza por pieza y copiar lo que le falta. Arriba está quien menos ha visto.</div>`;
+  const hace7 = evtSumarDias(fmt.hoy(), -6);
+  _tb.defs.ap = [['todos', 'Todos', () => true],
+    ['semana', 'Leyeron esta semana', f => f.lec.ultima && f.lec.ultima >= hace7, '', 'En los últimos 7 días'],
+    ['hace', 'Hace más de 7 días', f => f.tot.vistas > 0 && !(f.lec.ultima && f.lec.ultima >= hace7), '#9A5B12', 'Han leído, pero no esta semana'],
+    ['nada', 'Sin abrir nada', f => f.tot.vistas === 0, '#B2402B']];
+  return `${ab ? apDetalle(ab.c, ab.lec) : ''}<div class="tb-linea">${tbFiltrosHTML('ap')}${soloActivos}</div><div data-tb-cuerpo="ap">${tbTablaHTML('ap')}</div>`;
 }
 
 const apFecha = (f) => (f ? fmt.fechaCorta(f) : '');
@@ -317,11 +321,11 @@ routes.aprendizaje = async () => {
     await apCargar();
   }
 
-  const cabecera = `<div class="tb-h">
-      <div><h2>Aprendizaje</h2><p>Todo el equipo: qué ha visto cada cliente, de qué tema y cuándo. Se registra solo cuando abren cada contenido.</p></div>
+  const tabs = `<div class="tb-per">${[['clientes', 'Por cliente'], ['contenido', 'Por contenido'], ['matriz', 'Matriz']].map(([k, l]) => `<button type="button" class="${_ap.tab === k ? 'on' : ''}" data-ap-tab="${k}" onclick="apTab('${k}')">${l}</button>`).join('')}</div>`;
+  const cabecera = `<div class="tb-h"><h2>Aprendizaje</h2>
       <div class="tb-hr">
+        ${_ap.datos === null ? '' : tabs}
         <input type="search" class="ap-busca" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${escapeHtml(_ap.q)}" oninput="apBuscar(this.value)">
-        <button type="button" class="chip ${_ap.soloActivos ? 'active' : ''}" aria-pressed="${_ap.soloActivos}" data-ap-activos onclick="apSoloActivos(${!_ap.soloActivos})">Solo activos</button>
         <button class="btn btn-secondary btn-sm" onclick="apRefrescar()" title="Volver a consultar el centro">Actualizar</button>
       </div>
     </div>`;
@@ -338,18 +342,13 @@ routes.aprendizaje = async () => {
 
   const lista = apFiltrados();
   const conAlgo = lista.filter(d => apAvanceTotal(d.lec).vistas > 0).length;
-  const sinNada = lista.filter(d => apAvanceTotal(d.lec).vistas === 0);
   const promedio = lista.length
     ? Math.round(lista.reduce((s, d) => s + apAvanceTotal(d.lec).pct, 0) / lista.length) : 0;
   const totalPiezas = lista.length ? apAvanceTotal(lista[0].lec).total : 0;
 
   const hace7 = evtSumarDias(fmt.hoy(), -6), semana = lista.filter(d => d.lec.ultima && d.lec.ultima >= hace7).length;
-  const kpis = tbKpis([
-    ['Leyeron esta semana', `${semana} de ${lista.length}`, 'en los últimos 7 días'],
-    ['Han abierto algo', `${conAlgo} de ${lista.length}`, 'alguna vez'],
-    ['Avance promedio', `${promedio} %`, `de ${totalPiezas} contenidos`],
-    ['Sin abrir nada', String(sinNada.length), sinNada.length ? escapeHtml(sinNada.slice(0, 2).map(d => d.cliente.nombre.split(' ')[0]).join(', ')) + (sinNada.length > 2 ? ` y ${sinNada.length - 2} más` : '') : 'nadie', sinNada.length ? '#B2402B' : ''],
-  ]);
+  const pie = tbPieHTML(`Leyeron en los últimos 7 días: <b>${semana} de ${lista.length}</b>. Han abierto algo alguna vez: <b>${conAlgo} de ${lista.length}</b>. En promedio han visto el <b>${promedio} %</b> de ${totalPiezas} contenidos.`,
+    `${_ap.tab === 'clientes' ? 'Párate sobre un número para ver qué leyó y cuándo. Toca la fila para ver pieza por pieza y copiar lo que le falta. ' : ''}Se registra solo cuando abren cada contenido.`);
 
   // Aviso de nombres que no cuadran. Es la causa número uno de "aparece en
   // cero y yo sé que sí lo vio".
@@ -365,16 +364,15 @@ routes.aprendizaje = async () => {
       <p class="text-[11px] text-slate-400 mt-1">Se arregla pidiéndole que entre al centro escribiendo su nombre igual que como está en el CRM.</p>
     </details>` : '';
 
-  const tabs = `<div class="tb-per" style="width:fit-content;margin-bottom:14px">${[['clientes', 'Por cliente'], ['contenido', 'Por contenido'], ['matriz', 'Matriz']].map(([k, l]) => `<button type="button" class="${_ap.tab === k ? 'on' : ''}" data-ap-tab="${k}" onclick="apTab('${k}')">${l}</button>`).join('')}</div>`;
 
-  const filtroBloque = _ap.tab === 'clientes' ? '' : `<div class="cmz-filtros">${[['todo', 'Todo'], ...apBloques().map(b => [b.k, b.label])].map(([k, l]) => `<button type="button" class="chip ${_ap.bloque === k ? 'active' : ''}" onclick="apBloque('${k}')">${escapeHtml(l)}</button>`).join('')}</div>`;
+  // Una sola línea: en «Por cliente» se filtran personas; en las otras dos, contenidos.
+  const soloActivos = `<span class="tb-raya" aria-hidden="true"></span><button type="button" class="chip ${_ap.soloActivos ? 'active' : ''}" aria-pressed="${_ap.soloActivos}" data-ap-activos onclick="apSoloActivos(${!_ap.soloActivos})">Solo activos</button>`;
+  const filtroBloque = _ap.tab === 'clientes' ? '' : `<div class="tb-filtros">${[['todo', 'Todo'], ...apBloques().map(b => [b.k, b.label])].map(([k, l]) => `<button type="button" class="chip ${_ap.bloque === k ? 'active' : ''}" onclick="apBloque('${k}')">${escapeHtml(l)}</button>`).join('')}${soloActivos}</div>`;
 
-  view.innerHTML = `${cabecera}${kpis}${aviso}
-    ${tabs}
-    ${filtroBloque}
-    ${_ap.tab === 'clientes' ? apVistaClientes()
+  view.innerHTML = `${cabecera}${filtroBloque}
+    ${_ap.tab === 'clientes' ? apVistaClientes(soloActivos)
       : _ap.tab === 'contenido' ? apVistaContenido()
-      : apVistaMatriz()}`;
+      : apVistaMatriz()}${pie}${aviso}`;
 };
 
 // ── Acciones ───────────────────────────────────────────────────────────

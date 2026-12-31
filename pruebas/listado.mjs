@@ -169,7 +169,7 @@ for (const [tag, ancho] of [['ancho', 1440], ['telefono', 390]]) {
   orden = await p.locator('[data-lis-fila]').evaluateAll(els => els.map(e => e.dataset.lisFila));
   const nAna = (await p.locator('[data-lis-fila="c0"] [data-lis-col="nutri"]').innerText()).replace(/\s+/g, ' ');
   const nBru = (await p.locator('[data-lis-fila="c1"] [data-lis-col="nutri"]').innerText()).replace(/\s+/g, ' ');
-  ok(`${tag} · Meta nutricional: sin meta primero, luego a revisar`, JSON.stringify(orden) === '["c1","c0"]' && /Ver lo mejor primero/.test(await p.locator('[data-lis-invertir]').innerText()), JSON.stringify(orden));
+  ok(`${tag} · Meta nutricional: sin meta primero, luego a revisar`, JSON.stringify(orden) === '["c1","c0"]' && /Ver lo mejor primero/.test(await p.locator('[data-lis-invertir]').getAttribute('title')), JSON.stringify(orden));
   ok(`${tag} · Ana: 2.100 kcal, desde, «Sí, revisar» (bajó 3 kg) y su app muestra otra (2.000)`, /2\.100 kcal/.test(nAna) && /140 g proteína/.test(nAna) && /hace 5 semanas/.test(nAna) && /Sí, revisar/.test(nAna) && /bajó 3 kg/.test(nAna) && /Distinta/.test(nAna) && /2\.000 kcal/.test(nAna), nAna);
   ok(`${tag} · Bruno: «Sin meta» y sin cuenta en la app`, /Sin meta/.test(nBru) && /Sin cuenta en la app/.test(nBru), nBru);
   ok(`${tag} · resumen de Meta nutricional`, /1 con meta · 1 amerita cambio · 1 que su app no muestra bien · 1 sin meta/.test(await p.locator('[data-lis-resumen]').innerText()), await p.locator('[data-lis-resumen]').innerText());

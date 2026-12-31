@@ -46,6 +46,8 @@ const lisLeer = async (q) => { try { const { data, error } = await q; return err
 
 // Los ángulos: qué columna, cómo se ordena (mayor = mejor, salvo `menor`) y
 // el texto del chip.
+// En la línea de filtros, el nombre corto (el completo sale al pararse y en la columna).
+const LIS_CORTO = { tiempo: 'Tiempo', meta: 'Alineación', nutri: 'Meta', app: 'App', dias: 'Días', actividad: 'Último' };
 const LIS_ANGULOS = [
   ['todo', 'Todo'],
   ['tiempo', 'Tiempo de entreno'],
@@ -292,14 +294,12 @@ function lisPintar() {
         <p class="text-sm text-slate-500">Todos tus clientes activos, mirados desde el ángulo que elijas</p>
       </div>
     </div>
-    <div class="card mb-4" data-lis-angulos>
-      <div class="flex gap-1.5 flex-wrap">
-        ${LIS_ANGULOS.map(([id, t]) => `<button type="button" class="chip ${k === id ? 'active' : ''}" data-lis-angulo="${id}" onclick="lisAngulo('${id}')">${t}</button>`).join('')}
-      </div>
-      <div class="flex items-center justify-between gap-2 flex-wrap mt-3">
-        <span class="text-sm text-slate-600" data-lis-resumen>${lisResumen(_lis.filas || [])}</span>
-        ${k !== 'todo' ? `<button type="button" class="btn btn-ghost btn-sm" data-lis-invertir onclick="lisInvertir()">${_lis.invertido ? 'Ver lo mejor primero' : 'Ver lo que va peor primero'}</button>` : ''}
-      </div>
+    <div class="tb-filtros" data-lis-angulos>
+      ${LIS_ANGULOS.map(([id, t]) => {
+        // El elegido se vuelve a tocar para darle la vuelta al orden (como el título de una columna).
+        const on = k === id, gira = on && id !== 'todo', que = _lis.invertido ? 'Ver lo mejor primero' : 'Ver lo que va peor primero';
+        return `<button type="button" class="chip ${on ? 'active' : ''}" data-lis-angulo="${id}" ${gira ? `data-lis-invertir title="${que}" aria-label="${t}. ${que}" onclick="lisInvertir()"` : `title="${t}" onclick="lisAngulo('${id}')"`}>${LIS_CORTO[id] || t}${gira ? (_lis.invertido ? ' ↑' : ' ↓') : ''}</button>`;
+      }).join('')}
     </div>
     <div class="card lis-tabla-caja" data-lis-tabla>
       ${filas.length ? `
@@ -312,7 +312,8 @@ function lisPintar() {
             ${cols.map(id => `<td class="${id === k ? 'lis-foco' : ''}" data-lis-col="${id}">${LIS_COL[id].h(f)}</td>`).join('')}
           </tr>`).join('')}</tbody>
       </table>` : '<p class="text-sm text-slate-500">No hay clientes activos.</p>'}
-    </div>`;
+    </div>
+    <div class="tb-pie"><p class="tb-res" data-lis-resumen>${lisResumen(_lis.filas || [])}</p></div>`;
 }
 
 // Estos dos se ven con lo que pide acción primero (sin meta, a revisar, sin medición…).

@@ -463,8 +463,8 @@ routes.cartera = async () => {
   const hace = (f) => { if (!f) return 'nunca'; const d = Math.round((new Date(fmt.hoy() + 'T12:00:00') - new Date(f + 'T12:00:00')) / 86400000); return d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`; };
   view.innerHTML = `${cpBanda()}
     <div class="mb-3"><h2 class="text-2xl font-bold text-slate-900">Cartera</h2><p class="text-sm text-slate-500">Todos tus clientes en una tabla: su estado, por qué, y lo que toca.</p></div>
-    <div class="card lis-tabla-caja" data-cp-tabla style="padding-top:14px">
-      <div class="flex gap-1.5 flex-wrap" style="padding:0 16px 10px">${CP_FILTROS.map(([k, t, fn]) => `<button type="button" class="chip ${_cpr.filtro === k ? 'active' : ''}" data-cp-filtro="${k}" onclick="cpFiltro('${k}')">${t} · ${D.filas.filter(fn).length}</button>`).join('')}</div>
+    <div class="tb-filtros">${CP_FILTROS.map((d) => tbChip([d[0], d[1], d[2], d[0] === 'intervenir' ? '#B2402B' : ['observar', 'ciclo', 'medicion'].includes(d[0]) ? '#9A5B12' : ''], D.filas.filter(d[2]).length, _cpr.filtro === d[0], `cpFiltro('${d[0]}')`, 'data-cp-filtro')).join('')}</div>
+    <div class="card lis-tabla-caja" data-cp-tabla>
       <table class="lis-tabla"><thead><tr><th class="lis-nom">Cliente</th><th>Comentario</th><th>Estado y por qué</th><th>Entreno (6 sem)</th><th>Comida (28 días)</th><th>Sin actividad</th><th>Último toque</th><th>Próxima acción</th><th>Ciclo</th><th>Pago</th></tr></thead>
       <tbody>${filas.map(f => { const [bg, col, t] = CP_TONO[f.estado]; return `<tr data-cp-fila="${f.c.id}" onclick="cpSeguimiento('${f.c.id}')" style="cursor:pointer">
         <td class="lis-nom">${typeof entAvatar === 'function' ? entAvatar(f.c.nombre) : ''}<b>${escapeHtml(f.c.nombre)}</b></td>

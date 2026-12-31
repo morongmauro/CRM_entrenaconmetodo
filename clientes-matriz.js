@@ -4,7 +4,7 @@
 // sale el detalle (ventana-info.js). Lo de las tarjetas sigue: está en la
 // ventana del nombre y en la vista «Tarjetas».
 (() => {
-  const M = { lista: [], segs: [], mapa: null, leyo: false, meds: null, metas: null, filtro: 'todos' };
+  const M = { lista: [], segs: [], mapa: null, leyo: false, meds: null, metas: null, filtro: 'activo', todos: [], tabla: true };
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
   const corta = (s, n = 34) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
   const dia = (f) => (f ? fmt.fecha(String(f).slice(0, 10)) : '');
@@ -110,11 +110,20 @@
 
   // ── La tabla ──
   const fila = (c) => ({ c, app: app(c), nav: nav(c), salud: salud(c), meta: meta(c), lleva: lleva(c.fecha_inicio) });
-  const FILTROS = [['todos', 'Todos', () => true], ['reinstalar', 'Pedir que reinstalen', f => f.nav.pedir], ['sinapp', 'Sin la app instalada', f => f.app.n < 4], ['salud', 'Con condición de salud', f => f.salud.hay], ['meta', 'Meta por ajustar', f => f.meta && f.meta.ajustar], ['reloj', 'Sin reloj anotado', f => !relojDe(f.c).length]];
+  // Una sola línea: los activos y lo que les falta; al final, los que no están activos.
+  const FILTROS = [['activo', 'Activos', () => true],
+    ['reinstalar', 'Reinstalar', f => f.nav.pedir, '#B2402B', 'Pedirles que reinstalen desde Chrome: su navegador puede oscurecer la app', 'app'],
+    ['sinapp', 'Sin la app', f => f.app.n < 4, '#9A5B12', 'Todavía no la tienen instalada en su inicio', 'app'],
+    ['salud', 'Condición de salud', f => f.salud.hay, '#9A5B12', 'Con algo que cuidar'],
+    ['meta', 'Meta por ajustar', f => f.meta && f.meta.ajustar, '#9A5B12', 'Sus calorías no cuadran con su peso u objetivo', 'meds'],
+    ['reloj', 'Sin reloj', f => !relojDe(f.c).length, '', 'No has anotado qué reloj usa'],
+    ['compacta', 'Vista compacta', f => (vistaDe(f.c) || {}).modo === 'compacta', '', 'Los que usan la app en la vista compacta (solo Entrenamiento, Alimentación y Más)', 'app']];
+  const FUERA = [['pausa', 'En pausa'], ['finalizado', 'Finalizados']];
+  const ambito = (k) => (FUERA.some(x => x[0] === k) ? k : 'activo');
   const pinta = () => {
-    const caja = document.querySelector('#cli-matriz'); if (!caja) return;
+    const barra = document.querySelector('#cli-filtros'), caja = document.querySelector('#cli-matriz'), pie = document.querySelector('#cli-pie'); if (!barra) return;
     const c2 = (x) => tbCelda(x.v, x.s, x.tono), listo = M.leyo && M.mapa;
-    const todas = M.lista.map(fila), f0 = FILTROS.find(x => x[0] === M.filtro) || FILTROS[0];
+    const todas = M.lista.map(fila), f0 = FILTROS.find(x => x[0] === M.filtro) || FILTROS[0], act = M.filtro === ambito(M.filtro) && M.filtro !== 'activo' ? M.todos.filter(c => c.estado === 'activo').map(fila) : todas;
     _tb.cols.cli = [
       { k: 'cli', t: 'Cliente', orden: f => f.c.nombre, html: f => viCelda('cli', f.c.id, tbClienteHTML(f.c, esc(String(f.c.objetivo || f.c.ciudad || '').split(',')[0]))) },
       { k: 'com', t: 'Comentario', ayuda: 'Lo que quieres recordar. Solo lo ves tú.', html: f => cmCelda(f.c.id, 'clientes') },
@@ -128,22 +137,29 @@
     _tb.filas.cli = todas.filter(f0[2]);
     if (!_tb.orden.cli) _tb.orden.cli = { k: 'cli', asc: true };
     const n = (f) => todas.filter(f).length, T = todas.length, sinDato = listo ? n(f => !equipo(f.c)) : 0;
-    caja.innerHTML = `${tbKpis([
-      ['App instalada', listo ? `${n(f => f.app.n === 4 || f.app.n === 2)} de ${T}` : '…', 'en su inicio'],
-      ['Pedir que reinstalen', listo ? String(n(f => f.nav.pedir)) : '…', sinDato ? `faltan ${sinDato} por saber` : 'su navegador la oscurece', '#B2402B'],
-      ['Condición de salud', String(n(f => f.salud.hay)), 'con algo que cuidar', '#9A5B12'],
-      ['Meta por ajustar', M.meds ? String(n(f => f.meta && f.meta.ajustar)) : '…', 'de sus calorías', '#9A5B12'],
-      ['Reloj anotado', `${n(f => relojDe(f.c).length)} de ${T}`, 'lo marcas tú'],
-    ])}
-    <div class="cmz-filtros">${FILTROS.map(([k, t]) => `<button type="button" class="chip ${M.filtro === k ? 'active' : ''}" aria-pressed="${M.filtro === k}" data-cmz-filtro="${k}" onclick="cmzFiltro('${k}')">${t}</button>`).join('')}</div>
-    <div data-tb-cuerpo="cli">${tbTablaHTML('cli', M.filtro === 'todos' ? 'No hay clientes aquí.' : 'Nadie en este filtro.')}</div>`;
+    const sabe = { app: listo, meds: !!M.meds };
+    barra.innerHTML = FILTROS.map(d => tbChip(d, d[5] && !sabe[d[5]] ? '…' : act.filter(d[2]).length, M.filtro === d[0], `cmzFiltro('${d[0]}')`, 'data-cmz-filtro')).join('')
+      + '<span class="tb-raya" aria-hidden="true"></span>' + FUERA.map(d => tbChip(d, M.todos.filter(c => c.estado === d[0]).length, M.filtro === d[0], `cmzFiltro('${d[0]}')`, 'data-cmz-filtro')).join('');
+    const nadie = { activo: 'No tienes clientes activos ahora mismo.', pausa: 'Nadie en pausa.', finalizado: 'Todavía no has finalizado con nadie.' }[M.filtro] || 'Nadie en este filtro.';
+    if (M.tabla && caja) caja.innerHTML = `<div data-tb-cuerpo="cli">${tbTablaHTML('cli', nadie)}</div>`;
+    // En «Tarjetas», el mismo filtro: se quedan las de ese grupo.
+    if (!M.tabla) {
+      const van = new Set(_tb.filas.cli.map(f => String(f.c.id)));
+      document.querySelectorAll('[data-cli-card]').forEach(e => { e.style.display = van.has(e.dataset.cliCard) ? '' : 'none'; });
+      const v = document.querySelector('[data-cli-vacio]'); if (v) { v.style.display = van.size ? 'none' : ''; if (M.todos.length) v.textContent = nadie; }
+    }
+    if (pie) pie.innerHTML = tbPieHTML(T ? `${listo ? `App instalada en su inicio: <b>${n(f => f.app.n === 4 || f.app.n === 2)} de ${T}</b>. ${sinDato ? `Falta saber qué celular ${sinDato === 1 ? 'usa' : 'usan'} <b>${sinDato}</b>. ` : ''}` : ''}Reloj anotado: <b>${n(f => relojDe(f.c).length)} de ${T}</b>.` : '', M.tabla ? 'Párate sobre una celda para ver el detalle; toca una fila para abrir su ficha. El reloj lo marcas tú; el celular sale solo cuando el cliente abre su app.' : 'Toca una tarjeta para abrir su ficha.');
   };
-  window.cmzFiltro = (k) => { M.filtro = k; viCerrar(); pinta(); };
+  window.cmzFiltro = (k) => {
+    const antes = ambito(M.filtro); M.filtro = M.filtro === k ? 'activo' : k; viCerrar();
+    if (ambito(M.filtro) !== antes) rerenderView(); else pinta();
+  };
+  window.cmzAmbito = () => ambito(M.filtro);
   window.cmzRepintar = pinta;
   _tb.tab.cli = 'ficha';
 
-  window.cmzMontar = async (lista, segs) => {
-    M.lista = lista; M.segs = segs || []; M.leyo = false;
+  window.cmzMontar = async (lista, segs, todos, tabla) => {
+    M.lista = lista; M.todos = todos || lista; M.tabla = tabla !== false; M.segs = segs || []; M.leyo = false;
     if (typeof _pwaInstallCache !== 'undefined' && _pwaInstallCache) { M.mapa = _pwaInstallCache.rows; M.leyo = true; }
     pinta();
     const una = async (f, q) => { try { q(await f()); } catch (e) { q(null); } if (M.lista === lista) pinta(); };

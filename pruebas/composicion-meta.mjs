@@ -143,7 +143,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   ok(`${tag} · medición de 90 días: no se sabe, sin botón`, /^No se sabe 2\.000 kcal; su medición es vieja$/.test(F.e), F.e);
   ok(`${tag} · sin objetivo en la ficha no se afirma que esté al día`, /2\.000 kcal cuadra con su peso; falta su objetivo/.test(F.f), F.f);
   ok(`${tag} · una meta por su gasto real no se marca mal por no dar igual a la fórmula`, /^Al día 1\.500 kcal/.test(F.g), F.g);
-  ok(`${tag} · arriba cuenta 3 por ajustar`, /Meta por ajustar\s*3/.test(await p.locator('.tb-kpis').innerText()));
+  ok(`${tag} · arriba cuenta 3 por ajustar`, /Meta por ajustar\s*3/.test(await p.locator('[data-tb-filtros="comp"]').innerText()));
   await p.locator('[data-tb-tabla="comp"] th', { hasText: 'Meta nutricional' }).click(); await p.waitForTimeout(200);
   const orden = await p.locator('[data-tb-fila]').evaluateAll(e => e.map(x => x.dataset.tbFila).join(''));
   ok(`${tag} · al ordenar, primero lo que hay que atender (${orden})`, orden[0] === 'd' && 'bc'.includes(orden[1]) && 'ag'.includes(orden[6]));

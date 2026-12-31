@@ -309,7 +309,7 @@ html body.estilo-p #view .ca .ca-ver>summary{color:#2F6CC4!important}.ca-ver>sum
 .vi-pie{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.vi-pie span{color:#5F5F64}
 
 /* ── La matriz de Clientes y sus filtros ── */
-.cmz-barra,.cmz-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.cmz-barra .tb-per{margin-left:8px}
+.tb-linea{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.tb-linea .tb-filtros{margin:0}
 .cmz-reloj{display:flex;align-items:center;gap:8px;min-width:112px;padding:6px 4px;font-size:15px;color:#1F1F1F}.cmz-reloj b{font-weight:700;color:#1F1F1F!important}
 .cmz-reloj select{width:auto!important;height:34px!important;min-height:0!important;padding:0 10px!important;border:1px solid #D9D5CA!important;border-radius:999px!important;background:#fff!important;font:inherit;color:#1F1F1F;cursor:pointer;flex:none}
 .cmz-reloj select.cmz-mas{appearance:none;-webkit-appearance:none;background-image:none!important;width:34px!important;padding:0!important;text-align:center;text-align-last:center}

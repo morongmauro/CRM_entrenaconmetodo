@@ -150,7 +150,7 @@ for (const [tag, ancho, alto] of [['ancho', 1440, 900], ['telefono', 390, 844]])
   if (tag === 'ancho') await p.screenshot({ path: path.join(CAPTURAS, 'composicion-fotos.png'), fullPage: true });
   await p.evaluate(() => { cliVista('tarjetas'); return navigate('clientes'); }); await p.waitForTimeout(900);
   ok(`${tag} · Clientes: cada tarjeta tiene su fila «App»`, (await p.locator('[data-vista-cell]').count()) === 4);
-  ok(`${tag} · Clientes: el filtro «Vista compacta» está (en 0 sin la app conectada)`, /Vista compacta 0/.test(await t('[data-filtro-compacta]')));
+  ok(`${tag} · Clientes: el filtro «Vista compacta» está (en 0 sin la app conectada)`, /Vista compacta\s*0/.test(await t('[data-cmz-filtro="compacta"]')));
   ok(`${tag} · sin scroll de lado`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   ok(`${tag} · sin errores de JavaScript`, a.errores.length === 0, a.errores.join(' | '));
   await a.ctx.close();

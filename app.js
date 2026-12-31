@@ -6879,19 +6879,12 @@ async function cargarPanelInstalaciones(clientes) {
   el2.innerHTML = clientesAppHTML(clientes, mapa);   // clientes-app.js
 }
 
-// Subsección abierta en Clientes. Arranca en Activos: es con quien se
-// trabaja el día a día. Los otros dos siguen a un toque de distancia.
-let _cliSub = 'activo';   // activo | pausa | finalizado
-// Filtro «Vista compacta»: solo los que usan la app en la vista compacta.
-let _cliSoloCompacta = false;
-window.cliSoloCompacta = () => { _cliSoloCompacta = !_cliSoloCompacta; rerenderView(); };
 // Quiénes pueden probar la vista compacta (igual que VISTA_COMPACTA_PRUEBA
 // en la app, src/vistaApp.js). Al resto la app no se la muestra todavía.
 const VISTA_COMPACTA_PRUEBA = ['mauro moron'];
 // Ya para todos (en la app, PRUEBA_TODOS de src/vistaApp.js).
 const VISTA_COMPACTA_TODOS = true;
 const vistaDe = (c) => { const m = _pwaInstallCache && _pwaInstallCache.rows; const d = m && m.get(normalizeName(c.nombre || '')); return (d && d.vista) || null; };
-window.cliSub = (k) => { _cliSub = k; rerenderView(); };
 // Cómo se ven: en tabla (la matriz) o en tarjetas. Se recuerda en este navegador.
 let _cliVista = (() => { try { return localStorage.getItem('crm:cliVista') || 'matriz'; } catch (e) { return 'matriz'; } })();
 window.cliVista = (k) => { _cliVista = k; try { localStorage.setItem('crm:cliVista', k); } catch (e) { /* nada */ } if (_cliDataCache) _cliDataCache.firma = null; rerenderView(); };
@@ -6903,22 +6896,11 @@ routes.clientes = async () => {
   const pausa = clientes.filter(c => c.estado === 'pausa');
   const fin = clientes.filter(c => c.estado === 'finalizado');
 
-  // Los que se pintan es la subsección elegida, no todos revueltos. Un
-  // cliente en pausa o finalizado ya no aparece en Seguimiento, Nutrición
-  // ni Entrenamiento: aquí es donde se le encuentra.
-  const enSub = _cliSub === 'pausa' ? pausa : _cliSub === 'finalizado' ? fin : activos;
-  const compactas = enSub.filter(c => (vistaDe(c) || {}).modo === 'compacta');
-  const enPantalla = _cliSoloCompacta ? compactas : enSub;
-  const subs = [
-    ['activo', 'Activos', activos.length],
-    ['pausa', 'En pausa', pausa.length],
-    ['finalizado', 'Finalizados', fin.length],
-  ];
-  const vacio = {
-    activo: 'No tienes clientes activos ahora mismo.',
-    pausa: 'Nadie en pausa.',
-    finalizado: 'Todavía no has finalizado con nadie.',
-  }[_cliSub];
+  // Los que se pintan son los del filtro elegido (la línea de filtros es una
+  // sola, en clientes-matriz.js). Un cliente en pausa o finalizado ya no
+  // aparece en Seguimiento ni en Rutinas: aquí es donde se le encuentra.
+  const ambito = cmzAmbito();
+  const enPantalla = ambito === 'pausa' ? pausa : ambito === 'finalizado' ? fin : activos;
 
   function calcAdh(c) {
     const segs = allSegs.filter(s => s.cliente_id === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 4);
@@ -6927,30 +6909,23 @@ routes.clientes = async () => {
   }
 
   // Primero la matriz (clientes-matriz.js); las tarjetas de antes, a un toque.
-  const matriz = _cliVista === 'matriz' && typeof cmzMontar === 'function';
+  const matriz = _cliVista === 'matriz';
   view.innerHTML = `
-    <div class="tb-h">
-      <div><h2>Clientes</h2><p>${activos.length} activos, ${pausa.length} en pausa y ${fin.length} finalizados. Párate sobre una celda para ver el detalle; toca una fila para abrir su ficha.</p></div>
+    <div class="tb-h"><h2>Clientes</h2>
       <div class="tb-hr">
+        <div class="tb-per" role="group" aria-label="Cómo verlos">${[['matriz', 'Tabla'], ['tarjetas', 'Tarjetas']].map(([k, t]) => `<button type="button" class="${_cliVista === k ? 'on' : ''}" data-cli-vista="${k}" onclick="cliVista('${k}')">${t}</button>`).join('')}</div>
         <button class="btn btn-primary btn-sm" onclick="nuevoCliente()">+ Nuevo cliente</button>
         <button class="btn btn-secondary btn-sm" onclick="revisarEntrevistas()" title="Lee las entrevistas iniciales y propone llenar los campos vacíos de las fichas (con tu revisión antes de guardar)">Completar fichas desde entrevistas</button>
       </div>
     </div>
-
-    <div class="cmz-barra">
-      ${subs.map(([k, lab, n]) => `
-        <button class="chip ${_cliSub === k ? 'active' : ''}" onclick="cliSub('${k}')">${lab} ${n}</button>
-      `).join('')}
-      <button data-filtro-compacta class="chip ${_cliSoloCompacta ? 'active' : ''}" onclick="cliSoloCompacta()" title="Los que usan la app en la vista compacta (solo Entrenamiento, Alimentación y Más)">Vista compacta ${compactas.length}</button>
-      <div class="tb-per" role="group" aria-label="Cómo verlos">${[['matriz', 'Tabla'], ['tarjetas', 'Tarjetas']].map(([k, t]) => `<button type="button" class="${_cliVista === k ? 'on' : ''}" data-cli-vista="${k}" onclick="cliVista('${k}')">${t}</button>`).join('')}</div>
-    </div>
+    <div class="tb-filtros" id="cli-filtros"></div>
 
     ${matriz ? '<div id="cli-matriz"></div>' : ''}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" ${matriz ? 'hidden style="display:none"' : ''}>
       ${(matriz ? [] : enPantalla).map(c => {
         const adh = calcAdh(c);
         return `
-          <div class="card card-hover cursor-pointer" onclick="verCliente('${c.id}')">
+          <div class="card card-hover cursor-pointer" data-cli-card="${c.id}" onclick="verCliente('${c.id}')">
             <div class="flex items-start gap-3 mb-3">
               ${helpers.avatar(c.nombre, 12).replace('rounded-full','rounded-2xl')}
               <div class="flex-1 min-w-0">
@@ -6976,12 +6951,11 @@ routes.clientes = async () => {
           </div>
         `;
       }).join('')}
-      ${enPantalla.length === 0 ? `<div class="col-span-3 card text-center text-slate-500 py-10">${
-        clientes.length === 0
-          ? 'Aún no hay clientes. <button class="text-emerald-600 font-semibold" onclick="nuevoCliente()">+ Crear el primero</button>'
-          : escapeHtml(vacio)
-      }</div>` : ''}
+      ${matriz ? '' : `<div class="col-span-3 card text-center text-slate-500 py-10" data-cli-vacio ${enPantalla.length ? 'style="display:none"' : ''}>${
+        clientes.length === 0 ? 'Aún no hay clientes. <button class="text-emerald-600 font-semibold" onclick="nuevoCliente()">+ Crear el primero</button>' : 'Nadie aquí.'
+      }</div>`}
     </div>
+    <div id="cli-pie"></div>
 
     <details class="card cmz-mas-info" data-cli-app ${_cliAbierto.app ? 'open' : ''} ontoggle="_cliAbierto.app=this.open">
       <summary class="ca-t" title="La app del cliente lo reporta sola la primera vez que la abre instalada (Agregar a pantalla de inicio)">App en pantalla de inicio: a quién le falta algo</summary>
@@ -6992,13 +6966,11 @@ routes.clientes = async () => {
       <div id="cli-relojes"></div>
     </details>
   `;
-  if (matriz) cmzMontar(enPantalla, allSegs);
+  cmzMontar(enPantalla, allSegs, clientes, matriz);
   if (window.relojesClientes) relojesClientes(enPantalla);
   cargarPanelInstalaciones(enPantalla).then(() => {
-    // Con lo que trajo la app: la vista de cada uno y el número del filtro.
+    // Con lo que trajo la app: la vista de cada uno.
     enPantalla.forEach(c => { const el = document.querySelector(`[data-vista-cell="${c.id}"]`); if (el) el.innerHTML = celdaVista(c); });
-    const chip = document.querySelector('[data-filtro-compacta]');
-    if (chip) chip.textContent = `Vista compacta ${enSub.filter(c => (vistaDe(c) || {}).modo === 'compacta').length}`;
   });
   if (!matriz) pintarCapsulasEnCards(enPantalla);
   };

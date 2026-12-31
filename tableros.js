@@ -21,7 +21,7 @@
 // seguimiento-semana.js y seguimiento-tabs.js.
 // =====================================================
 
-const _tb = { per: { nut: 'sem', ent: 'sem' }, orden: {}, filas: {}, cols: {} };
+const _tb = { per: { nut: 'sem', ent: 'sem' }, orden: {}, filas: {}, cols: {}, defs: {}, fil: {} };
 const TB_PER = [['sem', 'Esta semana'], ['pas', 'Semana pasada'], ['30', 'Últimos 30 días']];
 // Entrenamiento muestra las dos semanas a la vez.
 const TB_PER_ENT = [['sem', 'Esta semana y la pasada'], ['30', 'Últimos 30 días']];
@@ -48,7 +48,8 @@ const tbTonoPct = (p, [v1, v2], [a1, a2]) => (p == null ? 'gris' : p >= v1 && p 
 
 // La tabla: columnas que se ordenan al tocar el título; la fila abre a la persona.
 function tbTablaHTML(id, vacio = 'No hay clientes activos.') {
-  const cols = _tb.cols[id], filas = (_tb.filas[id] || []).slice();
+  const cols = _tb.cols[id], fil = tbFil(id), filas = (_tb.filas[id] || []).filter(fil ? fil[2] : () => true);
+  if (fil && fil !== _tb.defs[id][0]) vacio = 'Nadie en este filtro.';
   const o = _tb.orden[id];
   if (o) {
     const col = cols.find(c => c.k === o.k);
@@ -79,14 +80,30 @@ window.tbAbrir = (id, tab) => {
   segIr(id);
 };
 const tbClienteHTML = (c, sub) => `<div class="tb-cli">${typeof helpers !== 'undefined' ? helpers.avatar(c.nombre, 8) : ''}<div><b>${tbEsc(c.nombre)}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
-function tbCabeceraHTML(titulo, sub, id, extra = '') {
-  return `<div class="tb-h">
-      <div><h2>${titulo}</h2><p>${sub}</p></div>
+// Arriba solo el título y sus botones al lado; las explicaciones van al pie.
+function tbCabeceraHTML(titulo, id, extra = '') {
+  return `<div class="tb-h"><h2>${titulo}</h2>
       <div class="tb-hr">${id ? `<div class="tb-per">${(id === 'ent' ? TB_PER_ENT : TB_PER).map(([k, t]) => `<button type="button" class="${_tb.per[id] === k ? 'on' : ''}" data-tb-per="${k}" onclick="tbPeriodo('${id}','${k}')">${t}</button>`).join('')}</div>` : ''}${extra}</div>
     </div>`;
 }
 window.tbPeriodo = (id, k) => { _tb.per[id] = k; rerenderView(); };
-const tbKpis = (xs) => `<div class="tb-kpis">${xs.map(([t, v, sub, col]) => `<div class="tb-kpi"><small>${t}</small><b style="${col ? `color:${col}` : ''}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`).join('')}</div>`;
+// UNA sola línea de filtros, cada uno con su número (antes eran cuadritos con
+// el número y, debajo, los filtros). defs: [clave, nombre, quiénes, color, ayuda].
+const tbChip = ([k, t, , col, ayuda], n, on, clic, attr) => `<button type="button" class="chip tb-chip ${on ? 'active' : ''}${n === 0 && !on ? ' cero' : ''}" aria-pressed="${on}" ${attr}="${k}" title="${tbEsc(ayuda || '')}" onclick="${clic}">${t}${n == null ? '' : ` <b${col && n ? ` style="color:${col}"` : ''}>${n}</b>`}</button>`;
+const tbFil = (id) => { const d = _tb.defs[id]; return d ? d.find(x => x[0] === _tb.fil[id]) || d[0] : null; };
+function tbFiltrosHTML(id) {
+  const sel = tbFil(id), F = _tb.filas[id] || [];
+  return `<div class="tb-filtros" data-tb-filtros="${id}">${_tb.defs[id].map(d => tbChip(d, F.filter(d[2]).length, d === sel, `tbFiltrar('${id}','${d[0]}')`, 'data-tb-filtro')).join('')}</div>`;
+}
+window.tbFiltrar = (id, k) => {
+  _tb.fil[id] = _tb.fil[id] === k ? null : k;
+  const f = document.querySelector(`[data-tb-filtros="${id}"]`), c = document.querySelector(`[data-tb-cuerpo="${id}"]`);
+  if (f) f.outerHTML = tbFiltrosHTML(id);
+  if (c) c.innerHTML = tbTablaHTML(id);
+};
+// La tabla completa: filtros, tabla y pie (promedios del equipo y cómo leerla).
+const tbTodoHTML = (id, resumen, notas) => `${tbFiltrosHTML(id)}<div data-tb-cuerpo="${id}">${tbTablaHTML(id)}</div>${tbPieHTML(resumen, notas)}`;
+const tbPieHTML = (resumen, notas) => `<div class="tb-pie">${resumen ? `<p class="tb-res">${resumen}</p>` : ''}${notas ? `<p>${notas}</p>` : ''}</div>`;
 const tbActivos = async () => (await db.clientes.list()).filter(c => String(c.estado || 'activo').toLowerCase() === 'activo');
 
 // ── ALIMENTACIÓN ────────────────────────────────────────────────────────
@@ -94,7 +111,7 @@ const tbActivos = async () => (await db.clientes.list()).filter(c => String(c.es
 const _tbNutCliente = routes.nutricion;
 window.tbNutCliente = _tbNutCliente;
 routes.nutricion = async () => {
-  view.innerHTML = `${tbCabeceraHTML('Alimentación', 'Todo el equipo: cuánto registra cada cliente y qué tan cerca está de su meta. Toca un cliente para ver su detalle en Seguimiento.', 'nut')}
+  view.innerHTML = `${tbCabeceraHTML('Alimentación', 'nut')}
     <div data-tb-nut><div class="card text-sm text-slate-500">Leyendo lo que registró cada cliente…</div></div>`;
   const caja = view.querySelector('[data-tb-nut]');
   const clientes = await tbActivos();
@@ -134,19 +151,18 @@ routes.nutricion = async () => {
   if (!_tb.orden.nut) _tb.orden.nut = { k: 'glob', asc: true };
   const conApp = filas.filter(f => !f.sinApp);
   const pr = (xs) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
-  caja.innerHTML = `${tbKpis([
-    ['Registro del equipo', pr(conApp.map(f => f.regPct)) != null ? `${pr(conApp.map(f => f.regPct))} %` : '—', 'de los días'],
-    ['Cumplimiento del equipo', pr(conApp.map(f => f.glob)) != null ? `${pr(conApp.map(f => f.glob))} %` : '—', 'días en su meta'],
-    ['No registraron nada', String(conApp.filter(f => !f.reg).length), 'en el periodo', '#B2402B'],
-    ['Proteína baja', String(conApp.filter(f => f.p && f.p.pct < 80).length), 'menos del 80 % de su meta', '#9A5B12'],
-  ])}
-  <div data-tb-cuerpo="nut">${tbTablaHTML('nut')}</div>
-  <div class="tb-pie">Calorías y macros: el promedio de los días que registró contra la meta de cada día. Cumplimiento: días dentro de ±10 % de su meta de calorías, de todos los días del periodo. Sodio: la app todavía no lo registra.${sinApp ? ` ${sinApp} cliente${sinApp === 1 ? '' : 's'} sin conexión con su app.` : ''}</div>`;
+  _tb.defs.nut = [['todos', 'Todos', () => true],
+    ['nada', 'No registraron nada', f => !f.sinApp && !f.reg, '#B2402B', 'En el periodo que elegiste'],
+    ['prote', 'Proteína baja', f => !f.sinApp && f.p && f.p.pct < 80, '#9A5B12', 'Menos del 80 % de su meta'],
+    ...(sinApp ? [['sinapp', 'Sin conexión con su app', f => f.sinApp, '#9A5B12']] : [])];
+  const v = (x) => (x == null ? '—' : `${x} %`);
+  caja.innerHTML = tbTodoHTML('nut', !conApp.length ? '' : `Todo el equipo registró <b>${v(pr(conApp.map(f => f.regPct)))}</b> de los días y estuvo en su meta <b>${v(pr(conApp.map(f => f.glob)))}</b> de los días.`,
+    'Toca un cliente para ver su detalle en Seguimiento. Calorías y macros: el promedio de los días que registró contra la meta de cada día. Cumplimiento: días dentro de ±10 % de su meta de calorías, de todos los días del periodo. Sodio: la app todavía no lo registra.');
 };
 
 // ── ENTRENAMIENTO ───────────────────────────────────────────────────────
 routes['tablero-entreno'] = async () => {
-  view.innerHTML = `${tbCabeceraHTML('Entrenamiento', 'Todo el equipo: cuántos entrenos hizo cada cliente de los que le tocaban. Toca un cliente para ver su detalle en Seguimiento.', 'ent', '<button type="button" class="btn btn-secondary btn-sm" onclick="navigate(\'entrenamiento\')">Ir a Rutinas</button>')}
+  view.innerHTML = `${tbCabeceraHTML('Entrenamiento', 'ent', '<button type="button" class="btn btn-secondary btn-sm" onclick="navigate(\'entrenamiento\')">Ir a Rutinas</button>')}
     <div data-tb-ent><div class="card text-sm text-slate-500">Leyendo los entrenos de cada cliente…</div></div>`;
   const caja = view.querySelector('[data-tb-ent]');
   // Con «Esta semana y la pasada» se leen las dos; cada una es una columna.
@@ -222,15 +238,13 @@ routes['tablero-entreno'] = async () => {
   const pr = (xs) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
   const equipo = (q) => { const v = pr(filas.filter(f => f[q] && f[q].plan).map(f => f[q].pct)); return v == null ? '—' : `${v} %`; };
   const cero = (q) => filas.filter(f => f[q] && f[q].plan && !f[q].hechas).length;
-  caja.innerHTML = `${tbKpis([
-    ['Cumplimiento del equipo', equipo('S'), dos ? `esta semana · <b class="tb-antes" data-tb-antes>${equipo('P')}</b> la pasada` : 'últimos 30 días'],
-    ['No entrenaron', String(cero('S')), dos ? `esta semana · <b class="tb-antes">${cero('P')}</b> la pasada` : 'en los últimos 30 días', '#B2402B'],
-    ['Más de 7 días sin entrenar', String(filas.filter(f => f.dUlt == null || f.dUlt > 7).length), '', '#9A5B12'],
-    ['Rutinas sin cambiar', String(filas.filter(f => f.fc && f.fc.sinCambio).length), 'iguales a su ciclo anterior', '#B2402B'],
-    ['Sin ciclo', String(filas.filter(f => !f.R).length), 'para armar en Rutinas'],
-  ])}
-  <div data-tb-cuerpo="ent">${tbTablaHTML('ent')}</div>
-  <div class="tb-pie">Entrenos: los hechos de los que le tocaban por su plan semanal. Esta semana cuenta de lunes a hoy; la pasada, completa. Los días de vacaciones o viaje no cuentan. Esfuerzo: el promedio que marcó al terminar cada rutina.</div>`;
+  _tb.defs.ent = [['todos', 'Todos', () => true],
+    ['cero', 'No entrenaron', f => f.S && f.S.plan && !f.S.hechas, '#B2402B', dos ? 'Esta semana, de los que les tocaba' : 'En los últimos 30 días, de los que les tocaba'],
+    ['siete', 'Más de 7 días sin entrenar', f => f.dUlt == null || f.dUlt > 7, '#9A5B12'],
+    ['igual', 'Rutinas sin cambiar', f => f.fc && f.fc.sinCambio, '#B2402B', 'Iguales a su ciclo anterior'],
+    ['sinciclo', 'Sin ciclo', f => !f.R, '#9A5B12', 'Para armar en Rutinas']];
+  caja.innerHTML = tbTodoHTML('ent', dos ? `Cumplimiento de todo el equipo: <b>${equipo('S')}</b> esta semana y <b data-tb-antes>${equipo('P')}</b> la pasada. No entrenaron: <b>${cero('S')}</b> esta semana y <b>${cero('P')}</b> la pasada.` : `Cumplimiento de todo el equipo en los últimos 30 días: <b>${equipo('S')}</b>.`,
+    'Toca un cliente para ver su detalle en Seguimiento. Entrenos: los hechos de los que le tocaban por su plan semanal. Esta semana cuenta de lunes a hoy; la pasada, completa. Los días de vacaciones o viaje no cuentan. Esfuerzo: el promedio que marcó al terminar cada rutina.');
 };
 
 // La celda «Rutinas vs ciclo anterior»: igual (rojo), en parte (ámbar),
@@ -302,7 +316,7 @@ window.tbCompCliente = _tbCompCliente;
 // composición aquí mismo, con la calculadora; el menú vuelve al tablero.
 routes.composicion = async () => {
   if (typeof _comp !== 'undefined' && (_comp.vistaEquipo || _comp.porCliente)) return _tbCompCliente();
-  view.innerHTML = `${tbCabeceraHTML('Composición', 'Todo el equipo: su peso, su grasa, su músculo y si la medición está al día. Toca un cliente para ver su detalle en Seguimiento.', null,
+  view.innerHTML = `${tbCabeceraHTML('Composición', null,
     '<button type="button" class="btn btn-secondary btn-sm" data-comp-ver-equipo onclick="compVerEquipo(true)">Metas del equipo</button>')}
     <div data-tb-comp><div class="card text-sm text-slate-500">Leyendo las mediciones…</div></div>`;
   const caja = view.querySelector('[data-tb-comp]');
@@ -350,15 +364,13 @@ routes.composicion = async () => {
   ];
   _tb.filas.comp = filas;
   if (!_tb.orden.comp) _tb.orden.comp = { k: 'med', asc: false };
-  caja.innerHTML = `${tbKpis([
-    ['Medición al día', `${filas.filter(f => f.dias != null && f.dias <= 42).length} de ${filas.length}`, 'menos de 6 semanas'],
-    ['Toca medir', String(filas.filter(f => f.dias == null || f.dias > 42).length), 'más de 6 semanas o nunca', '#B2402B'],
-    ['Meta por ajustar', String(filas.filter(f => f.meta && f.meta.n <= 2).length), 'no cuadra con su peso u objetivo', '#9A5B12'],
-    ['Bajaron de peso', String(filas.filter(f => f.c30 != null && f.c30 < -0.2).length), 'en 30 días'],
-    ['Subieron de peso', String(filas.filter(f => f.c30 != null && f.c30 > 0.2).length), 'en 30 días'],
-  ])}
-  <div data-tb-cuerpo="comp">${tbTablaHTML('comp')}</div>
-  <div class="tb-pie">Verde: va hacia su objetivo (bajar o subir de peso, menos grasa o cintura, más músculo). Al día: medido hace menos de 6 semanas. La meta nutricional solo avisa: la cambias tú en su calculadora.</div>`;
+  _tb.defs.comp = [['todos', 'Todos', () => true],
+    ['toca', 'Toca medir', f => f.dias == null || f.dias > 42, '#B2402B', 'Más de 6 semanas o nunca'],
+    ['meta', 'Meta por ajustar', f => f.meta && f.meta.n <= 2, '#9A5B12', 'No cuadra con su peso u objetivo'],
+    ['bajo', 'Bajaron de peso', f => f.c30 != null && f.c30 < -0.2, '', 'En 30 días'],
+    ['subio', 'Subieron de peso', f => f.c30 != null && f.c30 > 0.2, '', 'En 30 días'],
+    ['aldia', 'Medición al día', f => f.dias != null && f.dias <= 42, '', 'Menos de 6 semanas']];
+  caja.innerHTML = tbTodoHTML('comp', '', 'Toca un cliente para ver su detalle en Seguimiento. Verde: va hacia su objetivo (bajar o subir de peso, menos grasa o cintura, más músculo). Al día: medido hace menos de 6 semanas. La meta nutricional solo avisa: la cambias tú en su calculadora.');
 };
 
 (function () {
@@ -392,19 +404,12 @@ routes.composicion = async () => {
   const s = document.createElement('style');
   s.id = 'tb-css';
   s.textContent = `
-  .tb-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .tb-h{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin-bottom:12px}
   .tb-h h2{font-size:26px;font-weight:800;margin:0;letter-spacing:-.02em;color:#1F1F1F}
-  .tb-h p{font-size:14px;color:#7A7A7A;margin:4px 0 0;max-width:640px}
   .tb-hr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .tb-per{display:flex;gap:4px;background:#ECE9E2;border-radius:999px;padding:4px}
   .tb-per button{border:0;background:transparent;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;color:#55565B;cursor:pointer}
   .tb-per button.on{background:#1F1F1F;color:#fff}
-  .tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
-  .tb-kpi{background:#fff;border:1px solid #ECE9E2;border-radius:16px;padding:12px 14px}
-  .tb-kpi small{display:block;font-size:12px;font-weight:700;color:#8A8F98;margin-bottom:2px}
-  .tb-kpi b{font-size:24px;color:#1F1F1F}
-  .tb-kpi span .tb-antes{font-size:15px;color:#1F1F1F}
-  .tb-kpi span{font-size:12.5px;color:#7A7A7A;margin-left:6px}
   .tb-wrap{background:#fff;border:1px solid #ECE9E2;border-radius:16px;overflow:auto}
   .tb-t{width:100%;border-collapse:collapse;min-width:900px}
   .tb-t th{position:sticky;top:0;background:#FAF9F6;text-align:left;font-size:12.5px;font-weight:700;color:#55565B;padding:10px 8px;border-bottom:1px solid #ECE9E2;white-space:nowrap}
@@ -432,7 +437,12 @@ routes.composicion = async () => {
   .tb-ir{margin-top:6px;border:1px solid #E2DFD8;background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:600;color:#1F1F1F;cursor:pointer}
   .tb-ir:hover{background:#F3F1EB}
   .tb-vacio{text-align:center;color:#8A8F98;padding:24px!important}
-  .tb-pie{font-size:12.5px;color:#8A8F98;margin-top:10px;line-height:1.5}`;
+  .tb-pie{font-size:13px;color:#7A7A7A;margin:12px 0 18px;line-height:1.5;max-width:900px}
+  .tb-pie p{margin:0 0 4px}.tb-pie .tb-res{font-size:14px;color:#55565B}.tb-pie .tb-res b{color:#1F1F1F}
+  .tb-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .tb-chip b{font-weight:800;margin-left:6px}.tb-chip.active b{color:inherit!important}.tb-chip.cero{color:#8A8F98}
+  .tb-raya{width:1px;height:22px;background:#DAD6CC;margin:0 4px}
+  @media (max-width:760px){.tb-filtros,.tb-linea{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.tb-linea .tb-filtros{overflow:visible}.tb-filtros>*,.tb-linea>*{flex:none}}`;
   document.head.appendChild(s);
 })();
 

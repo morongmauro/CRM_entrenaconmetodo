@@ -61,15 +61,17 @@ function eqBarra() {
   let b = view.querySelector(':scope > [data-eq-barra]');
   if (!b) {
     b = document.createElement('div');
-    b.dataset.eqBarra = '';
+    b.dataset.eqBarra = ''; b.className = 'tb-h';
     view.prepend(b);
   }
-  const html = `<h2 class="text-2xl font-bold text-slate-900">Equipo</h2>
-    <p class="text-sm text-slate-500">${v[3]}</p>
-    <div class="eq-tabs">${EQ_VISTAS.map(([k, t]) => `<button type="button" class="eq-tab${k === _eq.vista ? ' on' : ''}" data-eq-vista="${k}" onclick="eqVer('${k}')">${t}</button>`).join('')}</div>`;
+  const html = `<h2>Equipo</h2><div class="tb-per">${EQ_VISTAS.map(([k, t]) => `<button type="button" class="${k === _eq.vista ? 'on' : ''}" data-eq-vista="${k}" onclick="eqVer('${k}')">${t}</button>`).join('')}</div>`;
   if (b.innerHTML !== html) b.innerHTML = html;
   // El título de cada vista vieja sobra (ya dice «Equipo»).
-  view.querySelectorAll('h2').forEach(h => { if (/^(Cartera|Listado|Enganche)$/.test(h.textContent.trim())) { h.style.display = 'none'; const p = h.nextElementSibling; if (p && p.tagName === 'P') p.style.display = 'none'; } });
+  view.querySelectorAll('h2').forEach(h => { if (/^(Cartera|Listado|Enganche)$/.test(h.textContent.trim())) { let c = h; while (c.parentElement && c.parentElement !== view) c = c.parentElement; c.style.display = 'none'; } });
+  // Qué es cada vista: al pie, como en las demás tablas.
+  if (!view.querySelector(':scope > [data-eq-pie]') && !view.querySelector('[data-eng-mapas]') && view.querySelector('table')) {
+    const p = document.createElement('div'); p.dataset.eqPie = ''; p.className = 'tb-pie'; p.innerHTML = `<p>${v[3]}</p>`; view.append(p);
+  }
 }
 (function () {
   const raiz = typeof VIEW_ROOT !== 'undefined' ? VIEW_ROOT : document.getElementById('view');
@@ -92,10 +94,6 @@ function eqBarra() {
     }
   } catch (e) { /* si el menú cambia, no rompe nada */ }
   const s = document.createElement('style');
-  s.textContent = `
-  [data-eq-barra]{margin-bottom:14px}
-  .eq-tabs{display:inline-flex;gap:4px;background:#ECE9E1;border-radius:999px;padding:4px;margin-top:10px;flex-wrap:wrap}
-  .eq-tab{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:transparent;color:#55565B}
-  .eq-tab.on{background:#fff;color:#1F1F1F;box-shadow:0 1px 3px rgba(0,0,0,.08)}`;
+  s.textContent = '[data-eq-barra]+*+[data-eq-pie]{margin-top:12px}';
   document.head.appendChild(s);
 })();
